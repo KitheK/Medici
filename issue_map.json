@@ -508,8 +508,8 @@
         "Changing settings switches the model with no change to the parser, extractor or resume code",
         "An unapproved provider, missing key or missing model name raises before any request is sent"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Approved providers come from data map decision 11: Anthropic, plus a local model for synthetic tests. Never fall back to another provider after a failure."
     },
     {

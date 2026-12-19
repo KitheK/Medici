@@ -17,7 +17,8 @@ from medici.model.http import default_post_json
 logger = logging.getLogger(__name__)
 
 HAIKU_MODEL = "claude-haiku-5-5"
-ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
+ANTHROPIC_BASE_URL = "https://api.anthropic.com"
+ANTHROPIC_URL = f"{ANTHROPIC_BASE_URL}/v1/messages"
 ANTHROPIC_VERSION = "2023-06-01"
 # GA structured outputs: output_config.format with type json_schema
 # https://platform.claude.com/docs/en/build-with-claude/structured-outputs
