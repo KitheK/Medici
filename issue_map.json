@@ -568,8 +568,8 @@
         "$ pytest tests/crawl -q",
         "Follows allowlisted paths up to 10 pages per job, then stops"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
@@ -579,7 +579,8 @@
       "depends_on": [
         "E3-1",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
@@ -693,7 +694,8 @@
       "depends_on": [
         "E3-1",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
