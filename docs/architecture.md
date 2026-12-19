@@ -15,16 +15,16 @@ store (E2-5) · optout (E3-4) · network (E6-x) · logging (E3-3) · batch (E9-x
 
 | Area | Folder | Issues | Owner |
 |---|---|---|---|
-| Model client | `src/medici/model` | E2-1 | Claude Code |
+| Model client | `src/medici/model` | E2-1, E2-7 | Claude Code |
 | Posting parser | `src/medici/posting` | E2-2 | Claude Code |
 | Fetch wrapper | `src/medici/fetch` | E2-3 | Claude Code |
 | Contact extractor | `src/medici/contacts` | E2-4 | Claude Code |
-| Storage, expiry, suppression | `src/medici/store`, `migrations` | E2-5, E8-1 | Claude Code |
-| CLI review card | `src/medici/cli` | E2-6 | Claude Code |
+| Storage, expiry, suppression | `src/medici/store`, `migrations` | E2-5, E3-5, E8-1 | Claude Code |
+| CLI review card | `src/medici/cli` | E2-6, E2-8 | Claude Code |
 | Crawl | `src/medici/crawl` | E3-1 | Claude Code |
 | Scoring and cap | `src/medici/scoring` | E3-2 | Claude Code |
 | Log hygiene, injection tests | `src/medici/logging`, `tests/privacy` | E3-3 | Claude Code |
-| Opt-out | `src/medici/optout` | E3-4 | Claude Code |
+| Opt-out | `src/medici/optout` | E3-4, E3-5 | Claude Code |
 | Email step | `src/medici/email` | E4-1, E4-2 | Claude Code |
 | Resume engine | `src/medici/resume/*`, `templates` | E5-1 to E5-4 | Claude Code |
 | Saved network | `src/medici/network` | E6-1 to E6-3 | Claude Code |

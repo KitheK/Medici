@@ -368,7 +368,7 @@
       ],
       "status": "done",
       "passes": true,
-      "notes": "Claimed by Cursor for week of 2026-11-22. Owner skipped human gates E0-1/E1-1; postings are synthetic fixtures (not E1-1 golden set). Tests use FakeModelClient only—no live model. Parser post-filters domain (hostname + verbatim) and named_contact (verbatim); escapes </untrusted_data> and caps input length; raw.get for missing keys (full schema enforcement stays in E2-1). E2-6 depends_on human gates so marking E2-2 done does not trip test_real_queue_offers_no_product_issue_until_the_human_gates_pass."
+      "notes": "Claimed by Cursor for week of 2026-11-22. Owner skipped human gates E0-1/E1-1; postings are synthetic fixtures (not E1-1 golden set). Tests use FakeModelClient only\u2014no live model. Parser post-filters domain (hostname + verbatim) and named_contact (verbatim); escapes </untrusted_data> and caps input length; raw.get for missing keys (full schema enforcement stays in E2-1). E2-6 depends_on human gates so marking E2-2 done does not trip test_real_queue_offers_no_product_issue_until_the_human_gates_pass."
     },
     {
       "id": "E2-3",
@@ -467,7 +467,7 @@
         "E1-1",
         "E1-2"
       ],
-      "owner": "cursor",
+      "owner": "claude-code",
       "labels": [
         "size:S"
       ],
@@ -481,7 +481,68 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": "Claimed by Cursor for week of 2026-11-22. Depends on human gates E0-1/E1-1/E1-2 so queue pick stays H0/H1 until feasibility closes (same pattern as E3-4; H1-3 may add picker filter)."
+      "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
+    },
+    {
+      "id": "E2-7",
+      "title": "Choose the AI model by configuration",
+      "epic": "E2",
+      "depends_on": [
+        "E2-1",
+        "E0-1",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/model/**",
+        "tests/model/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/model -q",
+        "With only the key set, Medici uses Claude Haiku 5.5 as it does today",
+        "Changing settings switches the model with no change to the parser, extractor or resume code",
+        "An unapproved provider, missing key or missing model name raises before any request is sent"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Approved providers come from data map decision 11: Anthropic, plus a local model for synthetic tests. Never fall back to another provider after a failure."
+    },
+    {
+      "id": "E2-8",
+      "title": "MVP command: join every stage",
+      "epic": "E2",
+      "depends_on": [
+        "E2-6",
+        "E2-7",
+        "E3-2",
+        "E3-5",
+        "E4-2",
+        "E5-4",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/cli/**",
+        "tests/cli/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/cli -q",
+        "One command turns a fixture posting into a card of at most 3 people with sources, a labelled email guess or \"no guess\", and a one-page resume PDF",
+        "An opted-out person never appears in the card"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Last MVP issue. See docs/workstreams.md."
     },
     {
       "id": "E3-1",
@@ -494,7 +555,7 @@
         "H0-2",
         "H0-3"
       ],
-      "owner": "cursor",
+      "owner": "claude-code",
       "labels": [
         "safety:privacy",
         "size:M"
@@ -509,7 +570,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": "Claimed by Cursor for week of 2026-11-22"
+      "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
       "id": "E3-2",
@@ -520,7 +581,7 @@
         "H0-2",
         "H0-3"
       ],
-      "owner": "cursor",
+      "owner": "claude-code",
       "labels": [
         "safety:privacy",
         "size:M"
@@ -535,7 +596,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": "Claimed by Cursor for week of 2026-11-22"
+      "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
       "id": "E3-3",
@@ -547,7 +608,7 @@
         "H0-2",
         "H0-3"
       ],
-      "owner": "cursor",
+      "owner": "claude-code",
       "labels": [
         "safety:privacy",
         "size:M"
@@ -562,7 +623,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": "Claimed by Cursor for week of 2026-11-22"
+      "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
       "id": "E3-4",
@@ -594,6 +655,38 @@
       "notes": "Review follow-up: canonicalize_identifier (mailto/case/trailing slash) before HMAC. Saved rows deleted on opt_out via excerpt email match until contacts.identifier lands in E6-1; name match when identifier has no @."
     },
     {
+      "id": "E3-5",
+      "title": "Close the opt-out gaps and give contacts an owner",
+      "epic": "E3",
+      "depends_on": [
+        "E2-5",
+        "E3-4",
+        "E0-1",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/store/**",
+        "tests/store/**",
+        "src/medici/optout/**",
+        "tests/optout/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/store tests/optout -q",
+        "An opt-out by name plus company, email or profile URL deletes matching saved and unsaved records for every owner, and leaves a namesake at another company alone",
+        "Saving uses the same clean-up as opting out, so mailto: and trailing / forms match",
+        "Every contact has an owner and a company"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Implements data map decisions 1, 6 and 7."
+    },
+    {
       "id": "E4-1",
       "title": "Email evidence and format inference",
       "epic": "E4",
@@ -602,7 +695,7 @@
         "H0-2",
         "H0-3"
       ],
-      "owner": "cursor",
+      "owner": "claude-code",
       "labels": [
         "safety:privacy",
         "size:M"
@@ -617,7 +710,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": "Claimed by Cursor for week of 2026-11-22"
+      "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
       "id": "E4-2",
@@ -628,7 +721,7 @@
         "H0-2",
         "H0-3"
       ],
-      "owner": "cursor",
+      "owner": "claude-code",
       "labels": [
         "safety:privacy",
         "size:S"
@@ -643,7 +736,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": "Claimed by Cursor for week of 2026-11-22"
+      "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
       "id": "E5-1",
@@ -742,7 +835,7 @@
         "H0-2",
         "H0-3"
       ],
-      "owner": "cursor",
+      "owner": "claude-code",
       "labels": [
         "safety:sandbox",
         "size:M"
@@ -757,7 +850,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": "Claimed by Cursor for week of 2026-11-22"
+      "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
       "id": "E5-5",
