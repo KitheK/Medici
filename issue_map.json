@@ -594,8 +594,8 @@
         "$ pytest tests/scoring -q",
         "At most 1 recruiter and 2 team members; cap test passes on a page with 10 contacts"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
@@ -606,7 +606,8 @@
         "E3-2",
         "H0-4",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
@@ -891,7 +892,8 @@
         "E3-2",
         "E3-4",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
