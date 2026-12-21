@@ -52,6 +52,10 @@ class CompileError(RuntimeError):
     """The PDF could not be made. The message never contains resume text."""
 
 
+class PageLimitError(CompileError):
+    """The resume compiled, but takes more than one page."""
+
+
 @dataclass(frozen=True, slots=True)
 class Engine:
     argv: tuple[str, ...]
@@ -77,7 +81,7 @@ def compile_pdf(tex: str, *, timeout_s: float = 30.0) -> bytes:
     if pages == 0:
         raise CompileError("the PDF has no pages")
     if pages > 1:
-        raise CompileError("the resume takes more than one page")
+        raise PageLimitError("the resume takes more than one page")
     return pdf
 
 

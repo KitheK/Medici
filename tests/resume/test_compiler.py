@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from medici.resume.compile import compiler
-from medici.resume.compile.compiler import CompileError, Engine, compile_pdf
+from medici.resume.compile.compiler import CompileError, Engine, PageLimitError, compile_pdf
 
 _SECRET = "Quillon Fabricant quillon@example.test"
 
@@ -145,6 +145,17 @@ def test_bad_results_are_errors(fake_tex, body, message):
     with pytest.raises(CompileError, match=message):
         compile_pdf("x")
     assert list(scratch.iterdir()) == []
+
+
+@pytest.mark.integration
+def test_callers_can_tell_a_long_resume_from_other_failures(fake_tex):
+    fake_tex(_writes(_pdf(2)))
+    with pytest.raises(PageLimitError):
+        compile_pdf("x")
+    fake_tex("sys.exit(1)\n")
+    with pytest.raises(CompileError) as caught:
+        compile_pdf("x")
+    assert not isinstance(caught.value, PageLimitError)
 
 
 @pytest.mark.integration
