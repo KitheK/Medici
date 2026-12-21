@@ -1,0 +1,384 @@
+"""Turn API requests into calls on the stages. Knows nothing about sockets or files."""
+
+from __future__ import annotations
+
+import re
+import threading
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+from medici.api import schemas
+from medici.api.refresher import Refresher
+from medici.api.schemas import ApiError, not_available
+from medici.api.stages import Stages
+from medici.api.warnings import resume_warnings, without_blanks
+from medici.model.client import ModelError
+from medici.posting.models import Posting
+from medici.resume.schema.facts import UserFacts
+from medici.resume.schema.validate import ValidationError
+
+ROUTES: tuple[tuple[str, str, str], ...] = (
+    ("GET", "/api/listings", "list_listings"),
+    ("POST", "/api/listings", "add_listing"),
+    ("GET", "/api/listings/{id}", "get_listing"),
+    ("POST", "/api/listings/{id}/research", "research"),
+    ("POST", "/api/listings/{id}/drafts/email", "create_email"),
+    ("PUT", "/api/listings/{id}/drafts/email", "save_email"),
+    ("POST", "/api/listings/{id}/drafts/resume", "create_resume"),
+    ("PUT", "/api/listings/{id}/drafts/resume", "save_resume"),
+    ("GET", "/api/listings/{id}/resume.pdf", "resume_pdf"),
+    ("POST", "/api/people/{id}/guess", "mark_guess"),
+    ("POST", "/api/people/{id}/opt-out", "opt_out"),
+    ("GET", "/api/facts", "get_facts"),
+    ("PUT", "/api/facts", "save_facts"),
+    ("GET", "/api/refresh", "refresh_state"),
+    ("POST", "/api/refresh", "refresh_now"),
+)
+_COMPILED = [
+    (method, re.compile(pattern.replace(".", r"\.").replace("{id}", r"([0-9]{1,15})")), name)
+    for method, pattern, name in ROUTES
+]
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    status: int
+    data: Any = None
+    pdf: bytes | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Route:
+    name: str
+    item_id: int | None
+
+
+def find_route(method: str, path: str) -> Route:
+    known = False
+    for route_method, pattern, name in _COMPILED:
+        match = pattern.fullmatch(path)
+        if match is None:
+            continue
+        known = True
+        if route_method == method:
+            return Route(name, int(match.group(1)) if match.groups() else None)
+    if known:
+        raise ApiError(405, "method", "That is not possible here.")
+    raise ApiError(404, "not_found", "There is nothing at this address.")
+
+
+class _Busy:
+    """Refuse a second slow job of the same kind for the same listing."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._running: set[tuple[str, int]] = set()
+
+    def running(self, kind: str, item_id: int) -> bool:
+        with self._lock:
+            return (kind, item_id) in self._running
+
+    @contextmanager
+    def job(self, kind: str, item_id: int) -> Iterator[None]:
+        with self._lock:
+            if (kind, item_id) in self._running:
+                raise ApiError(409, "already_running", "This is already running.")
+            self._running.add((kind, item_id))
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._running.discard((kind, item_id))
+
+
+class Service:
+    def __init__(
+        self, stages: Stages, *, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    ) -> None:
+        self._stages = stages
+        self._clock = clock
+        self._busy = _Busy()
+        self.refresher = Refresher(stages, clock)
+
+    def handle(self, route: Route, body: Any) -> Answer:
+        handler = getattr(self, f"_{route.name}")
+        try:
+            return handler(body) if route.item_id is None else handler(route.item_id, body)
+        except ModelError:
+            raise ApiError(
+                502, "model_failed", "The model did not give a usable answer. Try again."
+            ) from None
+        except ValidationError:
+            raise ApiError(
+                502, "draft_rejected", "The draft included something not in your facts. Try again."
+            ) from None
+
+    # --- helpers ---------------------------------------------------------------------------
+
+    @property
+    def _store(self) -> Any:
+        if self._stages.store is None:
+            raise not_available("The listing store")
+        return self._stages.store
+
+    def _live(self, conn: Any, listing_id: int) -> Any:
+        listing = self._store.get_listing(conn, listing_id, now=self._clock())
+        if listing is None:
+            raise ApiError(404, "not_found", "This listing has been removed.")
+        return listing
+
+    def _people(self, conn: Any, listing_id: int) -> list[Any]:
+        return self._store.list_people(conn, listing_id, now=self._clock())
+
+    def _find_person(self, conn: Any, person_id: int) -> tuple[Any, Any]:
+        for listing in self._store.list_live(conn, now=self._clock()):
+            for person in self._people(conn, listing.id):
+                if person.id == person_id:
+                    return listing, person
+        raise ApiError(404, "not_found", "This person has been removed.")
+
+    def _facts(self, conn: Any) -> UserFacts:
+        facts = self._store.get_facts(conn)
+        if facts is None:
+            raise ApiError(409, "facts_needed", "Add your own facts first. Drafts use only those.")
+        return facts
+
+    def _refuse_overwrite(self, conn: Any, listing_id: int, kind: str, body: Any) -> None:
+        replace = isinstance(body, dict) and body.get("replace") is True
+        if not replace and self._store.get_draft(conn, listing_id, kind) is not None:
+            raise ApiError(409, "draft_exists", "There is already a draft for this listing.")
+
+    def _detail(self, conn: Any, listing: Any) -> dict[str, Any]:
+        people = sorted(
+            self._people(conn, listing.id), key=lambda person: person.label != "recruiter"
+        )
+        return {
+            "listing": schemas.listing_payload(
+                listing, now=self._clock(), contact_count=len(people), detail=True
+            ),
+            "people": [schemas.person_payload(person) for person in people],
+            "drafts": {kind: self._draft(conn, listing.id, kind) for kind in ("email", "resume")},
+            "researching": self._busy.running("research", listing.id),
+        }
+
+    def _draft(self, conn: Any, listing_id: int, kind: str) -> dict[str, Any] | None:
+        content = self._store.get_draft(conn, listing_id, kind)
+        if content is None:
+            return None
+        warnings = self._resume_warnings(conn, content) if kind == "resume" else []
+        return {"content": content, "warnings": warnings}
+
+    # --- listings --------------------------------------------------------------------------
+
+    def _list_listings(self, _body: Any) -> Answer:
+        store, now = self._store, self._clock()
+        with self._stages.connect() as conn:
+            rows = [
+                schemas.listing_payload(
+                    listing, now=now, contact_count=len(self._people(conn, listing.id))
+                )
+                for listing in store.list_live(conn, now=now)
+            ]
+        return Answer(200, {"listings": rows, "refresh": self.refresher.state()})
+
+    def _add_listing(self, body: Any) -> Answer:
+        store = self._store
+        job = schemas.parse_pasted_job(body)
+        domain = self._fill_from_text(job)
+        needed = {
+            "company": "Enter the company",
+            "title": "Enter the job title",
+            "url": "Enter the link to the posting, starting with https://",
+        }
+        fields = {key: message for key, message in needed.items() if not job[key]}
+        if fields:
+            raise ApiError(422, "invalid", "A few details are missing.", fields)
+        now = self._clock()
+        raw = store.RawListing(
+            source="pasted",
+            company=job["company"],
+            title=job["title"],
+            url=job["url"],
+            locations=job["locations"],
+            posted_at=None,
+            company_domain=domain,
+            description=job["text"] or None,
+        )
+        with self._stages.connect() as conn:
+            report = store.add_listings(conn, [raw], now=now)
+            key = store.listing_key(raw.url)
+            live = store.list_live(conn, now=now)
+            listing = next((row for row in live if store.listing_key(row.raw.url) == key), None)
+            if listing is None:
+                raise ApiError(
+                    409, "already_expired", "This job was here before and its 14 days are over."
+                )
+            count = len(self._people(conn, listing.id))
+        payload = schemas.listing_payload(listing, now=now, contact_count=count)
+        duplicate = not report.added
+        return Answer(200 if duplicate else 201, {"listing": payload, "duplicate": duplicate})
+
+    def _fill_from_text(self, job: dict[str, Any]) -> str | None:
+        """Read a missing company or title from the pasted text. Returns the company's domain."""
+        if not job["text"] or (job["company"] and job["title"]):
+            return None
+        if self._stages.parse_posting is None:
+            return None
+        try:
+            posting = self._stages.parse_posting(job["text"])
+        except ModelError:
+            return None  # the person is asked for the missing fields instead
+        job["company"] = job["company"] or posting.company or ""
+        job["title"] = job["title"] or posting.title or ""
+        return posting.domain
+
+    def _get_listing(self, listing_id: int, _body: Any) -> Answer:
+        with self._stages.connect() as conn:
+            return Answer(200, self._detail(conn, self._live(conn, listing_id)))
+
+    def _research(self, listing_id: int, _body: Any) -> Answer:
+        if self._stages.research is None:
+            raise not_available("Finding contacts")
+        with self._stages.connect() as conn:
+            self._live(conn, listing_id)
+            with self._busy.job("research", listing_id):
+                self._stages.research(conn, listing_id, now=self._clock())
+            return Answer(200, self._detail(conn, self._live(conn, listing_id)))
+
+    # --- people ----------------------------------------------------------------------------
+
+    def _mark_guess(self, person_id: int, body: Any) -> Answer:
+        status = schemas.parse_guess(body)
+        with self._stages.connect() as conn:
+            _listing, person = self._find_person(conn, person_id)
+            if not person.email:
+                raise ApiError(409, "no_guess", "There is no address to mark.")
+            person = self._store.set_guess_status(conn, person_id, status)
+        return Answer(200, {"person": schemas.person_payload(person)})
+
+    def _opt_out(self, person_id: int, _body: Any) -> Answer:
+        if self._stages.opt_out is None:
+            raise not_available("Removing a person")
+        with self._stages.connect() as conn:
+            listing, person = self._find_person(conn, person_id)
+            self._stages.opt_out(conn, person, listing.raw.company)
+        return Answer(200, {"removed": True})
+
+    # --- drafts ----------------------------------------------------------------------------
+
+    def _create_email(self, listing_id: int, body: Any) -> Answer:
+        if self._stages.draft_email is None:
+            raise not_available("Drafting an email")
+        person_id = body.get("person_id") if isinstance(body, dict) else None
+        if type(person_id) is not int:
+            raise ApiError(422, "invalid", "Choose who the email is for.")
+        with self._stages.connect() as conn, self._busy.job("email", listing_id):
+            listing = self._live(conn, listing_id)
+            people = {person.id: person for person in self._people(conn, listing_id)}
+            if person_id not in people:
+                raise ApiError(404, "not_found", "This person has been removed.")
+            person = people[person_id]
+            self._refuse_overwrite(conn, listing_id, "email", body)
+            draft = self._stages.draft_email(
+                _posting(listing), person.name, person.role_text, self._facts(conn)
+            )
+            content = {"subject": draft.subject, "body": draft.body, "person_id": person_id}
+            self._store.save_draft(conn, listing_id, "email", content)
+        return Answer(201, {"draft": {"content": content, "warnings": []}})
+
+    def _save_email(self, listing_id: int, body: Any) -> Answer:
+        content = schemas.parse_email_draft(body)
+        with self._stages.connect() as conn:
+            self._live(conn, listing_id)
+            self._store.save_draft(conn, listing_id, "email", content)
+        return Answer(200, {"warnings": []})
+
+    def _create_resume(self, listing_id: int, body: Any) -> Answer:
+        if self._stages.draft_resume is None:
+            raise not_available("Drafting a resume")
+        with self._stages.connect() as conn, self._busy.job("resume", listing_id):
+            listing = self._live(conn, listing_id)
+            self._refuse_overwrite(conn, listing_id, "resume", body)
+            parts = (listing.raw.title, listing.raw.company, listing.raw.description)
+            text = "\n".join(part for part in parts if part)
+            doc = self._stages.draft_resume(self._facts(conn), text)
+            content = schemas.parse_resume_draft(doc.to_dict())
+            self._store.save_draft(conn, listing_id, "resume", content)
+            warnings = self._resume_warnings(conn, content)
+        return Answer(201, {"draft": {"content": content, "warnings": warnings}})
+
+    def _save_resume(self, listing_id: int, body: Any) -> Answer:
+        content = schemas.parse_resume_draft(body)
+        with self._stages.connect() as conn:
+            self._live(conn, listing_id)
+            self._store.save_draft(conn, listing_id, "resume", content)
+            return Answer(200, {"warnings": self._resume_warnings(conn, content)})
+
+    def _resume_warnings(self, conn: Any, content: Mapping[str, Any]) -> list[dict[str, Any]]:
+        if self._stages.resume is None:
+            return []
+        return resume_warnings(self._stages.resume, content, self._store.get_facts(conn))
+
+    def _resume_pdf(self, listing_id: int, _body: Any) -> Answer:
+        with self._stages.connect() as conn:
+            self._live(conn, listing_id)
+            content = self._store.get_draft(conn, listing_id, "resume")
+        if content is None:
+            raise ApiError(404, "not_found", "There is no resume for this listing yet.")
+        resume = self._stages.resume
+        if resume is None:
+            raise not_available("The PDF")
+        try:
+            doc = resume.document_from_edits(without_blanks(content))
+        except ValueError:
+            raise ApiError(
+                422, "resume_unfinished", "Fill in or remove the unfinished items to see the PDF."
+            ) from None
+        try:
+            return Answer(200, pdf=resume.edited_pdf(doc))
+        except resume.page_limit_error:
+            raise ApiError(
+                422, "too_long", "The resume is longer than one page. Shorten it to see the PDF."
+            ) from None
+        except resume.pdf_error:
+            raise ApiError(
+                422, "pdf_failed", "The PDF could not be made from this text. Your edits are saved."
+            ) from None
+
+    # --- facts and refresh -----------------------------------------------------------------
+
+    def _get_facts(self, _body: Any) -> Answer:
+        store = self._store
+        with self._stages.connect() as conn:
+            facts = store.get_facts(conn)
+        return Answer(200, {"facts": facts.to_dict() if facts else None})
+
+    def _save_facts(self, body: Any) -> Answer:
+        store = self._store
+        facts = UserFacts.from_dict(schemas.parse_facts(body))
+        with self._stages.connect() as conn:
+            store.save_facts(conn, facts)
+        return Answer(200, {"facts": facts.to_dict()})
+
+    def _refresh_state(self, _body: Any) -> Answer:
+        return Answer(200, {"refresh": self.refresher.state()})
+
+    def _refresh_now(self, _body: Any) -> Answer:
+        if self._stages.refresh is None:
+            raise not_available("Refreshing")
+        self.refresher.start()
+        return Answer(202, {"refresh": self.refresher.state()})
+
+
+def _posting(listing: Any) -> Posting:
+    raw = listing.raw
+    return Posting(
+        company=raw.company,
+        domain=raw.company_domain,
+        title=raw.title,
+        team_text=raw.description,
+        named_contact=None,
+    )

@@ -1,0 +1,406 @@
+"""Fake stages with invented companies and people, for `--demo` and the tests. Nothing is saved."""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import Any
+from urllib.parse import urlsplit
+
+from medici.api.schemas import RESUME_FIELDS
+from medici.api.stages import Stages
+from medici.posting.models import Posting
+from medici.resume.prompt.generate import facts_to_resume_document
+from medici.resume.schema.facts import ResumeDocument, UserFacts
+from medici.resume.schema.validate import ValidationError, validate_resume
+
+LIFE = timedelta(days=14)
+
+
+@dataclass(frozen=True, slots=True)
+class RawListing:
+    source: str
+    company: str
+    title: str
+    url: str
+    locations: tuple[str, ...]
+    posted_at: datetime | None
+    company_domain: str | None = None
+    description: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Listing:
+    id: int
+    raw: RawListing
+    added_at: datetime
+    expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class Person:
+    id: int | None
+    name: str
+    role_text: str
+    label: str
+    confidence: str
+    source_url: str
+    excerpt: str
+    company_confirmed: bool
+    email: str | None = None
+    email_alternate: str | None = None
+    email_sources: tuple[str, ...] = ()
+    no_guess_reason: str | None = None
+    guess_status: str = "unconfirmed"
+    email_sources_agree: bool | None = None
+
+
+# (source, company, slug, title, places, days since posted, days since added)
+_JOBS = (
+    ("simplify", "Brightloom Analytics", "brightloom", "Data engineering intern, summer 2027",
+     ("Toronto, ON",), 0, 0),
+    ("canadian", "Copperleaf Robotics", "copperleaf", "Embedded software co-op",
+     ("Waterloo, ON", "Kitchener, ON"), 1, 1),
+    ("boards", "Saltmarsh Health", "saltmarsh", "Junior backend developer",
+     ("Remote in Canada",), 1, 0),
+    ("simplify", "Northquill Games", "northquill", "Gameplay programming intern",
+     ("Montréal, QC",), 2, 2),
+    ("boards", "Pinegrove Energy", "pinegrove", "New graduate software engineer",
+     ("Calgary, AB",), 3, 3),
+    ("canadian", "Tidewater Mapping", "tidewater", "Geospatial developer intern",
+     ("Halifax, NS", "Remote in Canada"), 4, 4),
+    ("boards", "Ferngate Payments", "ferngate", "Site reliability intern", ("Toronto, ON",), 5, 5),
+    ("simplify", "Quillstone Press", "quillstone", "Web developer co-op", ("Ottawa, ON",), 7, 7),
+    ("canadian", "Amberfield Foods", "amberfield",
+     "Business systems and data quality analyst, new graduate rotation program",
+     ("Mississauga, ON", "Winnipeg, MB", "Vancouver, BC"), 9, 9),
+    ("boards", "Kestrel & Vane Aerospace", "kestrelvane", "Flight software intern",
+     ("Vancouver, BC",), 11, 11),
+    ("simplify", "Mosswood Learning", "mosswood", "Machine learning intern",
+     ("Edmonton, AB",), 13, 13),
+)
+_NEW_JOBS = (
+    ("boards", "Lanternfish Audio", "lanternfish", "Audio tools intern", ("Toronto, ON",), 0, 0),
+    ("canadian", "Harrowgate Rail", "harrowgate", "Junior full-stack developer",
+     ("Québec City, QC",), 0, 0),
+)
+_TEAMS = (
+    (("Marisol Fennimore", "Early talent recruiter"), ("Tobias Wrenfield", "Senior data engineer"),
+     ("Ines Okonjo-Hale", "Engineering manager, platform")),
+    (("Dorian Pellwick", "Campus recruitment lead"), ("Saoirse Lindqvale", "Firmware developer"),
+     ("Matteo Brackenridge", "Team lead, controls")),
+    (("Annika Thorsby", "Talent partner, technology"), ("Rafi Castellane", "Backend developer"),
+     ("Greta Moorhollow", "Staff engineer")),
+)
+_ABOUT = (
+    "You will join a small team, ship real work in your first month and have a mentor for the whole"
+    " term.\n\nWe look for curiosity, clear writing and some experience with Python or a similar"
+    " language."
+)
+_FACTS = {
+    "employers": [
+        {"name": "Fernhill Public Library", "title": "Web assistant", "location": "Guelph, ON",
+         "start": "May 2025", "end": "Aug 2025",
+         "bullets": ["Rebuilt the events page in Python and Flask",
+                     "Cut the time to post an event from 20 minutes to 5"]},
+    ],
+    "schools": [
+        {"name": "Fernhill College", "degree": "BSc in Computer Science", "location": "Guelph, ON",
+         "start": "Sep 2023", "end": "Apr 2027"},
+    ],
+    "tools": ["Python", "Flask", "SQL", "Git"],
+    "projects": [
+        {"name": "Bus arrivals board", "start": "Jan 2026", "end": "Mar 2026",
+         "tools": ["Python", "SQL"], "bullets": ["Shows arrival times for 12 stops"]},
+    ],
+}
+
+
+def _raw(job: tuple[Any, ...], now: datetime) -> RawListing:
+    source, company, slug, title, places, posted, _added = job
+    return RawListing(
+        source=source,
+        company=company,
+        title=title,
+        url=f"https://jobs.example.test/{slug}/{1000 + len(title)}",
+        locations=places,
+        posted_at=now - timedelta(days=posted, hours=2),
+        company_domain=f"{slug}.example.test",
+        description=f"{company} is hiring: {title}.\n\n{_ABOUT}",
+    )
+
+
+def _people(listing: Listing) -> list[Person]:
+    if listing.raw.company == "Mosswood Learning":
+        return []  # so the demo also shows a search that finds nobody
+    domain = listing.raw.company_domain or "company.example.test"
+    out = []
+    for place, (name, role) in enumerate(_TEAMS[listing.id % len(_TEAMS)]):
+        first, last = name.lower().split(" ", 1)
+        on_site = place != 2
+        source = f"https://{domain}/team" if on_site else "https://directory.example.test/people"
+        excerpt = f"{name}, {role}, {listing.raw.company}"
+        person = Person(
+            id=None,
+            name=name,
+            role_text=role,
+            label="recruiter" if place == 0 else "team",
+            confidence=("high", "medium", "low")[place],
+            source_url=source,
+            excerpt=excerpt,
+            company_confirmed=on_site,
+        )
+        if "-" in last:
+            reason = "the name is not a plain first and last name"
+            out.append(replace(person, no_guess_reason=reason))
+            continue
+        out.append(
+            replace(
+                person,
+                email=f"{first}.{last}@{domain}",
+                email_alternate=f"{first[0]}{last}@{domain}",
+                email_sources=(
+                    "https://formats.example.test/a",
+                    "https://directory.example.test/b",
+                ),
+                email_sources_agree=place != 0,
+            )
+        )
+    return out
+
+
+class DemoStore:
+    """The functions of `medici.listings.store`, in memory. The connection is not used."""
+
+    RawListing = RawListing
+
+    def __init__(self, now: datetime, *, with_facts: bool) -> None:
+        self._lock = threading.RLock()
+        self._listings: dict[int, Listing] = {}
+        self._people: dict[int, list[Person]] = {}
+        self._drafts: dict[tuple[int, str], dict[str, Any]] = {}
+        self._opted_out: set[str] = set()
+        self._next_id = 0
+        self._facts = UserFacts.from_dict(_FACTS) if with_facts else None
+        for job in _JOBS:
+            self.add_listings(None, [_raw(job, now)], now=now - timedelta(days=job[6], hours=1))
+        second = self._listings[2]
+        self.save_people(None, second.id, _people(second), now=now)
+
+    def _id(self) -> int:
+        self._next_id += 1
+        return self._next_id
+
+    @staticmethod
+    def listing_key(url: str) -> str:
+        parts = urlsplit(url)
+        return f"{parts.netloc}{parts.path}"
+
+    def add_listings(self, _conn: Any, rows: Sequence[RawListing], *, now: datetime) -> Any:
+        added = duplicate = 0
+        with self._lock:
+            keys = {self.listing_key(row.raw.url) for row in self._listings.values()}
+            for raw in rows:
+                if self.listing_key(raw.url) in keys:
+                    duplicate += 1
+                    continue
+                listing_id = len(self._listings) + 1
+                self._listings[listing_id] = Listing(listing_id, raw, now, now + LIFE)
+                added += 1
+        return SimpleNamespace(added=added, duplicate=duplicate, already_expired=0, over_limit=0)
+
+    def list_live(self, _conn: Any, *, now: datetime) -> list[Listing]:
+        with self._lock:
+            return [row for row in self._listings.values() if row.expires_at > now]
+
+    def get_listing(self, _conn: Any, listing_id: int, *, now: datetime) -> Listing | None:
+        with self._lock:
+            row = self._listings.get(listing_id)
+        return row if row and row.expires_at > now else None
+
+    def save_people(
+        self, _conn: Any, listing_id: int, people: Sequence[Person], *, now: datetime
+    ) -> None:
+        with self._lock:
+            kept = [p for p in self._people.get(listing_id, []) if p.guess_status == "confirmed"]
+            names = {p.name for p in kept} | self._opted_out
+            fresh = [replace(p, id=self._id()) for p in people if p.name not in names]
+            self._people[listing_id] = [*kept, *fresh]
+
+    def list_people(self, _conn: Any, listing_id: int, *, now: datetime) -> list[Person]:
+        with self._lock:
+            return list(self._people.get(listing_id, []))
+
+    def set_guess_status(self, _conn: Any, person_id: int, status: str) -> Person:
+        with self._lock:
+            for people in self._people.values():
+                for place, person in enumerate(people):
+                    if person.id == person_id:
+                        people[place] = _marked(person, status)
+                        return people[place]
+        raise LookupError("no such person")
+
+    def save_draft(self, _conn: Any, listing_id: int, kind: str, content: dict[str, Any]) -> None:
+        with self._lock:
+            self._drafts[listing_id, kind] = content
+
+    def get_draft(self, _conn: Any, listing_id: int, kind: str) -> dict[str, Any] | None:
+        with self._lock:
+            return self._drafts.get((listing_id, kind))
+
+    def save_facts(self, _conn: Any, facts: UserFacts) -> None:
+        self._facts = facts
+
+    def get_facts(self, _conn: Any) -> UserFacts | None:
+        return self._facts
+
+    def opt_out(self, _conn: Any, person: Person, _company: str) -> None:
+        with self._lock:
+            self._opted_out.add(person.name)
+            for listing_id, people in self._people.items():
+                kept = [p for p in people if p.name != person.name]
+                if len(kept) != len(people):
+                    self._people[listing_id] = kept
+                    self._drafts.pop((listing_id, "email"), None)
+
+
+def _marked(person: Person, status: str) -> Person:
+    if status == "confirmed":
+        return replace(person, guess_status="confirmed")
+    if person.email_alternate:
+        return replace(person, email=person.email_alternate, email_alternate=None)
+    reason = "Every guess for this person was marked wrong."
+    return replace(person, email=None, no_guess_reason=reason, guess_status="wrong")
+
+
+class DemoRefresh:
+    def __init__(self, store: DemoStore, now: datetime, delay: float) -> None:
+        self._store, self._delay = store, delay
+        self._last = now - timedelta(hours=3)
+
+    def is_due(self, _conn: Any, *, now: datetime) -> bool:
+        return now - self._last > timedelta(days=1)
+
+    def last_run(self, _conn: Any) -> datetime:
+        return self._last
+
+    def run(self, conn: Any, *, now: datetime) -> dict[str, Any]:
+        time.sleep(self._delay)
+        report = self._store.add_listings(conn, [_raw(job, now) for job in _NEW_JOBS], now=now)
+        self._last = now
+        return {"added": report.added, "removed": 0, "failed": []}
+
+
+class PdfError(Exception):
+    pass
+
+
+class PageLimitError(PdfError):
+    pass
+
+
+def _check_edits(doc: ResumeDocument, facts: UserFacts) -> list[str]:
+    try:
+        validate_resume(doc, facts)
+    except ValidationError as error:
+        return list(error.problems)
+    return []
+
+
+def _pdf_text(value: str) -> str:
+    return value.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)")
+
+
+def _demo_pdf(doc: ResumeDocument) -> bytes:
+    """A plain one-page PDF, so the demo needs no LaTeX."""
+    lines: list[tuple[int, str]] = []
+    data = doc.to_dict()
+    for section in RESUME_FIELDS:
+        if data[section]:
+            lines.append((14, section.capitalize()))
+        for entry in data[section]:
+            head = [str(value) for value in entry.values() if isinstance(value, str)]
+            lines.append((10, " | ".join(head)))
+            lines += [(10, f"   -  {bullet}") for bullet in entry.get("bullets", [])]
+    if doc.skills:
+        lines += [(14, "Skills"), (10, ", ".join(doc.skills))]
+    if len(lines) > 44:
+        raise PageLimitError
+    drawn, y = [], 740
+    for size, text in lines:
+        y -= size + 6
+        drawn.append(f"BT /F1 {size} Tf 54 {y} Td ({_pdf_text(text[:110])}) Tj ET")
+    stream = "\n".join(drawn).encode("latin-1", "replace")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R"
+        b" /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    start = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    end = b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+    return out + end % (len(objects) + 1, start)
+
+
+def _draft_email(posting: Posting, name: str, _role: str, facts: UserFacts) -> Any:
+    lines = [f"Hi {name.split()[0]},", f"I am applying for the {posting.title} role."]
+    if facts.projects:
+        lines.append(f"I recently built {facts.projects[0].name} with {facts.tools[0]}.")
+    lines += ["Could I ask you one question about the team?", "Thank you for your time."]
+    return SimpleNamespace(
+        subject=f"Question about the {posting.title} role", body="\n\n".join(lines)
+    )
+
+
+def demo_stages(*, delay: float = 1.5, with_facts: bool = True) -> Stages:
+    """`delay` stands in for the time real research, drafting and refreshing take."""
+    now = datetime.now(UTC)
+    store = DemoStore(now, with_facts=with_facts)
+
+    @contextmanager
+    def connect() -> Iterator[None]:
+        yield None
+
+    def research(conn: Any, listing_id: int, *, now: datetime) -> list[Person]:
+        time.sleep(delay)
+        listing = store.get_listing(conn, listing_id, now=now)
+        store.save_people(conn, listing_id, _people(listing), now=now)
+        return store.list_people(conn, listing_id, now=now)
+
+    def draft_email(posting: Posting, name: str, role: str, facts: UserFacts) -> Any:
+        time.sleep(delay)
+        return _draft_email(posting, name, role, facts)
+
+    def draft_resume(facts: UserFacts, _posting: str) -> ResumeDocument:
+        time.sleep(delay)
+        return facts_to_resume_document(facts)
+
+    return Stages(
+        connect=connect,
+        store=store,
+        research=research,
+        draft_email=draft_email,
+        draft_resume=draft_resume,
+        resume=SimpleNamespace(
+            document_from_edits=ResumeDocument.from_dict,
+            check_edits=_check_edits,
+            edited_pdf=_demo_pdf,
+            pdf_error=PdfError,
+            page_limit_error=PageLimitError,
+        ),
+        refresh=DemoRefresh(store, now, delay),
+        opt_out=store.opt_out,
+    )

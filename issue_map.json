@@ -1030,8 +1030,8 @@
         "Payload contract tests pass for listings, people, drafts, facts and refresh",
         "Listens on 127.0.0.1 only and refuses requests from other sites"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
