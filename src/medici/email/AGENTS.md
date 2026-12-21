@@ -1,6 +1,6 @@
 # Email format guess
 
-Issues: E4-1, E4-2. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E4-1, E4-2, E4-3. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 
@@ -17,7 +17,8 @@ Suggest a likely address pattern, honestly labelled, or say "no guess".
 
 - No SMTP probing, no verification services, no purchased lists.
 - Every guess is labelled "unverified".
-- Fewer than two agreeing published examples returns "no guess".
+- Fewer than two agreeing published examples falls back to publicly reported formats (E4-3), with
+  their sources and any disagreement. With neither, return "no guess".
 
 ## Neighbours
 
