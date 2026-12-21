@@ -1321,8 +1321,8 @@
         "Source disagreement and a second option are returned; every guess is labelled unverified",
         "No mailbox is ever contacted"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
