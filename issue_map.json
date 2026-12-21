@@ -1312,8 +1312,8 @@
         "A confirmed guess survives a new research run and is deleted with its listing",
         "forget_person removes a person from every listing"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
