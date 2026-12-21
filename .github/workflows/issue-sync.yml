@@ -9,6 +9,11 @@ permissions:
   contents: read
   issues: write
 
+# One sync at a time: two at once each create the same missing issue.
+concurrency:
+  group: issue-sync
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest

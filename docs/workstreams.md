@@ -21,7 +21,8 @@ have to be pasted in. Pasting one still works.
 | Topic | Rule |
 |---|---|
 | Limit | At most 200 live listings from the job-board aggregator. The two repositories are not capped |
-| Which roles | Open, in Canada or remote in Canada, posted in the last 14 days |
+| Which roles, repositories | Open, in Canada or remote in Canada, posted in the last 14 days |
+| Which roles, aggregator | Open tech internships and co-ops only, in Canada or remote in Canada, whatever their posting date (owner, 2026-12-21) |
 | Life | 14 days from the day Medici adds it. The same posting does not come back afterwards |
 | Accurate guess | Only the user can confirm one, for example after a reply. Medici never contacts a mailbox |
 | When research runs | When a listing is opened, never for all listings, to limit cost and personal data |
@@ -37,7 +38,7 @@ The human gates E0-1, E1-1 and E1-2 stay open. Tests use invented data only.
 |---|---|---|---|
 | A. People rules | E3-6 | `scoring`, `crawl`, `fetch` | Now, on top of the E3-2 branch |
 | B. Email | E4-2, E4-3 | `email` | Now, on top of the E4-1 branch |
-| E. Resume PDF | E5-4 fix, E12-2 | `resume/compile`, `resume/edit` | Now |
+| E. Resume PDF | E5-4 fix, E12-2, E5-6 | `resume`, `templates` | Now |
 | G. Listings | E10-1, E10-4 | `listings`, `refresh` | Now |
 | H. Sources | E10-2, E10-3 | `sources` | Now |
 | I. People search | E11-1 | `discovery` | Now |
@@ -54,6 +55,9 @@ own PR into `setup/phase-0`.
 Streams code against these before the other side exists. If one must change, say so in the PR and
 update this page in a separate PR. Earlier interfaces (`crawl`, `choose_people`, `guess_email`,
 `compile_pdf`, `client_from_env`, `PersonKey`) are unchanged; see their modules.
+
+`choose_people` also takes `search_contacts=()`: people found by web search, never shown as "high".
+`UserFacts` gains optional `name`, `email`, `phone` and `links` (E5-6).
 
 ```python
 # G. medici.listings.models   (times are timezone-aware UTC datetimes)
@@ -148,6 +152,7 @@ class PublicFormatGuess:
     label: Literal["unverified"] = "unverified"
 
 def guess_from_reports(name, domain, reports, *, mx_lookup) -> PublicFormatGuess | NoGuess: ...
+# F calls guess_with_reports instead: it lets the company's own published addresses win
 
 # J. medici.drafts
 def draft_email(posting: Posting, person_name: str, person_role: str, facts: UserFacts,
