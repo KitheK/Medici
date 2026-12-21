@@ -37,8 +37,8 @@ def nobody(_contact):
     return False
 
 
-def choose(contacts, *, job=INTERN, is_suppressed=nobody):
-    return choose_people(job, contacts, is_suppressed=is_suppressed)
+def choose(contacts, *, job=INTERN, is_suppressed=nobody, search=()):
+    return choose_people(job, contacts, is_suppressed=is_suppressed, search_contacts=search)
 
 
 def names(chosen):
@@ -221,3 +221,142 @@ def test_equal_matches_keep_page_order():
     role = "Software Engineer, Fleet Software"
     people = [person(n, role) for n in ("Ines Calderbrook", "Emeka Straithe", "Dov Harkness")]
     assert names(choose(people)) == ["Ines Calderbrook", "Emeka Straithe"]
+
+
+# Wider job titles (E3-6)
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["Software Development Intern", "Web Development Co-op", "Developer Intern", "SDE Intern",
+     "Programming Student"],
+)
+@pytest.mark.parametrize("role", ["Senior Engineer", "Backend Developer", "Development Manager"])
+def test_development_and_engineering_titles_match(title, role):
+    job = posting(title=title, team_text=None)
+    assert [c.label for c in choose([person("Dov Harkness", role)], job=job)] == ["team"]
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["Business Development Intern", "Sales & Business Development Co-op",
+     "Learning and Development Intern", "Corporate Development Analyst"],
+)
+def test_other_kinds_of_development_do_not_match_engineers(title):
+    job = posting(title=title, team_text=None)
+    people = [person("Dov Harkness", "Senior Engineer"), person("Ines Calderbrook", "CTO")]
+    assert choose(people, job=job) == []
+
+
+def test_co_op_and_term_words_are_not_a_match():
+    job = posting(title="Marketing Co-op, Summer 2027 (Remote)", team_text=None)
+    people = [person("Dov Harkness", "Co-Founder"), person("Ines Calderbrook", "Summer Camp 2027")]
+    assert choose(people, job=job) == []
+
+
+# The technology lead (E3-6)
+
+DEVELOPMENT = posting(title="Software Development Intern", team_text=None)
+
+
+@pytest.mark.parametrize(
+    "role",
+    ["CTO", "Co-Founder & CTO", "Chief Technology Officer", "VP Engineering",
+     "VP of Software Engineering", "Vice President, Technology", "Head of Software",
+     "Director of Engineering", "Engineering Director"],
+)
+def test_technology_lead_counts_for_an_engineering_posting(role):
+    chosen = choose([person("Dov Harkness", role)], job=DEVELOPMENT)
+    assert [(c.label, c.confidence) for c in chosen] == [("team", "low")]
+
+
+@pytest.mark.parametrize("role", ["Executive Assistant to the CTO", "Former CTO", "CFO"])
+def test_people_near_the_technology_lead_do_not_count(role):
+    assert choose([person("Dov Harkness", role)], job=DEVELOPMENT) == []
+
+
+@pytest.mark.parametrize("title", ["Marketing Intern", "Software Sales Intern", None])
+def test_technology_lead_does_not_count_for_other_postings(title):
+    job = posting(title=title, team_text=None)
+    assert choose([person("Dov Harkness", "CTO")], job=job) == []
+
+
+def test_technology_lead_ranks_below_a_team_match_and_above_a_shared_job_title():
+    people = [
+        person("Orrin Dacosta-Finch", "Software Engineer, Payments"),
+        person("Dov Harkness", "CTO"),
+        person("Emeka Straithe", "Fleet Operations"),
+    ]
+    assert names(choose(people)) == ["Emeka Straithe", "Dov Harkness"]
+
+
+@pytest.mark.parametrize(
+    "team_text",
+    ["Fleet team led by Tobias Wrenfield.", "You will report to Linnea Voss-Tarrant."],
+)
+def test_technology_lead_does_not_count_when_the_posting_names_a_manager(team_text):
+    assert choose([person("Dov Harkness", "CTO")], job=posting(team_text=team_text)) == []
+
+
+def test_a_manager_job_title_is_not_a_named_manager():
+    job = posting(team_text="You will report to the Engineering Manager.")
+    assert names(choose([person("Dov Harkness", "CTO")], job=job)) == ["Dov Harkness"]
+
+
+# People found by web search (E3-6)
+
+SEARCH_URL = "https://news.example.test/brightloom"
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize("role", ["Technical Recruiter", "Software Engineer, Fleet Software"])
+def test_person_found_only_by_search_is_never_high_confidence(role):
+    found = person("Ines Calderbrook", role, SEARCH_URL)
+    job = posting(named_contact="Ines Calderbrook")
+    assert choose([found], job=job)[0].confidence == "high"
+    assert [(c.contact, c.confidence) for c in choose([], job=job, search=[found])] == [
+        (found, "medium")
+    ]
+
+
+def test_search_does_not_raise_low_confidence():
+    found = person("Marisol Quenby", "HR Manager", SEARCH_URL)
+    assert choose([], search=[found])[0].confidence == "low"
+
+
+def test_company_page_is_used_for_a_person_found_both_ways():
+    on_site = person("Marisol Quenby", "HR Manager")
+    found = person("Marisol  QUENBY", "Technical Recruiter", SEARCH_URL)
+    chosen = choose([on_site], search=[found])
+    assert [(c.contact, c.confidence) for c in chosen] == [(on_site, "low")]
+
+
+def test_company_page_beats_search_at_the_same_confidence():
+    found = person("Pilar Oakhaven", "Technical Recruiter", SEARCH_URL)
+    on_site = person("Saskia Penhallow", "Head of Talent")
+    assert names(choose([on_site], search=[found])) == ["Saskia Penhallow"]
+
+
+def test_cap_covers_both_sources_together():
+    role = "Software Engineer, Fleet Software"
+    found = [person(f"Engineer {n}", role, SEARCH_URL) for n in "ABC"]
+    chosen = choose(fixture_team(), search=found)
+    assert [c.label for c in chosen] == ["recruiter", "team", "team"]
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize("suppressed_url", [TEAM_URL, SEARCH_URL])
+def test_suppressing_either_source_drops_the_person_from_both(suppressed_url):
+    on_site = person("Marisol Quenby", "Recruiter")
+    found = person("Marisol Quenby", "Recruiter", SEARCH_URL)
+    chosen = choose(
+        [on_site], search=[found], is_suppressed=lambda c: c.source_url == suppressed_url
+    )
+    assert chosen == []
+
+
+def test_search_contacts_are_optional():
+    chosen = choose_people(
+        INTERN, [person("Marisol Quenby", "Recruiter")], is_suppressed=nobody
+    )
+    assert chosen[0].confidence == "high"
