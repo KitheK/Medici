@@ -40,3 +40,9 @@ def test_local_retries_once_then_raises():
     with pytest.raises(ModelError):
         client.complete_json("x", SCHEMA)
     assert n == 2
+
+@pytest.mark.privacy
+def test_local_refuses_an_address_on_another_machine(monkeypatch):
+    monkeypatch.setenv("MEDICI_LOCAL_MODEL_URL", "http://models.example.test/v1/complete")
+    with pytest.raises(ModelError, match="loopback"):
+        LocalModelClient.from_env()
