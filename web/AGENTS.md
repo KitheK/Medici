@@ -1,15 +1,16 @@
 # Web app
 
-Issues: E5-5, E7-2, E7-3, E8-2. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E5-5, E7-2, E7-3, E8-2, E12-3. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 
-Next.js review screen. Owned by Cursor. Reads only from the API payload defined in `src/medici/api/schemas.py`.
+Plain HTML, CSS and ES modules served by `src/medici/api`: no framework, no build step, no packages.
+Reads only from the API payload defined in `src/medici/api/schemas.py`. Tests use `node --test`.
 
 ## Produce
 
 - `package.json` and config (first web issue creates it).
-- Feature folders under `src/`: `resume`, `review`, `map`, `legal`.
+- Feature folders under `src/`: `app`, `listings`, `review`, `editor`, `resume`, `map`, `legal`.
 
 ## Rules for this area
 

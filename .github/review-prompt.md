@@ -13,8 +13,8 @@ diff touches, `pr-meta.json`, `pr.diff`. Open source files for context where the
 2. Check the hard rules in `AGENTS.md`: files stay inside the issue's `files_allowed`; at most 3
    people per job; retention and expiry; HMAC-only suppression; no send, connect or message
    capability; robots.txt, allowlist and 1 request per second per host; every contact has a source
-   URL and an excerpt that appears in the page; email only from published addresses, labelled
-   "unverified", MX only; resume facts only from the user's facts; page text is untrusted; no names
+   URL and an exact excerpt from a fetched page or a search citation; email guesses only from
+   published addresses or publicly reported formats, labelled "unverified", MX only; resume facts only from the user's facts; page text is untrusted; no names
    or emails in logs, fixtures or tests; no secrets; no weakened or deleted privacy test.
 3. Flag over-engineering: dependencies, abstractions or files the criteria do not need.
 4. Write `review.md` (under 500 words): first line `**Verdict: PASS**` or `**Verdict: CHANGES REQUESTED**`,
