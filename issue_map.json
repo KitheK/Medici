@@ -682,8 +682,8 @@
         "Saving uses the same clean-up as opting out, so mailto: and trailing / forms match",
         "Every contact has an owner and a company"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Implements data map decisions 1, 6 and 7."
     },
     {
