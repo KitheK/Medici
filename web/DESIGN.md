@@ -66,7 +66,7 @@ Reusable patterns keep screens feeling like one product:
 
 | Class | Use |
 | --- | --- |
-| `.icon-chip` | Rounded square behind a lone icon (stat cards, emphasis) |
+| `.stat-icon` / `.icon-chip` | Rounded square behind a lone icon (stat cards, emphasis) |
 | `.stat-card` | Count + label tile on the home dashboard |
 | `.empty-card` | Soft panel for welcome copy and empty states |
 | `.badge-pill` | Compact status chips (e.g. Saved locally) |
