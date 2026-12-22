@@ -74,7 +74,7 @@ export function activeFilterParts(
   if (source) parts.push(SOURCES[source] ?? source);
   if (found) parts.push("with contacts found");
   if (within > 0) {
-    const withinLabels = { 1: "a day", 3: "3 days", 7: "a week" };
+    const withinLabels = { 1: "a day", 2: "2 days", 3: "3 days", 7: "a week" };
     parts.push(`posted within ${withinLabels[within] ?? `${within} days`}`);
   }
   if (order === "ending") parts.push(ORDERS.ending.toLowerCase());

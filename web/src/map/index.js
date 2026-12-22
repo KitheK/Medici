@@ -1,8 +1,11 @@
 // Who is who for one role (E7-3): the company, then the suspected recruiter and the team members
 // found for it. Plain nested lists, so it reads the same with a screen reader and needs no drawing.
+// Every person shown here carries what their card carries: how sure Medici is, whether the
+// company confirms them, the exact words they were found by, and where those words came from.
 
-import { h } from "../app/dom.js";
+import { h, link, siteOf } from "../app/dom.js";
 import { icon } from "../app/icons.js";
+import { confidenceTag, confirmedTag } from "../review/card.js";
 
 function personNode(person) {
   return h(
@@ -13,6 +16,13 @@ function personNode(person) {
       { class: "node" },
       h("strong", {}, person.name),
       person.role_text ? h("span", { class: "muted" }, person.role_text) : null,
+    ),
+    h(
+      "div",
+      { class: "node-evidence" },
+      h("p", { class: "node-tags" }, confidenceTag(person), confirmedTag(person)),
+      person.excerpt ? h("blockquote", {}, person.excerpt) : null,
+      link(person.source_url, [icon("external"), `Source: ${siteOf(person.source_url)}`]),
     ),
   );
 }

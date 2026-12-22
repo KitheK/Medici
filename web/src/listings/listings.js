@@ -314,7 +314,7 @@ export function mountListings(
     iconLabel(found.row, "people", "Found contacts", { check: true });
     const within = field({
       label: "Posted within",
-      options: [["0", "Any time"], ["1", "A day"], ["3", "3 days"], ["7", "A week"]],
+      options: [["0", "Any time"], ["1", "A day"], ["2", "2 days"], ["3", "3 days"], ["7", "A week"]],
       value: String(filters.within ?? 0),
       onchange: () => set("within", Number(within.input.value)),
     });
@@ -335,9 +335,11 @@ export function mountListings(
         found: false,
         saved: false,
         within: 0,
+        order: "newest",
       });
       for (const { input } of [search, place, source]) input.value = "";
       within.input.value = "0";
+      order.input.value = "newest";
       found.input.checked = false;
       draw();
       search.input.focus();

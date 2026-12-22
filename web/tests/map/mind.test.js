@@ -43,5 +43,28 @@ test("a role with only team members has no recruiter branch", () => {
     ],
   });
   assert.doesNotMatch(text(root), /recruiter/);
-  assert.match(text(root), /Team members Rafi Castellane Greta Moorhollow/);
+  assert.match(text(root), /Team members Rafi Castellane .*Greta Moorhollow/);
+});
+
+test("every person on the map shows confidence, company confirmation, the excerpt and its source", () => {
+  mountMindMap(root, {
+    listing: { company: "Brightloom Analytics" },
+    people: [
+      {
+        id: 1,
+        name: "Marisol Fennimore",
+        label: "recruiter",
+        confidence: "low",
+        company_confirmed: false,
+        excerpt: "Marisol Fennimore, talent partner at Brightloom",
+        source_url: "https://search.example.test/result",
+      },
+    ],
+  });
+  const words = text(root);
+  assert.match(words, /Low confidence/);
+  assert.match(words, /Not confirmed by the company/);
+  assert.match(words, /Marisol Fennimore, talent partner at Brightloom/);
+  const source = all(root, "a").find((el) => text(el).includes("Source: search.example.test"));
+  assert.equal(source.getAttribute("href"), "https://search.example.test/result");
 });

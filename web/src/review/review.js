@@ -143,7 +143,22 @@ function listingHead(listing, now, { marks, onMark, people, match, savers }) {
 }
 
 /** Skills named in the posting: the ones in your facts, then the ones that are not. */
+const FACTS_FAILED = Symbol("facts could not be read");
+
 function skillsPanel(match, facts) {
+  if (facts === FACTS_FAILED) {
+    return h(
+      "section",
+      { class: "panel skills", "aria-label": "Skills" },
+      h("h2", { class: "with-icon" }, icon("have"), "Skills in this posting"),
+      h(
+        "p",
+        { class: "muted with-icon", role: "status" },
+        icon("caution"),
+        "Medici could not read Your facts, so it cannot compare skills. Open this role again to retry.",
+      ),
+    );
+  }
   if (!facts) {
     return h(
       "section",
@@ -461,11 +476,11 @@ export function mountListing(
       return;
     }
     mountEditor ??= await loadEditor().catch(() => null);
-    facts = await loadFacts().catch(() => null);
+    facts = await loadFacts().catch(() => FACTS_FAILED);
     if (!alive) return;
     people = data.people;
     listing = data.listing;
-    match = matchSkills(listing.description, facts ?? {});
+    match = matchSkills(listing.description, facts === FACTS_FAILED ? {} : (facts ?? {}));
     findButton();
     drawHead();
     element.replaceChildren(

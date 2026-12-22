@@ -35,8 +35,8 @@ test("marks on listings that have left Medici are forgotten", () => {
 
 test("only listing numbers are stored, and broken storage is ignored", () => {
   const store = memoryStore({
-    "medici-saved": '["Ada Lovelace", 4, {"x":1}]',
-    "medici-stages": '{"5":"hired","Ada":"applied"}',
+    "medici-saved": '["Wren Talbot-Ashe", 4, {"x":1}]',
+    "medici-stages": '{"5":"hired","Wren":"applied"}',
   });
   const marks = createMarks(store);
   assert.equal(marks.count("saved"), 1);

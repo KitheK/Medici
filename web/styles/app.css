@@ -1448,6 +1448,23 @@ blockquote::after {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.node-evidence {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.4rem 0 0 0.2rem;
+  font-size: 0.875rem;
+}
+.node-evidence .node-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.node-evidence blockquote {
+  margin: 0;
+  padding-inline-start: 0.7rem;
+  border-inline-start: 2px solid var(--line);
+  color: var(--muted);
+}
 .mind-map-legend {
   font-size: 0.875rem;
   color: var(--muted);

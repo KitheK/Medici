@@ -40,8 +40,27 @@ function formatSources(person) {
   );
 }
 
-function evidence(person) {
+/** How sure Medici is about a person, and whether the company's own site confirms them. */
+export function confidenceTag(person) {
+  return h(
+    "span",
+    { class: `tag ${CONFIDENCE_TONE[person.confidence] ?? ""}` },
+    icon(person.confidence === "low" ? "caution" : "yes"),
+    CONFIDENCE[person.confidence],
+  );
+}
+
+export function confirmedTag(person) {
   const confirmed = person.company_confirmed;
+  return h(
+    "span",
+    { class: confirmed ? "tag good" : "tag warn" },
+    icon(confirmed ? "yes" : "caution"),
+    confirmed ? "Confirmed on the company's site" : "Not confirmed by the company",
+  );
+}
+
+function evidence(person) {
   return h(
     "div",
     { class: "evidence" },
@@ -50,23 +69,13 @@ function evidence(person) {
       {},
       WHY[person.label],
       " ",
-      h(
-        "span",
-        { class: `tag ${CONFIDENCE_TONE[person.confidence] ?? ""}` },
-        icon(person.confidence === "low" ? "caution" : "yes"),
-        CONFIDENCE[person.confidence],
-      ),
+      confidenceTag(person),
     ),
     h("blockquote", {}, person.excerpt),
     h(
       "p",
       { class: "sourced" },
-      h(
-        "span",
-        { class: confirmed ? "tag good" : "tag warn" },
-        icon(confirmed ? "yes" : "caution"),
-        confirmed ? "Confirmed on the company's site" : "Not confirmed by the company",
-      ),
+      confirmedTag(person),
       link(person.source_url, [icon("external"), `Source: ${siteOf(person.source_url)}`]),
     ),
     formatSources(person),
