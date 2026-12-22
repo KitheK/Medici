@@ -8,13 +8,17 @@ Turn `.tex` into a one-page PDF safely.
 
 ## Produce
 
-- `compile.py`: run Tectonic or latexmk with no network, shell escape off and a time limit.
-- `sandbox.py`: process isolation helpers.
+- `compiler.py`: `compile_pdf(tex, *, timeout_s=30.0) -> bytes`. Runs `pdflatex` with shell escape and
+  package downloads off; raises `CompileError` on any failure.
+- `sandbox.py`: run one program with a time limit and a disk limit, and kill everything it started.
 
 ## Rules for this area
 
 - No network, no shell escape, hard timeout.
 - 20 test inputs each produce a one-page PDF; overflow raises, it does not silently shrink.
+- Error messages are fixed sentences. Never include TeX output, the source or a file path.
+- This is not an operating-system sandbox: see the docstring in `compiler.py` for what is and is not
+  enforced. Only pass it text from `resume/render`, which escapes every user value.
 
 ## Neighbours
 

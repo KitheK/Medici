@@ -91,7 +91,7 @@ def _validate_typed_value(data: Any, schema: dict[str, Any], *, path: str) -> No
             if key in properties:
                 validate_against_schema(value, properties[key], path=f"{path}.{key}")
             elif schema.get("additionalProperties") is False:
-                raise SchemaValidationError(f"{path}: extra property {key!r}")
+                raise SchemaValidationError(f"{path}: extra property not in schema")
         return
     if schema_type == "array":
         if not isinstance(data, list):
@@ -150,8 +150,8 @@ def parse_and_validate(text: str, schema: dict[str, Any]) -> dict[str, Any]:
     """Parse a JSON object string and validate it against ``schema``."""
     try:
         data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise InvalidModelOutputError("model returned non-JSON text") from exc
+    except json.JSONDecodeError:
+        raise InvalidModelOutputError("model returned non-JSON text") from None
     if not isinstance(data, dict):
         raise InvalidModelOutputError("model JSON root must be an object")
     validate_against_schema(data, schema)
@@ -163,7 +163,6 @@ def request_json_with_retry(
     schema: dict[str, Any],
 ) -> dict[str, Any]:
     """Call ``fetch_text`` at most twice when output JSON or schema validation fails."""
-    last_error: Exception | None = None
     for _ in range(2):
         try:
             text = fetch_text()
@@ -173,6 +172,6 @@ def request_json_with_retry(
             raise
         try:
             return parse_and_validate(text, schema)
-        except (InvalidModelOutputError, SchemaValidationError) as exc:
-            last_error = exc
-    raise ModelError("model returned invalid JSON twice") from last_error
+        except InvalidModelOutputError:
+            continue
+    raise ModelError("model returned invalid JSON twice")
