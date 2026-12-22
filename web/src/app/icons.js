@@ -49,7 +49,21 @@ const SHAPES = {
   closed: [R(3, 4, 18, 4, 1), P("M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4")],
   map: [C(12, 5, 2), C(6, 19, 2), C(18, 19, 2), P("M12 7v4M12 11l-5 6M12 11l5 6")],
   back: [P("M19 12H5M11 18l-6-6 6-6")],
+  chevron: [P("M9 6l6 6-6 6")],
+  chevronDown: [P("M6 9l6 6 6-6")],
   info: [C(12, 12, 9), P("M12 11v5M12 8h.01")],
+  sort: [P("M8 9l4-4 4 4M16 15l-4 4-4-4")],
+  clear: [C(12, 12, 9), P("M15 9l-6 6M9 9l6 6")],
+  building: [R(4, 3, 16, 18), P("M9 21V9h6v12"), P("M9 9h6M12 3v6")],
+  saved: [P("M6 4h12v16l-6-4-6 4z")],
+  copied: [R(8, 2, 12, 14, 2), P("M4 6a2 2 0 0 1 2-2h9"), P("M9 14l2 2 4-4")],
+  verified: [P("M12 2l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 7.2l5-.7z"), P("M9 12l2 2 4-4")],
+  skills: [P("M14.5 3.5a2.1 2.1 0 0 1 3 3L8 16l-4 1 1-4z"), P("M13 5l6 6")],
+  match: [C(12, 12, 3), C(12, 12, 7), C(12, 12, 11)],
+  edit: [P("M4 20h4L19 9l-4-4L4 16z"), P("M13.5 6.5l4 4")],
+  draft: [P("M14 3H6a2 2 0 0 0-2 2v14h12V9z"), P("M14 3v6h6"), P("M8 13h5M8 17h8")],
+  inbox: [P("M4 6h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6z"), P("M4 6l8 5 8-5")],
+  shield: [P("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z")],
 };
 
 /** An icon by name: see SHAPES. `filled` fills it, for a star that is on. */
@@ -61,6 +75,11 @@ export function icon(name, { filled = false } = {}) {
     {
       class: filled ? `icon icon-${name} is-filled` : `icon icon-${name}`,
       viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "1.9",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
       "aria-hidden": "true",
       focusable: "false",
     },

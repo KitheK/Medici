@@ -7,11 +7,12 @@ import { mountPaste } from "../listings/paste.js";
 import { mountListing } from "../review/review.js";
 import { createApi } from "./api.js";
 import { brand } from "./brand.js";
-import { h } from "./dom.js";
+import { failed, h, loading } from "./dom.js";
 import { icon } from "./icons.js";
 import { mountFacts } from "./facts.js";
 import { createMarks } from "./marks.js";
 import { applyTheme, loadTheme, saveTheme } from "./theme.js";
+import { isNew } from "../listings/filter.js";
 
 const api = createApi();
 const filters = {};
@@ -27,7 +28,8 @@ const NAV_ICONS = { "#/": "roles", "#/applications": "board", "#/facts": "facts"
 for (const tab of document.querySelectorAll("nav a")) {
   tab.prepend(icon(NAV_ICONS[tab.getAttribute("href")]));
 }
-document.querySelector(".local-chip")?.prepend(icon("lock"));
+const localChip = document.querySelector(".local-chip");
+if (localChip) localChip.prepend(icon("shield"));
 
 let theme = loadTheme();
 const themeButton = document.getElementById("theme");
@@ -51,48 +53,116 @@ function marked() {
 }
 marked();
 
-function welcome(element) {
-  element.replaceChildren(
-    h(
-      "section",
-      { class: "welcome" },
-      h("h1", { tabindex: "-1" }, "Pick a role to start"),
-      h(
-        "p",
-        { class: "lead" },
-        "Open any role on the left. Medici then helps with three things for it.",
-      ),
-      h(
-        "ol",
-        { class: "steps" },
-        h(
-          "li",
-          {},
-          h("strong", { class: "with-icon" }, icon("people"), "Find the people"),
-          h("span", {}, "A likely recruiter and two team members, each with where they were found."),
-        ),
-        h(
-          "li",
-          {},
-          h("strong", { class: "with-icon" }, icon("email"), "Check the addresses"),
-          h("span", {}, "Every email is a guess until you mark it as working."),
-        ),
-        h(
-          "li",
-          {},
-          h("strong", { class: "with-icon" }, icon("write"), "Write the drafts"),
-          h("span", {}, "An email and a one-page resume, built only from your facts. You copy them; Medici sends nothing."),
-        ),
-      ),
-      h(
-        "p",
-        { class: "actions" },
-        h("a", { class: "button main", href: "#/facts" }, icon("facts"), "Add your facts"),
-        h("a", { class: "button", href: "#/add" }, icon("plus"), "Paste a job"),
-      ),
-    ),
+function statCard(name, tone, count, label) {
+  return h(
+    "article",
+    { class: "stat-card" },
+    h("span", { class: `icon-chip tone-${tone}` }, icon(name)),
+    h("strong", {}, String(count)),
+    h("span", { class: "muted" }, label),
   );
-  return { destroy() {} };
+}
+
+function welcome(element) {
+  let cancelled = false;
+  element.replaceChildren(loading("Loading your workspace…"));
+
+  (async () => {
+    try {
+      const payload = await api.listings();
+      if (cancelled) return;
+      const listings = payload.listings ?? [];
+      const now = new Date();
+      const openCount = listings.length;
+      const savedCount = marks.count("saved");
+      const activeCount = marks.count("applied");
+      const newCount = listings.filter((listing) => isNew(listing, now)).length;
+
+      element.replaceChildren(
+        h(
+          "section",
+          { class: "home" },
+          h("header", { class: "home-hero" }, h("p", { class: "eyebrow" }, "Workspace")),
+          h("h1", { tabindex: "-1" }, "Plan outreach for each role"),
+          h(
+            "p",
+            { class: "lead" },
+            "Pick a role on the left, or jump straight to facts, applications, or a new posting.",
+          ),
+          h(
+            "div",
+            { class: "stat-grid", role: "group", "aria-label": "Live counts" },
+            statCard("roles", "strong", openCount, "Open roles"),
+            statCard("saved", "good", savedCount, "Saved roles"),
+            statCard("board", "strong", activeCount, "Active applications"),
+            statCard("new", newCount ? "warn" : "strong", newCount, "New in 2 days"),
+          ),
+          h(
+            "div",
+            { class: "quick-actions" },
+            h("p", { class: "eyebrow" }, "Quick actions"),
+            h(
+              "div",
+              { class: "actions" },
+              h("a", { class: "button main", href: "#/add" }, icon("plus"), "Add a posting"),
+              h("a", { class: "button", href: "#/applications" }, icon("board"), "Applications"),
+              h("a", { class: "button btn-ghost", href: "#/facts" }, icon("facts"), "Your facts"),
+              h("a", { class: "button btn-ghost", href: "#/privacy" }, icon("privacy"), "Privacy"),
+            ),
+          ),
+          h(
+            "section",
+            { class: "welcome empty-card" },
+            h("p", { class: "eyebrow with-icon" }, icon("inbox"), "How Medici helps"),
+            h(
+              "ol",
+              { class: "steps" },
+              h(
+                "li",
+                {},
+                h("strong", { class: "with-icon" }, icon("people"), "Find the people"),
+                h(
+                  "span",
+                  {},
+                  "One likely recruiter and two team members, each with a source link and excerpt.",
+                ),
+              ),
+              h(
+                "li",
+                {},
+                h("strong", { class: "with-icon" }, icon("email"), "Check the addresses"),
+                h("span", {}, "Every email stays labelled unverified until you confirm it worked."),
+              ),
+              h(
+                "li",
+                {},
+                h("strong", { class: "with-icon" }, icon("draft"), "Write the drafts"),
+                h(
+                  "span",
+                  {},
+                  "An email and a one-page resume from your facts only. You copy them; Medici never reaches out for you.",
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    } catch {
+      if (!cancelled) {
+        element.replaceChildren(
+          failed("Medici could not load your open roles.", () => {
+            welcome(element);
+          }),
+        );
+      }
+    }
+  })();
+
+  return {
+    destroy() {
+      cancelled = true;
+    },
+  };
 }
 
 const SCREENS = [

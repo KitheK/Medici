@@ -5,11 +5,13 @@ How the screens are built, so whoever works on them next keeps them consistent.
 unverified, no third-party fetches) override anything here.
 
 ## Layout
-- `index.html`: the top bar (brand, tagline, navigation, "Saved locally", theme), then
-  `.workspace`. That holds the role list in `aside#rail` and the open screen in `main#main`.
+- `index.html`: the top bar (brand, tagline, pill navigation with icons, "Saved locally" chip with
+  shield icon, theme toggle with sun or moon), then `.workspace`. That holds the role list in
+  `aside#rail` and the open screen in `main#main`.
 - `src/app/main.js` routes by `location.hash` to `#/listing/N`, `#/applications`, `#/facts`,
-  `#/privacy`, `#/add` and `#/` (welcome).
+  `#/privacy`, `#/add` and `#/` (home workspace on desktop).
 - At 56rem and narrower it's one column: `body.at-home` shows the list, `body.at-page` the screen.
+  The home dashboard in `main` is desktop-only; phones land on the role rail.
 - The role page (`src/review/review.js`) has:
   - a header band (`.listing-head`) with the counts on the right (`.tally`);
   - two `.lanes`: people on one side; skills, drafts and the description on the other;
@@ -36,13 +38,57 @@ Tokens are in `styles/app.css` under `[data-theme="light"]` and `[data-theme="da
   so the fill is set by a `data-step` (0 to 20) class.
 
 ## Icons
-- `src/app/icons.js` has line icons on a 24 by 24 grid, drawn with `stroke: currentColor`.
+- `src/app/icons.js` holds the product icon set: line icons on a 24×24 grid, `stroke: currentColor`,
+  `stroke-linecap="round"`, `stroke-linejoin="round"`, `aria-hidden="true"`.
 - Put an icon beside its word, never instead of it: `h("button", {}, icon("copy"), "Copy")`.
-- Icons are `aria-hidden`.
 - Add a new shape to `SHAPES` rather than fetching icon files. Name it by meaning (`applied`,
-  `caution`), not by drawing.
-- Don't name an icon "send", "message" or "connect": the rules test forbids those words as
-  labels.
+  `caution`, `inbox`), not by drawing.
+- Don't name an icon `send`, `message` or `connect`: `tests/app/rules.test.js` and
+  `tests/app/icons.test.js` forbid those names.
+
+### Icon catalog (grouped by use)
+
+| Group | Names |
+| --- | --- |
+| Shell navigation | `roles`, `board`, `facts`, `privacy`, `back`, `chevron`, `chevronDown`, `sun`, `moon` |
+| Listings & filters | `search`, `filters`, `sort`, `clear`, `refresh`, `plus`, `star`, `saved`, `new`, `posted`, `time`, `place`, `building`, `external`, `source` |
+| People & trust | `people`, `recruiter`, `email`, `link`, `caution`, `verified`, `yes`, `no`, `info`, `shield`, `lock`, `remove` |
+| Skills & overlap | `skills`, `match`, `have`, `lack` |
+| Drafts & files | `write`, `draft`, `resume`, `download`, `edit`, `copy`, `copied` |
+| Applications | `applied`, `interviewing`, `offer`, `closed`, `map` |
+| Empty & status | `inbox` |
+
+- Filled treatment: pass `{ filled: true }` to `icon()` for on-states (e.g. a saved star).
+- Top bar: every nav link, the local chip, and the theme control carry an icon plus visible text.
+
+## Shared surfaces (`styles/app.css`)
+Reusable patterns keep screens feeling like one product:
+
+| Class | Use |
+| --- | --- |
+| `.icon-chip` | Rounded square behind a lone icon (stat cards, emphasis) |
+| `.stat-card` | Count + label tile on the home dashboard |
+| `.empty-card` | Soft panel for welcome copy and empty states |
+| `.badge-pill` | Compact status chips (e.g. Saved locally) |
+| `.btn-ghost` | Low-emphasis buttons that still get hover/focus affordance |
+| `.copied-state` | Brief good-colour confirmation after a copy action |
+| `.stage-pill` | Application stage with word + optional icon |
+
+## Motion and focus
+- Interactive controls use short transitions (~0.12–0.15s) on background, border, and subtle
+  `scale(0.98)` on `:active`.
+- `:focus-visible` uses a 3px `--accent` outline with offset; don't remove focus rings from pills
+  or buttons.
+- Stat cards and rings may lift slightly on hover; never animate counts or replace words with colour
+  alone.
+
+## Home and empty states
+- `#/` on desktop shows `.home`: live count cards (open roles, saved roles, active applications,
+  new in two days) from `api.listings()` and local marks, then quick actions with icons.
+- Empty lists elsewhere use `.empty` / `.empty-card` with an icon, headline, and one clear next
+  step (never a dead end).
+- Horizontal overflow is forbidden: `html` and `body` use `overflow-x: clip`; test at 1440px and
+  375px.
 
 ## Type
 - Inter for everything. Playfair Display only for the "Medici" wordmark (`.wordmark`); its font
@@ -51,6 +97,6 @@ Tokens are in `styles/app.css` under `[data-theme="light"]` and `[data-theme="da
 
 ## Checking a change
 - `npm test --prefix web`: the fake DOM in `tests/support/dom.js` supports SVG.
-- Then `python -m medici.api --demo` in the browser:
+- Then `python3 -m medici.api --demo` in the browser:
   - desktop at 1440 px, light and dark;
   - phone at 375 px, with no sideways scrolling.
