@@ -68,40 +68,118 @@ class Person:
 
 # (source, company, slug, title, places, days since posted, days since added)
 _JOBS = (
-    ("simplify", "Brightloom Analytics", "brightloom", "Data engineering intern, summer 2027",
-     ("Toronto, ON",), 0, 0),
-    ("canadian", "Copperleaf Robotics", "copperleaf", "Embedded software co-op",
-     ("Waterloo, ON", "Kitchener, ON"), 1, 1),
-    ("boards", "Saltmarsh Health", "saltmarsh", "Junior backend developer",
-     ("Remote in Canada",), 1, 0),
-    ("simplify", "Northquill Games", "northquill", "Gameplay programming intern",
-     ("Montréal, QC",), 2, 2),
-    ("boards", "Pinegrove Energy", "pinegrove", "New graduate software engineer",
-     ("Calgary, AB",), 3, 3),
-    ("canadian", "Tidewater Mapping", "tidewater", "Geospatial developer intern",
-     ("Halifax, NS", "Remote in Canada"), 4, 4),
+    (
+        "simplify",
+        "Brightloom Analytics",
+        "brightloom",
+        "Data engineering intern, summer 2027",
+        ("Toronto, ON",),
+        0,
+        0,
+    ),
+    (
+        "canadian",
+        "Copperleaf Robotics",
+        "copperleaf",
+        "Embedded software co-op",
+        ("Waterloo, ON", "Kitchener, ON"),
+        1,
+        1,
+    ),
+    (
+        "boards",
+        "Saltmarsh Health",
+        "saltmarsh",
+        "Junior backend developer",
+        ("Remote in Canada",),
+        1,
+        0,
+    ),
+    (
+        "simplify",
+        "Northquill Games",
+        "northquill",
+        "Gameplay programming intern",
+        ("Montréal, QC",),
+        2,
+        2,
+    ),
+    (
+        "boards",
+        "Pinegrove Energy",
+        "pinegrove",
+        "New graduate software engineer",
+        ("Calgary, AB",),
+        3,
+        3,
+    ),
+    (
+        "canadian",
+        "Tidewater Mapping",
+        "tidewater",
+        "Geospatial developer intern",
+        ("Halifax, NS", "Remote in Canada"),
+        4,
+        4,
+    ),
     ("boards", "Ferngate Payments", "ferngate", "Site reliability intern", ("Toronto, ON",), 5, 5),
     ("simplify", "Quillstone Press", "quillstone", "Web developer co-op", ("Ottawa, ON",), 7, 7),
-    ("canadian", "Amberfield Foods", "amberfield",
-     "Business systems and data quality analyst, new graduate rotation program",
-     ("Mississauga, ON", "Winnipeg, MB", "Vancouver, BC"), 9, 9),
-    ("boards", "Kestrel & Vane Aerospace", "kestrelvane", "Flight software intern",
-     ("Vancouver, BC",), 11, 11),
-    ("simplify", "Mosswood Learning", "mosswood", "Machine learning intern",
-     ("Edmonton, AB",), 13, 13),
+    (
+        "canadian",
+        "Amberfield Foods",
+        "amberfield",
+        "Business systems and data quality analyst, new graduate rotation program",
+        ("Mississauga, ON", "Winnipeg, MB", "Vancouver, BC"),
+        9,
+        9,
+    ),
+    (
+        "boards",
+        "Kestrel & Vane Aerospace",
+        "kestrelvane",
+        "Flight software intern",
+        ("Vancouver, BC",),
+        11,
+        11,
+    ),
+    (
+        "simplify",
+        "Mosswood Learning",
+        "mosswood",
+        "Machine learning intern",
+        ("Edmonton, AB",),
+        13,
+        13,
+    ),
 )
 _NEW_JOBS = (
     ("boards", "Lanternfish Audio", "lanternfish", "Audio tools intern", ("Toronto, ON",), 0, 0),
-    ("canadian", "Harrowgate Rail", "harrowgate", "Junior full-stack developer",
-     ("Québec City, QC",), 0, 0),
+    (
+        "canadian",
+        "Harrowgate Rail",
+        "harrowgate",
+        "Junior full-stack developer",
+        ("Québec City, QC",),
+        0,
+        0,
+    ),
 )
 _TEAMS = (
-    (("Marisol Fennimore", "Early talent recruiter"), ("Tobias Wrenfield", "Senior data engineer"),
-     ("Ines Okonjo-Hale", "Engineering manager, platform")),
-    (("Dorian Pellwick", "Campus recruitment lead"), ("Saoirse Lindqvale", "Firmware developer"),
-     ("Matteo Brackenridge", "Team lead, controls")),
-    (("Annika Thorsby", "Talent partner, technology"), ("Rafi Castellane", "Backend developer"),
-     ("Greta Moorhollow", "Staff engineer")),
+    (
+        ("Marisol Fennimore", "Early talent recruiter"),
+        ("Tobias Wrenfield", "Senior data engineer"),
+        ("Ines Okonjo-Hale", "Engineering manager, platform"),
+    ),
+    (
+        ("Dorian Pellwick", "Campus recruitment lead"),
+        ("Saoirse Lindqvale", "Firmware developer"),
+        ("Matteo Brackenridge", "Team lead, controls"),
+    ),
+    (
+        ("Annika Thorsby", "Talent partner, technology"),
+        ("Rafi Castellane", "Backend developer"),
+        ("Greta Moorhollow", "Staff engineer"),
+    ),
 )
 _ABOUT = (
     "You will join a small team, ship real work in your first month and have a mentor for the whole"
@@ -110,19 +188,36 @@ _ABOUT = (
 )
 _FACTS = {
     "employers": [
-        {"name": "Fernhill Public Library", "title": "Web assistant", "location": "Guelph, ON",
-         "start": "May 2025", "end": "Aug 2025",
-         "bullets": ["Rebuilt the events page in Python and Flask",
-                     "Cut the time to post an event from 20 minutes to 5"]},
+        {
+            "name": "Fernhill Public Library",
+            "title": "Web assistant",
+            "location": "Guelph, ON",
+            "start": "May 2025",
+            "end": "Aug 2025",
+            "bullets": [
+                "Rebuilt the events page in Python and Flask",
+                "Cut the time to post an event from 20 minutes to 5",
+            ],
+        },
     ],
     "schools": [
-        {"name": "Fernhill College", "degree": "BSc in Computer Science", "location": "Guelph, ON",
-         "start": "Sep 2023", "end": "Apr 2027"},
+        {
+            "name": "Fernhill College",
+            "degree": "BSc in Computer Science",
+            "location": "Guelph, ON",
+            "start": "Sep 2023",
+            "end": "Apr 2027",
+        },
     ],
     "tools": ["Python", "Flask", "SQL", "Git"],
     "projects": [
-        {"name": "Bus arrivals board", "start": "Jan 2026", "end": "Mar 2026",
-         "tools": ["Python", "SQL"], "bullets": ["Shows arrival times for 12 stops"]},
+        {
+            "name": "Bus arrivals board",
+            "start": "Jan 2026",
+            "end": "Mar 2026",
+            "tools": ["Python", "SQL"],
+            "bullets": ["Shows arrival times for 12 stops"],
+        },
     ],
 }
 
@@ -319,8 +414,12 @@ def _document(data: dict[str, Any]) -> ResumeDocument:
     }
     sections = {
         section: tuple(
-            kind(**{key: tuple(value) if isinstance(value, list) else value
-                    for key, value in item.items()})
+            kind(
+                **{
+                    key: tuple(value) if isinstance(value, list) else value
+                    for key, value in item.items()
+                }
+            )
             for item in data.get(section, [])
         )
         for section, kind in entry.items()

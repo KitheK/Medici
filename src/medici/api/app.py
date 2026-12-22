@@ -115,9 +115,7 @@ class Handler(BaseHTTPRequestHandler):
     # --- answers ---------------------------------------------------------------------------
 
     def _answer(self) -> None:
-        self._unread_body = (
-            "Content-Length" in self.headers or "Transfer-Encoding" in self.headers
-        )
+        self._unread_body = "Content-Length" in self.headers or "Transfer-Encoding" in self.headers
         try:
             self._check_sender()
             path = urlsplit(self.path).path

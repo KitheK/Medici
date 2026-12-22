@@ -94,8 +94,10 @@ def _status_of(port: int, request: bytes) -> int:
         return int(sock.recv(4096).split()[1])
 
 
-@pytest.mark.parametrize("length", [b"", b"Content-Length: -1\r\n", b"Content-Length: 9e9\r\n",
-                                    b"Transfer-Encoding: chunked\r\n"])
+@pytest.mark.parametrize(
+    "length",
+    [b"", b"Content-Length: -1\r\n", b"Content-Length: 9e9\r\n", b"Transfer-Encoding: chunked\r\n"],
+)
 def test_body_length_must_be_stated(client, length):
     head = (
         f"POST /api/refresh HTTP/1.1\r\nHost: 127.0.0.1:{client.port}\r\n"

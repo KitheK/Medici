@@ -9,28 +9,51 @@ import pytest
 pytestmark = pytest.mark.integration
 
 LISTING_KEYS = {
-    "id", "source", "company", "title", "url", "locations", "posted_at", "added_at",
-    "expires_at", "days_left", "contact_count",
+    "id",
+    "source",
+    "company",
+    "title",
+    "url",
+    "locations",
+    "posted_at",
+    "added_at",
+    "expires_at",
+    "days_left",
+    "contact_count",
 }
 PERSON_KEYS = {
-    "id", "name", "role_text", "label", "confidence", "source_url", "excerpt",
-    "company_confirmed", "email", "email_alternate", "email_label", "email_sources",
-    "email_sources_agree", "no_guess_reason", "guess_status",
+    "id",
+    "name",
+    "role_text",
+    "label",
+    "confidence",
+    "source_url",
+    "excerpt",
+    "company_confirmed",
+    "email",
+    "email_alternate",
+    "email_label",
+    "email_sources",
+    "email_sources_agree",
+    "no_guess_reason",
+    "guess_status",
 }
 RESUME = {
     "education": [{"school": "Fernhill College", "degree": "BSc", "dates": "2023 -- 2027"}],
     "experience": [
-        {"employer": "Oakmoss Labs", "title": "Developer intern", "dates": "2025",
-         "bullets": ["Built a tool"]}
+        {
+            "employer": "Oakmoss Labs",
+            "title": "Developer intern",
+            "dates": "2025",
+            "bullets": ["Built a tool"],
+        }
     ],
     "skills": ["Python"],
     "projects": [],
 }
 FACTS = {
     "employers": [{"name": "Oakmoss Labs", "title": "Developer intern", "start": "2025"}],
-    "schools": [
-        {"name": "Fernhill College", "degree": "BSc", "start": "2023", "end": "2027"}
-    ],
+    "schools": [{"name": "Fernhill College", "degree": "BSc", "start": "2023", "end": "2027"}],
     "tools": ["Python"],
     "projects": [],
 }
@@ -188,10 +211,14 @@ def test_warnings_say_which_item_they_concern(client, fresh):
     path = f"/api/listings/{fresh}/drafts/resume"
     client.put("/api/facts", FACTS)
     entry = RESUME["experience"][0]
-    odd = {**RESUME, "experience": [
-        {**entry, "bullets": ["Built a tool", "Wrote Fortran with Fortran"]},
-        {**entry, "employer": "Nowhere Inc", "bullets": []},
-    ], "skills": ["Python", "Cobol"]}
+    odd = {
+        **RESUME,
+        "experience": [
+            {**entry, "bullets": ["Built a tool", "Wrote Fortran with Fortran"]},
+            {**entry, "employer": "Nowhere Inc", "bullets": []},
+        ],
+        "skills": ["Python", "Cobol"],
+    }
     warnings = client.put(path, odd).json["warnings"]
     for warning in warnings:
         assert set(warning) == {"section", "index", "bullet", "message"}
@@ -205,8 +232,10 @@ def test_warnings_say_which_item_they_concern(client, fresh):
 def test_unfinished_resume_entries_are_saved_as_typed(client, fresh):
     path = f"/api/listings/{fresh}/drafts/resume"
     client.put("/api/facts", FACTS)
-    unfinished = {**RESUME, "experience": [{"employer": "", "title": "", "dates": "",
-                                            "location": "", "bullets": [""]}]}
+    unfinished = {
+        **RESUME,
+        "experience": [{"employer": "", "title": "", "dates": "", "location": "", "bullets": [""]}],
+    }
     assert client.put(path, unfinished).status == 200
     stored = client.get(f"/api/listings/{fresh}").json["drafts"]["resume"]["content"]
     assert stored["experience"][0] == unfinished["experience"][0]
@@ -215,8 +244,9 @@ def test_unfinished_resume_entries_are_saved_as_typed(client, fresh):
 def test_email_warns_while_the_name_placeholder_is_there(client, researched):
     path = f"/api/listings/{researched['listing']['id']}/drafts/email"
     person_id = researched["people"][0]["id"]
-    warned = client.put(path, {"subject": "Hi", "body": "Thanks,\n[Your name]",
-                               "person_id": person_id}).json["warnings"]
+    warned = client.put(
+        path, {"subject": "Hi", "body": "Thanks,\n[Your name]", "person_id": person_id}
+    ).json["warnings"]
     assert [w["section"] for w in warned] == ["body"]
     assert "[Your name]" in warned[0]["message"]
     signed = {"subject": "Hi", "body": "Thanks,\nRowan", "person_id": person_id}
@@ -262,6 +292,12 @@ def test_facts_name_what_is_missing(client):
     reply = client.put("/api/facts", {**FACTS, "schools": [{"name": " ", "degree": "BSc"}]})
     assert reply.status == 422
     assert reply.json["error"]["fields"] == {"schools.0.name": "Enter a name"}
+
+
+def test_facts_with_an_unknown_field_say_so_plainly(client):
+    reply = client.put("/api/facts", {**FACTS, "skills": ["Python"]})
+    assert reply.status == 422
+    assert reply.json["error"]["message"] == "The facts form has a field Medici does not know."
 
 
 def test_refresh_payload(client):

@@ -213,8 +213,8 @@ def parse_resume_draft(data: Any) -> dict[str, Any]:
 
 
 def parse_facts(data: Any) -> dict[str, Any]:
-    body = _object(data, "The facts")
-    _known_keys(body, (*FACT_FIELDS, "tools"), "The facts")
+    body = _object(data, "The facts form")
+    _known_keys(body, (*FACT_FIELDS, "tools"), "The facts form")
     out: dict[str, Any] = {
         section: _entries(body, section, spec) for section, spec in FACT_FIELDS.items()
     }
