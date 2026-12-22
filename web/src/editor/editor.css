@@ -69,6 +69,10 @@
 
 /* Resume beside its PDF */
 
+/* The editor sits in a lane beside the people, so it follows its own width, not the window's. */
+.drafts {
+  container-type: inline-size;
+}
 .resume-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.85fr);
@@ -156,7 +160,7 @@
   display: none;
 }
 
-@media (max-width: 52rem) {
+@container (max-width: 46rem) {
   .resume-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -168,7 +172,7 @@
   }
 }
 
-@media (max-width: 32rem) {
+@container (max-width: 26rem) {
   .bullet {
     grid-template-columns: minmax(0, 1fr);
   }

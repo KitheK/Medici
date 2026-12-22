@@ -1,25 +1,99 @@
-// Start the page and switch screens. The address after # says which screen is open.
+// Start the page. The role list stays on the left; the address after # says what is open beside it.
 
+import { mountPrivacy } from "../legal/privacy.js";
 import { mountListings } from "../listings/listings.js";
 import { mountPaste } from "../listings/paste.js";
 import { mountListing } from "../review/review.js";
 import { createApi } from "./api.js";
+import { brand } from "./brand.js";
 import { h } from "./dom.js";
 import { mountFacts } from "./facts.js";
+import { createMarks } from "./marks.js";
+import { applyTheme, loadTheme, saveTheme } from "./theme.js";
 
 const api = createApi();
 const filters = {};
+const marks = createMarks();
 const main = document.getElementById("main");
 const go = (hash) => {
   location.hash = hash;
 };
 
+document.getElementById("brand").replaceWith(brand());
+
+let theme = loadTheme();
+const themeButton = document.getElementById("theme");
+function showTheme() {
+  applyTheme(theme);
+  themeButton.textContent = theme === "dark" ? "Light" : "Dark";
+  themeButton.setAttribute("aria-label", theme === "dark" ? "Use light colours" : "Use dark colours");
+}
+themeButton.addEventListener("click", () => {
+  theme = theme === "dark" ? "light" : "dark";
+  saveTheme(theme);
+  showTheme();
+});
+showTheme();
+
+const rail = mountListings(document.getElementById("rail"), { api, filters, marks });
+
+function welcome(element) {
+  element.replaceChildren(
+    h(
+      "section",
+      { class: "welcome" },
+      h("h1", { tabindex: "-1" }, "Pick a role to start"),
+      h(
+        "p",
+        { class: "lead" },
+        "Open any role on the left. Medici then helps with three things for it.",
+      ),
+      h(
+        "ol",
+        { class: "steps" },
+        h(
+          "li",
+          {},
+          h("strong", {}, "Find the people"),
+          h("span", {}, "A likely recruiter and two team members, each with where they were found."),
+        ),
+        h(
+          "li",
+          {},
+          h("strong", {}, "Check the addresses"),
+          h("span", {}, "Every email is a guess until you mark it as working."),
+        ),
+        h(
+          "li",
+          {},
+          h("strong", {}, "Write the drafts"),
+          h("span", {}, "An email and a one-page resume, built only from your facts. You copy them; Medici sends nothing."),
+        ),
+      ),
+      h(
+        "p",
+        { class: "actions" },
+        h("a", { class: "button main", href: "#/facts" }, "Add your facts"),
+        h("a", { class: "button", href: "#/add" }, "Paste a job"),
+      ),
+    ),
+  );
+  return { destroy() {} };
+}
+
 const SCREENS = [
-  [/^#\/listing\/(\d+)$/, "Listing", (el, id) => mountListing(el, { api, id: Number(id) })],
+  [
+    /^#\/listing\/(\d+)$/,
+    "Listing",
+    (el, id) =>
+      mountListing(el, { api, id: Number(id), marks, onMark: () => rail.redraw() }),
+  ],
   [/^#\/add$/, "Paste a job", (el) => mountPaste(el, { api, go })],
   [/^#\/facts$/, "Your facts", (el) => mountFacts(el, { api })],
-  [/^(#\/?)?$/, "Listings", (el) => mountListings(el, { api, filters })],
+  [/^#\/privacy$/, "Privacy", (el) => mountPrivacy(el)],
+  [/^(#\/?)?$/, "Roles", (el) => welcome(el)],
 ];
+const NAV = { Roles: "#/", Listing: "#/", "Paste a job": "#/", "Your facts": "#/facts", Privacy: "#/privacy" };
 
 let screen = null;
 let shown = null;
@@ -37,13 +111,16 @@ function open() {
   const element = h("div", { class: "screen" });
   main.replaceChildren(element);
   const [pattern, title, mount] = SCREENS.find(([test]) => test.test(hash)) ?? SCREENS.at(-1);
+  const id = pattern.exec(hash)?.[1];
   document.title = `${title} · Medici`;
-  screen = mount(element, pattern.exec(hash)?.[1]);
+  document.body.className = title === "Roles" ? "at-home" : "at-page";
+  rail.select(title === "Listing" ? Number(id) : null);
+  screen = mount(element, id);
   for (const tab of document.querySelectorAll("nav a")) {
-    const current = tab.getAttribute("href") === (title === "Your facts" ? "#/facts" : "#/");
-    if (current) tab.setAttribute("aria-current", "page");
+    if (tab.getAttribute("href") === NAV[title]) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
+  main.scrollTo?.(0, 0);
   window.scrollTo(0, 0);
   if (!first) (element.querySelector("h1") ?? main).focus({ preventScroll: true });
 }

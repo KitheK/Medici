@@ -5,20 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>Medici</title>
-    <link rel="icon" href="/styles/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/assets/favicon.png" type="image/png" />
+    <link rel="stylesheet" href="/styles/fonts.css" />
     <link rel="stylesheet" href="/styles/app.css" />
     <script type="module" src="/src/app/main.js"></script>
   </head>
-  <body>
+  <body class="at-home">
+    <a class="skip" href="#main">Skip to content</a>
     <header class="top">
-      <a class="name" href="#/">Medici</a>
+      <div id="brand"></div>
       <nav aria-label="Main">
-        <a href="#/">Listings</a>
+        <a href="#/">Roles</a>
         <a href="#/facts">Your facts</a>
+        <a href="#/privacy">Privacy</a>
       </nav>
+      <button type="button" class="quiet small theme" id="theme">Dark</button>
     </header>
-    <main id="main" tabindex="-1">
-      <noscript>Medici needs JavaScript to show your listings.</noscript>
-    </main>
+    <div class="workspace">
+      <aside class="rail" id="rail" aria-label="Open roles"></aside>
+      <main id="main" tabindex="-1">
+        <noscript>Medici needs JavaScript to show your listings.</noscript>
+      </main>
+    </div>
   </body>
 </html>
