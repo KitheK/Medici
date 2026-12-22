@@ -53,6 +53,22 @@ function readStages(store) {
   return stages;
 }
 
+/**
+ * Counts for the listings that are still open: saved roles, and applications still under way
+ * (applied, interviewing or offer; closed ones are done). Marks on listings that have left
+ * Medici are not counted.
+ */
+export function liveCounts(listings, marks) {
+  let saved = 0;
+  let active = 0;
+  for (const { id } of listings) {
+    if (marks.has("saved", id)) saved += 1;
+    const stage = marks.stageOf(id);
+    if (stage && stage !== "closed") active += 1;
+  }
+  return { saved, active };
+}
+
 export function createMarks(store = globalThis.localStorage) {
   const saved = readSaved(store);
   const stages = readStages(store);

@@ -113,7 +113,7 @@ export function personCard(person, actions, { note = "" } = {}) {
     action("Copy", () => actions.copy(address), {
       style: `${style} copy-btn`.trim(),
       name: `Copy ${address}`,
-      done: "",
+      done: "Copied.",
       mark: "copy",
       success: { icon: "copied", label: "Copied", ms: 1600, stateClass: "copied-state" },
     });

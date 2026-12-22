@@ -85,6 +85,13 @@ Reusable patterns keep screens feeling like one product:
 ## Home and empty states
 - `#/` on desktop shows `.home`: live count cards (open roles, saved roles, active applications,
   new in two days) from `api.listings()` and local marks, then quick actions with icons.
+  - Counts come from `liveCounts()` in `src/app/marks.js`: only listings still open, and
+    "active" leaves out Closed.
+  - The three steps are a plain list, not buttons: each happens on a role's own page.
+- Two controls for the same thing on one page (the two Save buttons on a role page) must redraw
+  together.
+- A group of choices drawn as buttons (the stage picker) is a radio group: Tab reaches the chosen
+  one, and the arrow keys, Home and End move the choice.
 - Empty lists elsewhere use `.empty` / `.empty-card` with an icon, headline, and one clear next
   step (never a dead end).
 - Horizontal overflow is forbidden: `html` and `body` use `overflow-x: clip`; test at 1440px and

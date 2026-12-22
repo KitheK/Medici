@@ -91,7 +91,7 @@ function card(listing, marks, redraw) {
       h(
         "a",
         { href: `#/listing/${listing.id}`, class: "quiet small with-icon" },
-        icon("external"),
+        icon("arrow"),
         "Open role",
       ),
       h(

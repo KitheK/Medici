@@ -80,6 +80,9 @@ test("copy copies exactly the address", async () => {
   assert.deepEqual(copied, ["marisol.fennimore@brightloom.example.test"]);
   assert.match(text(cards()[0]), /Copied/);
   assert.ok(all(cards()[0], "svg").length > 0);
+  // The status line says it too, so a screen reader announces it.
+  const said = all(cards()[0], (el) => el.getAttribute("role") === "status").map(text);
+  assert.ok(said.includes("Copied."));
 });
 
 test("an address can be marked as worked and stays labelled unverified", async () => {
@@ -295,4 +298,38 @@ test("the overlap tier says how many named skills you have, in three plain words
   assert.deepEqual(overlap(1, 3), { tone: "good", label: "Some overlap" });
   assert.deepEqual(overlap(1, 5), { tone: "warn", label: "Little overlap" });
   assert.equal(overlap(0, 0), null);
+});
+
+test("both Save buttons on a role page change together", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  const marks = memoryMarks();
+  mount(api, { marks });
+  await settle();
+  const saves = () => all(root, (el) => el.tagName === "BUTTON" && /\bbookmark-btn\b/.test(el.getAttribute("class") ?? ""));
+  assert.equal(saves().length, 2);
+  await fire(saves()[0], "click");
+  assert.deepEqual(saves().map(text), ["Saved", "Saved"]);
+  await fire(saves()[1], "click");
+  assert.deepEqual(saves().map(text), ["Save", "Save"]);
+  assert.equal(marks.has("saved", 1), false);
+});
+
+test("the stage buttons are one radio group: Tab reaches the chosen one, arrows move it", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  const marks = memoryMarks();
+  mount(api, { marks });
+  await settle();
+  const radios = () => all(root, (el) => el.getAttribute("role") === "radio");
+  const group = all(root, (el) => el.getAttribute("role") === "radiogroup")[0];
+  assert.deepEqual(radios().map((el) => el.getAttribute("tabindex")), ["0", "-1", "-1", "-1", "-1"]);
+  await fire(group, "keydown", { key: "ArrowRight" });
+  assert.equal(marks.stageOf(1), "applied");
+  assert.equal(document.activeElement, radios()[1]);
+  assert.equal(radios()[1].getAttribute("tabindex"), "0");
+  await fire(group, "keydown", { key: "End" });
+  assert.equal(marks.stageOf(1), "closed");
+  await fire(group, "keydown", { key: "ArrowRight" });
+  assert.equal(marks.stageOf(1), null);
+  await fire(group, "keydown", { key: "ArrowLeft" });
+  assert.equal(marks.stageOf(1), "closed");
 });

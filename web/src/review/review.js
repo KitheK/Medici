@@ -34,7 +34,11 @@ function metricBar(label, iconName, value, total, { tone = "accent" } = {}) {
 
 const OVERLAP_ICON = { strong: "have", good: "yes", warn: "caution" };
 
-function saveToggle(listing, marks, onMark) {
+/**
+ * A Save button. The page has two (in the header and beside the stage), so every button for the
+ * listing is kept in `savers` by where it sits, and a click redraws them all.
+ */
+function saveToggle(listing, marks, onMark, savers, where) {
   const control = h("button", { type: "button", class: "quiet small bookmark-btn" });
   const draw = () => {
     const on = marks.has("saved", listing.id);
@@ -46,11 +50,12 @@ function saveToggle(listing, marks, onMark) {
   control.addEventListener("click", () => {
     marks.toggle("saved", listing.id);
     onMark?.("saved", listing.id);
-    draw();
+    for (const redraw of savers.values()) redraw();
     control.classList.remove("bookmark-pop");
     void control.offsetWidth;
     control.classList.add("bookmark-pop");
   });
+  savers.set(where, draw);
   draw();
   return control;
 }
@@ -104,7 +109,7 @@ function tally(listing, people, match) {
   );
 }
 
-function listingHead(listing, now, { marks, onMark, people, match }) {
+function listingHead(listing, now, { marks, onMark, people, match, savers }) {
   return h(
     "header",
     { class: "listing-head" },
@@ -130,7 +135,7 @@ function listingHead(listing, now, { marks, onMark, people, match }) {
           ),
           link(listing.url, ["Original posting", icon("external")]),
         ),
-        h("div", { class: "actions" }, saveToggle(listing, marks, onMark)),
+        h("div", { class: "actions" }, saveToggle(listing, marks, onMark, savers, "head")),
       ),
     ),
     tally(listing, people, match),
@@ -192,17 +197,33 @@ const STAGE_SEGMENTS = [
 ];
 
 /** The bar along the bottom: where your application stands. Medici never applies for you. */
-function stageBar(listing, marks, onMark) {
+function stageBar(listing, marks, onMark, savers) {
   const said = h("p", { class: "status", role: "status" });
   const picker = h("div", { class: "stage-segments", role: "radiogroup", "aria-labelledby": `stage-label-${listing.id}` });
   const labelId = `stage-label-${listing.id}`;
 
-  function pick(value) {
+  function pick(value, { focus = false } = {}) {
     marks.setStage(listing.id, value || null);
     onMark?.("stage", listing.id);
     said.textContent = value ? "Saved on this computer." : "";
     draw();
+    if (focus) picker.childNodes[STAGE_SEGMENTS.findIndex(([key]) => key === value)]?.focus();
   }
+
+  // One radio group: Tab reaches the chosen stage, the arrow keys (and Home, End) move the choice.
+  const KEYS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+  function onKey(event) {
+    const current = STAGE_SEGMENTS.findIndex(([key]) => key === (marks.stageOf?.(listing.id) ?? ""));
+    const last = STAGE_SEGMENTS.length - 1;
+    let next = null;
+    if (event.key in KEYS) next = (current + KEYS[event.key] + STAGE_SEGMENTS.length) % STAGE_SEGMENTS.length;
+    if (event.key === "Home") next = 0;
+    if (event.key === "End") next = last;
+    if (next === null) return;
+    event.preventDefault();
+    pick(STAGE_SEGMENTS[next][0], { focus: true });
+  }
+  picker.addEventListener("keydown", onKey);
 
   function draw() {
     const current = marks.stageOf?.(listing.id) ?? "";
@@ -216,7 +237,8 @@ function stageBar(listing, marks, onMark) {
             role: "radio",
             class: on ? "stage-seg is-on" : "stage-seg",
             "aria-checked": on ? "true" : "false",
-            onclick: () => pick(value),
+            tabindex: on ? "0" : "-1",
+            onclick: () => pick(value, { focus: true }),
           },
           icon(iconName),
           name,
@@ -241,7 +263,7 @@ function stageBar(listing, marks, onMark) {
         "Copy the drafts and apply on the company's site. Medici never applies for you.",
       ),
     ),
-    h("div", { class: "actions" }, saveToggle(listing, marks, onMark)),
+    h("div", { class: "actions" }, saveToggle(listing, marks, onMark, savers, "bar")),
     h(
       "div",
       { class: "stage-picker" },
@@ -295,11 +317,12 @@ export function mountListing(
   let facts = null;
   let match = { have: [], missing: [], named: 0 };
   const head = h("div", { class: "head-slot" });
+  const savers = new Map();
   const map = h("details", { class: "map", hidden: true });
 
   function drawHead() {
     if (!listing) return;
-    head.replaceChildren(listingHead(listing, now(), { marks, onMark, people, match }));
+    head.replaceChildren(listingHead(listing, now(), { marks, onMark, people, match, savers }));
   }
   const news = h("div", { role: "status" });
   const cards = h("div", { class: "cards" });
@@ -477,7 +500,7 @@ export function mountListing(
           descriptionPanel(listing),
         ),
       ),
-      stageBar(listing, marks, onMark),
+      stageBar(listing, marks, onMark, savers),
     );
     drawPeople();
     await openEditor(people[0]?.id ?? null);

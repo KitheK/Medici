@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createMarks } from "../../src/app/marks.js";
+import { createMarks, liveCounts } from "../../src/app/marks.js";
 
 function memoryStore(start = {}) {
   const data = { ...start };
@@ -71,4 +71,15 @@ test("the last visit is remembered for the next one", () => {
   assert.equal(createMarks(store).lastVisit(), null);
   createMarks(store).visited(new Date("2026-12-20T10:00:00Z"));
   assert.equal(createMarks(store).lastVisit(), "2026-12-20T10:00:00.000Z");
+});
+
+test("home counts cover open listings only, and closed applications are not active", () => {
+  const store = memoryStore({
+    "medici-saved": "[1,2,9]",
+    "medici-stages": '{"1":"applied","2":"interviewing","3":"offer","4":"closed","9":"applied"}',
+  });
+  const marks = createMarks(store);
+  const open = [1, 2, 3, 4].map((id) => ({ id }));
+  assert.deepEqual(liveCounts(open, marks), { saved: 2, active: 3 });
+  assert.deepEqual(liveCounts([], marks), { saved: 0, active: 0 });
 });
