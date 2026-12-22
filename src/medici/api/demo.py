@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections.abc import Iterator, Sequence
@@ -16,8 +17,13 @@ from medici.api.schemas import RESUME_FIELDS
 from medici.api.stages import Stages
 from medici.posting.models import Posting
 from medici.resume.prompt.generate import facts_to_resume_document
-from medici.resume.schema.facts import ResumeDocument, UserFacts
-from medici.resume.schema.validate import ValidationError, validate_resume
+from medici.resume.schema.facts import (
+    EducationEntry,
+    ExperienceEntry,
+    ProjectEntry,
+    ResumeDocument,
+    UserFacts,
+)
 
 LIFE = timedelta(days=14)
 
@@ -304,12 +310,51 @@ class PageLimitError(PdfError):
     pass
 
 
+def _document(data: dict[str, Any]) -> ResumeDocument:
+    """Like the real `document_from_edits`: text as typed, unfinished entries allowed."""
+    entry = {
+        "education": EducationEntry,
+        "experience": ExperienceEntry,
+        "projects": ProjectEntry,
+    }
+    sections = {
+        section: tuple(
+            kind(**{key: tuple(value) if isinstance(value, list) else value
+                    for key, value in item.items()})
+            for item in data.get(section, [])
+        )
+        for section, kind in entry.items()
+    }
+    return ResumeDocument(skills=tuple(data.get("skills", [])), **sections)
+
+
 def _check_edits(doc: ResumeDocument, facts: UserFacts) -> list[str]:
-    try:
-        validate_resume(doc, facts)
-    except ValidationError as error:
-        return list(error.problems)
-    return []
+    """A rough stand-in for `check_edits`, with its "Experience 2, bullet 1: ..." places."""
+    known = " ".join(str(value) for value in facts.to_dict().values()).casefold()
+    warnings: list[str] = []
+
+    def check(place: str, text: str | None) -> None:
+        if text and text.strip() and text.strip().casefold() not in known:
+            warnings.append(f'{place}: "{text.strip()}" is not in your facts.')
+
+    def bullets(place: str, items: tuple[str, ...]) -> None:
+        for m, bullet in enumerate(items, 1):
+            details = re.findall(r"(?<![.!?] )(?<!^)\b[A-Z][\w+#]*|\d+", bullet.strip())
+            for detail in details:
+                check(f"{place}, bullet {m}", detail)
+
+    for n, school in enumerate(doc.education, 1):
+        check(f"Education {n}, school", school.school)
+    for n, job in enumerate(doc.experience, 1):
+        check(f"Experience {n}, employer", job.employer)
+        check(f"Experience {n}, title", job.title)
+        bullets(f"Experience {n}", job.bullets)
+    for n, project in enumerate(doc.projects, 1):
+        check(f"Project {n}, name", project.name)
+        bullets(f"Project {n}", project.bullets)
+    for n, skill in enumerate(doc.skills, 1):
+        check(f"Skill {n}", skill)
+    return warnings
 
 
 def _pdf_text(value: str) -> str:
@@ -330,7 +375,7 @@ def _demo_pdf(doc: ResumeDocument) -> bytes:
     if doc.skills:
         lines += [(14, "Skills"), (10, ", ".join(doc.skills))]
     if len(lines) > 44:
-        raise PageLimitError
+        raise PageLimitError("the demo resume is longer than one page")
     drawn, y = [], 740
     for size, text in lines:
         y -= size + 6
@@ -395,7 +440,7 @@ def demo_stages(*, delay: float = 1.5, with_facts: bool = True) -> Stages:
         draft_email=draft_email,
         draft_resume=draft_resume,
         resume=SimpleNamespace(
-            document_from_edits=ResumeDocument.from_dict,
+            document_from_edits=_document,
             check_edits=_check_edits,
             edited_pdf=_demo_pdf,
             pdf_error=PdfError,

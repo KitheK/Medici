@@ -1,66 +1,53 @@
-"""Tie each warning from `check_edits` to the resume item it concerns."""
+"""Tie each warning from `check_edits` to the resume item it concerns.
+
+`check_edits` starts each warning with its place, such as "Experience 2, bullet 1: ...". The place
+becomes the item's section and position, and the rest is shown beside that item.
+"""
 
 from __future__ import annotations
 
-from collections import Counter
+import re
 from collections.abc import Mapping
 from typing import Any
 
-from medici.api.schemas import RESUME_FIELDS
 from medici.resume.schema.facts import UserFacts
 
-UNFINISHED = "Fill in the empty fields to include this in the PDF."
+_SECTIONS = {
+    "Education": "education",
+    "Experience": "experience",
+    "Project": "projects",
+    "Skill": "skills",
+}
+_PLACE = re.compile(
+    r"(?P<section>Education|Experience|Project|Skill) (?P<index>\d+)"
+    r"(?:, bullet (?P<bullet>\d+))?(?::\s*|,\s*)(?P<rest>.+)",
+    re.DOTALL,
+)
 
 
-def without_blanks(content: Mapping[str, Any]) -> dict[str, Any]:
-    """Drop empty bullets, tools and skills, which are only half-typed rows."""
-
-    def keep(values: list[str]) -> list[str]:
-        return [value.strip() for value in values if value.strip()]
-
-    out: dict[str, Any] = {"skills": keep(content.get("skills", []))}
-    for section in RESUME_FIELDS:
-        out[section] = [
-            {key: keep(value) if isinstance(value, list) else value for key, value in entry.items()}
-            for entry in content.get(section, [])
-        ]
-    return out
+def placed(message: str) -> dict[str, Any]:
+    """One warning as {section, index, bullet, message}; a warning with no place has None."""
+    match = _PLACE.fullmatch(message.strip())
+    if match is None:
+        return {"section": None, "index": None, "bullet": None, "message": message}
+    bullet = match["bullet"]
+    return {
+        "section": _SECTIONS[match["section"]],
+        "index": int(match["index"]) - 1,
+        "bullet": None if bullet is None else int(bullet) - 1,
+        "message": match["rest"],
+    }
 
 
 def resume_warnings(
     resume: Any, content: Mapping[str, Any], facts: UserFacts | None
 ) -> list[dict[str, Any]]:
-    """Check one item at a time: the checker returns plain sentences that do not say where."""
-    out: list[dict[str, Any]] = []
-
-    def check(section: str, entry: Any) -> Counter[str]:
-        document: dict[str, Any] = {"education": [], "experience": [], "projects": [], "skills": []}
-        document[section] = [entry]
-        doc = resume.document_from_edits(without_blanks(document))
-        return Counter(resume.check_edits(doc, facts) if facts else [])
-
-    def add(section: str, index: int, bullet: int | None, messages: Counter[str]) -> None:
-        for message in messages:
-            out.append({"section": section, "index": index, "bullet": bullet, "message": message})
-
-    # Whatever the checker says about an empty resume is not about any one item.
-    empty = resume.document_from_edits({"education": [], "experience": [], "skills": []})
-    about_nothing = Counter(resume.check_edits(empty, facts) if facts else [])
-
-    for section in RESUME_FIELDS:
-        for index, entry in enumerate(content.get(section, [])):
-            bare = {key: value for key, value in entry.items() if key != "bullets"}
-            try:
-                general = check(section, bare)
-            except ValueError:
-                add(section, index, None, Counter([UNFINISHED]))
-                continue
-            add(section, index, None, general - about_nothing)
-            for number, bullet in enumerate(entry.get("bullets", [])):
-                if bullet.strip():
-                    found = check(section, {**bare, "bullets": [bullet]})
-                    add(section, index, number, found - general)
-    for index, skill in enumerate(content.get("skills", [])):
-        if skill.strip():
-            add("skills", index, None, check("skills", skill) - about_nothing)
-    return out
+    """Warnings never block saving: an unreadable draft gives one warning instead."""
+    if facts is None:
+        message = "Add your own facts, so this resume can be checked against them."
+        return [{"section": None, "index": None, "bullet": None, "message": message}]
+    try:
+        doc = resume.document_from_edits(dict(content))
+    except ValueError as error:
+        return [{"section": None, "index": None, "bullet": None, "message": str(error)}]
+    return [placed(message) for message in resume.check_edits(doc, facts)]

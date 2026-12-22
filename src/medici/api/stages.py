@@ -22,6 +22,15 @@ from medici.posting.models import Posting
 from medici.resume.schema.facts import ResumeDocument, UserFacts
 
 T = TypeVar("T")
+NAME_PLACEHOLDER = "[Your name]"  # as in medici.drafts
+
+
+class DraftRejected(Exception):
+    """A drafts stage gave up. `problems` are for the user to read; they are never logged."""
+
+    def __init__(self, problems: tuple[str, ...]) -> None:
+        super().__init__("draft rejected")
+        self.problems = problems
 
 
 class RefreshStage(Protocol):
@@ -47,11 +56,17 @@ class Stages:
     refresh: RefreshStage | None = None
     opt_out: Callable[[Any, Any, str], None] | None = None  # (conn, person, company)
     parse_posting: Callable[[str], Posting] | None = None
+    name_placeholder: str = NAME_PLACEHOLDER
 
 
 def load_stages(database: Path) -> Stages:
     """Everything real that is installed, on the user's own database."""
+    try:
+        from medici.drafts import NAME_PLACEHOLDER as placeholder
+    except ImportError:
+        placeholder = NAME_PLACEHOLDER
     return Stages(
+        name_placeholder=placeholder,
         connect=_connector(database),
         store=_optional(_store),
         research=_optional(_research),
@@ -133,12 +148,19 @@ def _model_client() -> Any:
 
 
 def _draft_email() -> Callable[[Posting, str, str, UserFacts], Any]:
-    from medici.drafts import draft_email
+    from medici.drafts import DraftRejectedError, draft_email
     from medici.model.config import client_from_env  # noqa: F401  (checks that it exists)
 
-    return lambda posting, name, role, facts: draft_email(
-        posting, name, role, facts, _model_client()
-    )
+    def write(posting: Posting, name: str, role: str, facts: UserFacts) -> Any:
+        try:
+            return draft_email(posting, name, role, facts, _model_client())
+        except DraftRejectedError as error:  # a ValueError too, so it comes first
+            raise DraftRejected(tuple(error.problems)) from None
+        except ValueError as error:
+            # Written for the user: no facts yet, or a name that cannot be greeted.
+            raise ApiError(422, "cannot_draft", f"{str(error).capitalize()}.") from None
+
+    return write
 
 
 def _draft_resume() -> Callable[[UserFacts, str], ResumeDocument]:
@@ -187,4 +209,29 @@ def _opt_out() -> Callable[[Any, Any, str], None]:
 
 
 def _refresh() -> RefreshStage:
-    raise ImportError("medici.refresh is not built yet")
+    from medici.refresh.__main__ import real_sources
+    from medici.refresh.run import RefreshRunning, needs_refresh, refresh
+
+    class Refresh:
+        def is_due(self, conn: Any, *, now: datetime) -> bool:
+            return needs_refresh(conn, now)
+
+        def last_run(self, conn: Any) -> datetime | None:
+            try:
+                row = conn.execute("SELECT last_success FROM refresh_state").fetchone()
+            except sqlite3.OperationalError:  # no refresh has run on this database yet
+                return None
+            return None if row is None else datetime.fromisoformat(row[0])
+
+        def run(self, conn: Any, *, now: datetime) -> dict[str, Any]:
+            try:
+                report = refresh(conn, real_sources(conn, now), now=now)
+            except RefreshRunning:  # the daily task is running it; its listings will show
+                return {"added": 0, "removed": 0, "failed": []}
+            return {
+                "added": sum(source.added for source in report.sources),
+                "removed": report.removed,
+                "failed": [source.name for source in report.sources if source.error],
+            }
+
+    return Refresh()

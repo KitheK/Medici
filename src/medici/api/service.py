@@ -13,8 +13,8 @@ from typing import Any
 from medici.api import schemas
 from medici.api.refresher import Refresher
 from medici.api.schemas import ApiError, not_available
-from medici.api.stages import Stages
-from medici.api.warnings import resume_warnings, without_blanks
+from medici.api.stages import DraftRejected, Stages
+from medici.api.warnings import resume_warnings
 from medici.model.client import ModelError
 from medici.posting.models import Posting
 from medici.resume.schema.facts import UserFacts
@@ -111,6 +111,14 @@ class Service:
             raise ApiError(
                 502, "model_failed", "The model did not give a usable answer. Try again."
             ) from None
+        except DraftRejected as error:
+            # The problems describe the draft; they are shown, never logged.
+            raise ApiError(
+                422,
+                "draft_rejected",
+                "The draft broke a rule twice, so it was not kept. Try again or write your own.",
+                problems=list(error.problems),
+            ) from None
         except ValidationError:
             raise ApiError(
                 502, "draft_rejected", "The draft included something not in your facts. Try again."
@@ -168,7 +176,10 @@ class Service:
         content = self._store.get_draft(conn, listing_id, kind)
         if content is None:
             return None
-        warnings = self._resume_warnings(conn, content) if kind == "resume" else []
+        if kind == "resume":
+            warnings = self._resume_warnings(conn, content)
+        else:
+            warnings = self._email_warnings(schemas.parse_email_draft(content))
         return {"content": content, "warnings": warnings}
 
     # --- listings --------------------------------------------------------------------------
@@ -287,14 +298,22 @@ class Service:
             )
             content = {"subject": draft.subject, "body": draft.body, "person_id": person_id}
             self._store.save_draft(conn, listing_id, "email", content)
-        return Answer(201, {"draft": {"content": content, "warnings": []}})
+        draft = {"content": content, "warnings": self._email_warnings(content)}
+        return Answer(201, {"draft": draft})
 
     def _save_email(self, listing_id: int, body: Any) -> Answer:
         content = schemas.parse_email_draft(body)
         with self._stages.connect() as conn:
             self._live(conn, listing_id)
             self._store.save_draft(conn, listing_id, "email", content)
-        return Answer(200, {"warnings": []})
+        return Answer(200, {"warnings": self._email_warnings(content)})
+
+    def _email_warnings(self, content: Mapping[str, Any]) -> list[dict[str, Any]]:
+        marker = self._stages.name_placeholder
+        if marker not in content["subject"] + content["body"]:
+            return []
+        message = f"Replace {marker} with your own name before you copy this."
+        return [{"section": "body", "index": None, "bullet": None, "message": message}]
 
     def _create_resume(self, listing_id: int, body: Any) -> Answer:
         if self._stages.draft_resume is None:
@@ -332,21 +351,16 @@ class Service:
         if resume is None:
             raise not_available("The PDF")
         try:
-            doc = resume.document_from_edits(without_blanks(content))
-        except ValueError:
-            raise ApiError(
-                422, "resume_unfinished", "Fill in or remove the unfinished items to see the PDF."
-            ) from None
+            doc = resume.document_from_edits(content)
+        except ValueError as error:
+            raise ApiError(422, "resume_unfinished", _sentence(error)) from None
         try:
             return Answer(200, pdf=resume.edited_pdf(doc))
-        except resume.page_limit_error:
-            raise ApiError(
-                422, "too_long", "The resume is longer than one page. Shorten it to see the PDF."
-            ) from None
-        except resume.pdf_error:
-            raise ApiError(
-                422, "pdf_failed", "The PDF could not be made from this text. Your edits are saved."
-            ) from None
+        except resume.page_limit_error as error:
+            raise ApiError(422, "too_long", _sentence(error)) from None
+        except resume.pdf_error as error:
+            # Written for the user, about their own resume text.
+            raise ApiError(422, "pdf_failed", _sentence(error)) from None
 
     # --- facts and refresh -----------------------------------------------------------------
 
@@ -371,6 +385,11 @@ class Service:
             raise not_available("Refreshing")
         self.refresher.start()
         return Answer(202, {"refresh": self.refresher.state()})
+
+
+def _sentence(error: Exception) -> str:
+    text = str(error).strip() or "The PDF could not be made."
+    return text[0].upper() + text[1:] + ("" if text.endswith(".") else ".")
 
 
 def _posting(listing: Any) -> Posting:

@@ -202,19 +202,25 @@ def test_warnings_say_which_item_they_concern(client, fresh):
     assert ("skills", 1, None) in places
 
 
-def test_unfinished_resume_entries_are_saved_with_a_warning(client, fresh):
+def test_unfinished_resume_entries_are_saved_as_typed(client, fresh):
     path = f"/api/listings/{fresh}/drafts/resume"
     client.put("/api/facts", FACTS)
     unfinished = {**RESUME, "experience": [{"employer": "", "title": "", "dates": "",
                                             "location": "", "bullets": [""]}]}
-    saved = client.put(path, unfinished)
-    assert saved.status == 200
-    assert [(w["section"], w["index"]) for w in saved.json["warnings"]] == [("experience", 0)]
+    assert client.put(path, unfinished).status == 200
     stored = client.get(f"/api/listings/{fresh}").json["drafts"]["resume"]["content"]
-    assert stored["experience"][0]["employer"] == ""
-    pdf = client.get(f"/api/listings/{fresh}/resume.pdf")
-    assert pdf.status == 422
-    assert pdf.json["error"]["code"] == "resume_unfinished"
+    assert stored["experience"][0] == unfinished["experience"][0]
+
+
+def test_email_warns_while_the_name_placeholder_is_there(client, researched):
+    path = f"/api/listings/{researched['listing']['id']}/drafts/email"
+    person_id = researched["people"][0]["id"]
+    warned = client.put(path, {"subject": "Hi", "body": "Thanks,\n[Your name]",
+                               "person_id": person_id}).json["warnings"]
+    assert [w["section"] for w in warned] == ["body"]
+    assert "[Your name]" in warned[0]["message"]
+    signed = {"subject": "Hi", "body": "Thanks,\nRowan", "person_id": person_id}
+    assert client.put(path, signed).json["warnings"] == []
 
 
 @pytest.mark.parametrize(
@@ -237,6 +243,7 @@ def test_a_resume_over_one_page_says_so(client, fresh):
     client.put(f"/api/listings/{fresh}/drafts/resume", {**RESUME, "experience": [entry]})
     pdf = client.get(f"/api/listings/{fresh}/resume.pdf")
     assert (pdf.status, pdf.json["error"]["code"]) == (422, "too_long")
+    assert pdf.json["error"]["message"] == "The demo resume is longer than one page."
 
 
 def test_pdf_without_a_draft_is_404(client, fresh):

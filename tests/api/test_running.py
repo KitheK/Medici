@@ -11,7 +11,8 @@ from dataclasses import replace
 import pytest
 
 from medici.api.demo import demo_stages
-from medici.api.stages import Stages, load_stages
+from medici.api.stages import DraftRejected, Stages, load_stages
+from medici.api.warnings import placed
 
 pytestmark = pytest.mark.integration
 
@@ -162,3 +163,33 @@ def test_command_prints_the_address():
     finally:
         proc.terminate()
         proc.communicate(timeout=10)
+
+
+def test_a_rejected_draft_shows_why_and_logs_nothing(start, capfd):
+    def reject(*_args):
+        raise DraftRejected(("names a tool that is not in your facts: Fortran",))
+
+    client = start(replace(demo_stages(delay=0), draft_email=reject))
+    listing_id = client.get("/api/listings").json["listings"][0]["id"]
+    person = client.post(f"/api/listings/{listing_id}/research").json["people"][0]
+    reply = client.post(f"/api/listings/{listing_id}/drafts/email", {"person_id": person["id"]})
+    assert reply.status == 422
+    assert reply.json["error"]["problems"] == ["names a tool that is not in your facts: Fortran"]
+    out, err = capfd.readouterr()
+    assert "Fortran" not in out + err
+
+
+@pytest.mark.parametrize(
+    ("message", "where"),
+    [
+        ('Experience 2, bullet 3: "Kafka" is not in your facts.', ("experience", 1, 2)),
+        ('Education 1, degree: "MSc" is not in your facts.', ("education", 0, None)),
+        ("Project 4, name: this is empty.", ("projects", 3, None)),
+        ('Skill 2: "Cobol" is not in your facts.', ("skills", 1, None)),
+        ("The resume has no education.", (None, None, None)),
+    ],
+)
+def test_warnings_are_placed_by_their_own_words(message, where):
+    warning = placed(message)
+    assert (warning["section"], warning["index"], warning["bullet"]) == where
+    assert warning["message"] in message

@@ -30,18 +30,27 @@ class ApiError(Exception):
     """An answer the browser can show. `message` never holds personal data."""
 
     def __init__(
-        self, status: int, code: str, message: str, fields: Mapping[str, str] | None = None
+        self,
+        status: int,
+        code: str,
+        message: str,
+        fields: Mapping[str, str] | None = None,
+        *,
+        problems: Sequence[str] = (),
     ) -> None:
         super().__init__(code)
         self.status = status
         self.code = code
         self.message = message
         self.fields = dict(fields or {})
+        self.problems = list(problems)
 
     def payload(self) -> dict[str, Any]:
         error: dict[str, Any] = {"code": self.code, "message": self.message}
         if self.fields:
             error["fields"] = self.fields
+        if self.problems:
+            error["problems"] = self.problems
         return {"error": error}
 
 
