@@ -6,12 +6,25 @@ import { companyMonogram } from "../app/monogram.js";
 import { createMarks, STAGES } from "../app/marks.js";
 import { icon } from "../app/icons.js";
 import { ring } from "../app/ring.js";
-import { filterListings, isNew, ORDERS, placesIn, SOURCES } from "./filter.js";
+import {
+  activeFilterParts,
+  filterListings,
+  filtersAreNarrowed,
+  isNew,
+  ORDERS,
+  placesIn,
+  SOURCES,
+} from "./filter.js";
 
 const STAGE_NAMES = Object.fromEntries(STAGES);
 const LIFETIME = 14;
 
 const FAILED_NAMES = { ...SOURCES, boards: "job boards", refresh: "all sources" };
+
+function iconLabel(row, iconName, text, { check = false } = {}) {
+  const label = row.childNodes[check ? 1 : 0];
+  if (label?.tagName === "LABEL") label.replaceChildren(icon(iconName), text);
+}
 
 function listingRow(listing, now, { selected, marks, onMark }) {
   const { id, title, company, locations, source, contact_count: contacts } = listing;
@@ -105,9 +118,15 @@ export function mountListings(
   const body = h("div", {});
   const count = h("p", { class: "muted count", role: "status" });
   const list = h("ul", { class: "jobs" });
-  const allButton = h("button", { type: "button", class: "pill", onclick: () => only(false) });
-  const savedButton = h("button", { type: "button", class: "pill", onclick: () => only(true) });
+  const allButton = h("button", { type: "button", class: "pill with-icon", onclick: () => only(false) });
+  const savedButton = h("button", {
+    type: "button",
+    class: "pill with-icon",
+    onclick: () => only(true),
+  });
   const views = h("div", { class: "pills", role: "group", "aria-label": "Show" }, allButton, savedButton);
+  const activeFilters = h("div", { class: "actions filter-active", hidden: true, role: "status" });
+  let clearAllFilters = () => {};
 
   function only(saved) {
     filters.saved = saved;
@@ -153,13 +172,36 @@ export function mountListings(
     if (parts && !state.running) news.append(notice(`Could not read: ${parts}.`, "notice problem"));
   }
 
+  function drawActiveSummary(clearFilters) {
+    const parts = activeFilterParts(filters);
+    activeFilters.hidden = parts.length === 0;
+    if (parts.length === 0) {
+      activeFilters.replaceChildren();
+      return;
+    }
+    activeFilters.replaceChildren(
+      h(
+        "p",
+        { class: "muted with-icon" },
+        icon("filters"),
+        `Active filters: ${parts.join(", ")}`,
+      ),
+      h(
+        "button",
+        { type: "button", class: "quiet", onclick: clearFilters },
+        icon("no"),
+        "Clear filters",
+      ),
+    );
+  }
+
   function draw() {
     const matching = filterListings(listings, filters, now());
     const shown = filters.saved
       ? matching.filter((listing) => marks.has("saved", listing.id))
       : matching;
-    allButton.textContent = `All (${listings.length})`;
-    savedButton.textContent = `Saved (${marks.count("saved")})`;
+    allButton.replaceChildren(icon("roles"), `All (${listings.length})`);
+    savedButton.replaceChildren(icon("star"), `Saved (${marks.count("saved")})`);
     allButton.setAttribute("aria-pressed", filters.saved ? "false" : "true");
     savedButton.setAttribute("aria-pressed", filters.saved ? "true" : "false");
     const options = { marks, onMark: mark };
@@ -174,6 +216,8 @@ export function mountListings(
         ? ORDERS[filters.order] ?? ORDERS.newest
         : `Showing ${shown.length} of ${listings.length}, ${order}`;
     nothing.hidden = shown.length > 0;
+    drawActiveSummary(clearAllFilters);
+    if (!nothing.hidden) drawEmptyState();
   }
 
   function controls() {
@@ -191,36 +235,42 @@ export function mountListings(
       oninput: () => set("query", search.input.value),
     });
     search.row.setAttribute("class", "field search");
+    iconLabel(search.row, "search", "Search");
     const place = field({
       label: "Place",
       options: [["", "Anywhere"], ...places.map((name) => [name, name])],
       value: filters.place,
       onchange: () => set("place", place.input.value),
     });
+    iconLabel(place.row, "place", "Place");
     const source = field({
       label: "Source",
       options: [["", "Any source"], ...Object.entries(SOURCES)],
       value: filters.source,
       onchange: () => set("source", source.input.value),
     });
+    iconLabel(source.row, "source", "Source");
     const found = field({
       label: "Found contacts",
       type: "checkbox",
       onchange: () => set("found", found.input.checked),
     });
     found.input.checked = Boolean(filters.found);
+    iconLabel(found.row, "people", "Found contacts", { check: true });
     const within = field({
       label: "Posted within",
       options: [["0", "Any time"], ["1", "A day"], ["3", "3 days"], ["7", "A week"]],
       value: String(filters.within ?? 0),
       onchange: () => set("within", Number(within.input.value)),
     });
+    iconLabel(within.row, "posted", "Posted within");
     const order = field({
       label: "Order",
       options: Object.entries(ORDERS),
       value: filters.order ?? "newest",
       onchange: () => set("order", order.input.value),
     });
+    iconLabel(order.row, "time", "Order");
 
     function clear() {
       Object.assign(filters, {
@@ -237,13 +287,8 @@ export function mountListings(
       draw();
       search.input.focus();
     }
-    nothing.replaceChildren(
-      h("p", {}, filters.saved ? "No saved roles match." : "No roles match."),
-      h("button", { type: "button", class: "quiet", onclick: clear }, "Clear search and filters"),
-    );
-    const narrowed = Boolean(
-      filters.place || filters.source || filters.found || filters.within || filters.order === "ending",
-    );
+    clearAllFilters = clear;
+    const narrowed = filtersAreNarrowed(filters);
     return h(
       "div",
       { class: "filters", role: "search" },
@@ -265,6 +310,42 @@ export function mountListings(
     );
   }
 
+  function drawEmptyState() {
+    const narrowed = filtersAreNarrowed(filters);
+    if (filters.saved) {
+      const message =
+        narrowed || filters.query
+          ? "No saved roles match these filters."
+          : "No saved roles yet.";
+      nothing.replaceChildren(
+        h("p", { class: "with-icon" }, icon("star"), message),
+        narrowed || filters.query
+          ? h(
+              "button",
+              { type: "button", class: "quiet", onclick: () => clearAllFilters() },
+              icon("no"),
+              "Clear filters",
+            )
+          : h(
+              "button",
+              { type: "button", class: "quiet", onclick: () => only(false) },
+              icon("roles"),
+              "Browse all roles",
+            ),
+      );
+      return;
+    }
+    nothing.replaceChildren(
+      h("p", { class: "with-icon" }, icon("search"), "No roles match these filters."),
+      h(
+        "button",
+        { type: "button", class: "quiet", onclick: () => clearAllFilters() },
+        icon("no"),
+        "Clear search and filters",
+      ),
+    );
+  }
+
   function show(data) {
     listings = data.listings;
     marks.keepOnly(listings.map((listing) => listing.id));
@@ -282,7 +363,7 @@ export function mountListings(
       : 0;
     since.hidden = fresh === 0;
     since.textContent = `${plural(fresh, "role")} added since your last visit`;
-    body.replaceChildren(views, controls(), count, list, nothing);
+    body.replaceChildren(views, controls(), activeFilters, count, list, nothing);
     draw();
   }
 

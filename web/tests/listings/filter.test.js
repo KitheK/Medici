@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { filterListings, isNew, placesOf } from "../../src/listings/filter.js";
+import {
+  activeFilterParts,
+  filterListings,
+  filtersAreNarrowed,
+  isNew,
+  placesOf,
+} from "../../src/listings/filter.js";
 import { listing } from "../support/data.js";
 
 const rows = [
@@ -58,6 +64,16 @@ test("posted within keeps recent roles; ending soon puts the fewest days left fi
     listing({ id: 9, days_left: 13 }),
   ];
   assert.deepEqual(filterListings(timed, { order: "ending" }).map((row) => row.id), [8, 7, 9]);
+});
+
+test("active filter parts name what is narrowed", () => {
+  assert.deepEqual(activeFilterParts({}), []);
+  assert.deepEqual(activeFilterParts({ query: "  data  " }), ['search “data”']);
+  assert.deepEqual(activeFilterParts({ place: "Ontario", found: true }), [
+    "Ontario",
+    "with contacts found",
+  ]);
+  assert.deepEqual(filtersAreNarrowed({ order: "ending" }), true);
 });
 
 test("a role is new for two days after it was posted", () => {

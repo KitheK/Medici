@@ -56,7 +56,8 @@ test("searching and filtering narrow the list, and can be cleared", async () => 
   source.value = "simplify";
   await fire(source, "change");
   assert.equal(rows().length, 0);
-  assert.match(text(root), /No roles match/);
+  assert.match(text(root), /No roles match these filters/);
+  assert.match(text(root), /Active filters:/);
   await click(root, "Clear search and filters");
   assert.equal(rows().length, 2);
   const found = field(root, "Found contacts");
@@ -183,6 +184,30 @@ test("roles can be saved, shown on their own, and forgotten when they leave", as
   assert.equal(rows().length, 1);
   assert.match(rows()[0], /Web co-op/);
   await click(root, "All (2)");
+  assert.equal(rows().length, 2);
+});
+
+test("saved-only view with nothing saved suggests browsing all roles", async () => {
+  const { api } = fakeApi({
+    listings: { listings: [listing()], refresh: refresh() },
+  });
+  mount(api, { marks: memoryMarks() });
+  await settle();
+  await click(root, "Saved (0)");
+  assert.match(text(root), /No saved roles yet/);
+  await click(root, "Browse all roles");
+  assert.equal(rows().length, 1);
+});
+
+test("clear filters from the summary drops active filters", async () => {
+  const { api } = fakeApi({
+    listings: { listings: [listing(), listing({ id: 2 })], refresh: refresh() },
+  });
+  const filters = { query: "missing" };
+  mount(api, { filters });
+  await settle();
+  assert.match(text(root), /Active filters:/);
+  await click(root, "Clear filters");
   assert.equal(rows().length, 2);
 });
 

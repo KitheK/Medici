@@ -78,7 +78,8 @@ test("copy copies exactly the address", async () => {
   await settle();
   await click(root, "Copy marisol.fennimore@brightloom.example.test");
   assert.deepEqual(copied, ["marisol.fennimore@brightloom.example.test"]);
-  assert.match(text(root), /Copied/);
+  assert.match(text(cards()[0]), /Copied/);
+  assert.ok(all(cards()[0], "svg").length > 0);
 });
 
 test("an address can be marked as worked and stays labelled unverified", async () => {
@@ -249,8 +250,8 @@ test("the skills panel counts the posting's skills against your facts, and links
   mount(api, { loadFacts: async () => ({ tools: ["Python", "SQL"] }), marks: memoryMarks() });
   await settle();
   const words = text(root);
-  assert.match(words, /2 of 3 skills the posting names are in your facts/);
-  assert.match(words, /In your facts Python SQL Not in your facts Docker/);
+  assert.match(words, /2 of 3 skills named in the posting are in your facts/);
+  assert.match(words, /Matched in your facts Python SQL Missing from your facts Docker/);
   assert.equal(button(root, "Your facts").getAttribute("href"), "#/facts");
   assert.doesNotMatch(words, /%/);
 });
@@ -260,6 +261,17 @@ test("without your facts, the panel asks for them instead of guessing", async ()
   mount(api, { marks: memoryMarks() });
   await settle();
   assert.match(text(root), /Add your skills on Your facts/);
+});
+
+test("the stage bar can save the role beside the stage picker", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  const marks = memoryMarks();
+  mount(api, { marks });
+  await settle();
+  const saves = all(root, (el) => el.tagName === "BUTTON" && text(el) === "Save");
+  assert.equal(saves.length, 2);
+  await fire(saves.at(-1), "click");
+  assert.equal(marks.has("saved", 1), true);
 });
 
 test("the application stage is set from the bar, and Medici says it never applies", async () => {

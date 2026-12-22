@@ -67,7 +67,7 @@ function evidence(person) {
         icon(confirmed ? "yes" : "caution"),
         confirmed ? "Confirmed on the company's site" : "Not confirmed by the company",
       ),
-      link(person.source_url, [icon("link"), `Source: ${siteOf(person.source_url)}`]),
+      link(person.source_url, [icon("external"), `Source: ${siteOf(person.source_url)}`]),
     ),
     formatSources(person),
   );
@@ -77,17 +77,26 @@ function evidence(person) {
 export function personCard(person, actions, { note = "" } = {}) {
   const status = h("p", { class: "status", role: "status", tabindex: "-1" }, note);
 
-  function action(label, does, { style = "quiet", name, done = "", mark = null } = {}) {
+  function action(label, does, { style = "quiet", name, done = "", mark = null, success = null } = {}) {
     const control = h(
       "button",
       { type: "button", class: style, "aria-label": name },
       mark ? icon(mark) : null,
       label,
     );
+    let reset = null;
     control.addEventListener("click", async () => {
       control.disabled = true;
+      if (reset) clearTimeout(reset);
       try {
         await does();
+        if (success) {
+          control.replaceChildren(icon(success.icon), success.label);
+          reset = setTimeout(() => {
+            control.replaceChildren(mark ? icon(mark) : null, label);
+            reset = null;
+          }, success.ms ?? 1600);
+        }
         status.textContent = done;
       } catch (problem) {
         status.textContent = problem.message;
@@ -102,8 +111,9 @@ export function personCard(person, actions, { note = "" } = {}) {
     action("Copy", () => actions.copy(address), {
       style,
       name: `Copy ${address}`,
-      done: "Copied.",
+      done: "",
       mark: "copy",
+      success: { icon: "yes", label: "Copied", ms: 1600 },
     });
 
   function guess() {
