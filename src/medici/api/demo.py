@@ -384,8 +384,8 @@ class DemoRefresh:
         self._store, self._delay = store, delay
         self._last = now - timedelta(hours=3)
 
-    def is_due(self, _conn: Any, *, now: datetime) -> bool:
-        return now - self._last > timedelta(days=1)
+    def run_if_due(self, conn: Any, *, now: datetime) -> dict[str, Any] | None:
+        return self.run(conn, now=now) if now - self._last > timedelta(days=1) else None
 
     def last_run(self, _conn: Any) -> datetime:
         return self._last
