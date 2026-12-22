@@ -281,9 +281,11 @@ test("the application stage is set from the bar, and Medici says it never applie
   mount(api, { marks, onMark: (kind) => seen.push(kind) });
   await settle();
   assert.match(text(root), /Medici never applies for you/);
-  const stage = field(root, "Your application");
-  stage.value = "interviewing";
-  await fire(stage, "change");
+  const interviewing = all(
+    root,
+    (el) => el.tagName === "BUTTON" && el.getAttribute("role") === "radio" && text(el).includes("Interviewing"),
+  )[0];
+  await fire(interviewing, "click");
   assert.equal(marks.stageOf(1), "interviewing");
   assert.deepEqual(seen, ["stage"]);
 });

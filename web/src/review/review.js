@@ -186,21 +186,47 @@ function skillsPanel(match, facts) {
   );
 }
 
+const STAGE_SEGMENTS = [
+  ["", "Not applied", "lack"],
+  ...STAGES.map(([key, name]) => [key, name, key]),
+];
+
 /** The bar along the bottom: where your application stands. Medici never applies for you. */
 function stageBar(listing, marks, onMark) {
-  const select = h(
-    "select",
-    { id: `stage-${listing.id}` },
-    h("option", { value: "" }, "Not applied yet"),
-    ...STAGES.map(([key, name]) => h("option", { value: key }, name)),
-  );
-  select.value = marks.stageOf?.(listing.id) ?? "";
   const said = h("p", { class: "status", role: "status" });
-  select.addEventListener("change", () => {
-    marks.setStage(listing.id, select.value || null);
+  const picker = h("div", { class: "stage-segments", role: "radiogroup", "aria-labelledby": `stage-label-${listing.id}` });
+  const labelId = `stage-label-${listing.id}`;
+
+  function pick(value) {
+    marks.setStage(listing.id, value || null);
     onMark?.("stage", listing.id);
-    said.textContent = select.value ? "Saved on this computer." : "";
-  });
+    said.textContent = value ? "Saved on this computer." : "";
+    draw();
+  }
+
+  function draw() {
+    const current = marks.stageOf?.(listing.id) ?? "";
+    picker.replaceChildren(
+      ...STAGE_SEGMENTS.map(([value, name, iconName]) => {
+        const on = current === value;
+        return h(
+          "button",
+          {
+            type: "button",
+            role: "radio",
+            class: on ? "stage-seg is-on" : "stage-seg",
+            "aria-checked": on ? "true" : "false",
+            onclick: () => pick(value),
+          },
+          icon(iconName),
+          name,
+        );
+      }),
+    );
+  }
+
+  draw();
+
   return h(
     "div",
     { class: "stage-bar" },
@@ -218,11 +244,30 @@ function stageBar(listing, marks, onMark) {
     h("div", { class: "actions" }, saveToggle(listing, marks, onMark)),
     h(
       "div",
-      { class: "field stage" },
-      h("label", { for: `stage-${listing.id}`, class: "with-icon" }, icon("board"), "Your application"),
-      select,
+      { class: "stage-picker" },
+      h("p", { id: labelId, class: "stage-picker-label with-icon" }, icon("board"), "Your application"),
+      picker,
       said,
     ),
+  );
+}
+
+function descriptionPanel(listing) {
+  if (!listing.description) return null;
+  const preview = listing.description.split("\n").find((line) => line.trim()) ?? "";
+  const clipped = preview.length > 110 ? `${preview.slice(0, 107)}…` : preview;
+  return h(
+    "details",
+    { class: "panel description description-card" },
+    h(
+      "summary",
+      { class: "description-summary" },
+      icon("chevronDown"),
+      icon("resume"),
+      h("span", { class: "summary-text" }, "Job description"),
+      h("span", { class: "description-preview muted" }, clipped),
+    ),
+    h("p", { class: "prose" }, listing.description),
   );
 }
 
@@ -408,7 +453,7 @@ export function mountListing(
         { class: "lanes" },
         h(
           "section",
-          { class: "lane", "aria-label": "People to contact" },
+          { class: "lane lane-people", "aria-label": "People to contact" },
           h(
             "div",
             { class: "section-head" },
@@ -429,14 +474,7 @@ export function mountListing(
           { class: "lane" },
           skillsPanel(match, facts),
           drafts,
-          listing.description
-            ? h(
-                "details",
-                { class: "panel description" },
-                h("summary", {}, icon("resume"), "Job description"),
-                h("p", { class: "prose" }, listing.description),
-              )
-            : null,
+          descriptionPanel(listing),
         ),
       ),
       stageBar(listing, marks, onMark),

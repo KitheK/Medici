@@ -2,7 +2,7 @@
 
 import { mountApplications } from "../applications/applications.js";
 import { mountPrivacy } from "../legal/privacy.js";
-import { mountListings } from "../listings/listings.js";
+import { mountListings, spotlightListingCard } from "../listings/listings.js";
 import { mountPaste } from "../listings/paste.js";
 import { mountListing } from "../review/review.js";
 import { createApi } from "./api.js";
@@ -53,14 +53,18 @@ function marked() {
 }
 marked();
 
-function statCard(name, tone, count, label) {
-  const live = name === "new" && count > 0;
+function statAction(name, tone, count, label, { live = false, onclick }) {
   return h(
-    "article",
-    { class: "stat-card" },
+    "button",
+    {
+      type: "button",
+      class: "stat-card stat-action",
+      onclick,
+    },
     h("span", { class: `icon-chip tone-${tone}${live ? " stat-live" : ""}` }, icon(name)),
     h("strong", {}, String(count)),
     h("span", { class: "muted" }, label),
+    h("span", { class: "stat-arrow", "aria-hidden": "true" }, icon("arrow")),
   );
 }
 
@@ -79,71 +83,94 @@ function welcome(element) {
       const activeCount = marks.count("applied");
       const newCount = listings.filter((listing) => isNew(listing, now)).length;
 
+      const spotlight = rail.newest(3).map((item) =>
+        spotlightListingCard(item, now, {
+          marks,
+          onMark: (kind, id) => {
+            marks.toggle(kind, id);
+            marked();
+          },
+        }),
+      );
+
       element.replaceChildren(
         h(
           "section",
-          { class: "home" },
+          { class: "home command-center" },
           h("header", { class: "home-hero" }, h("p", { class: "eyebrow" }, "Workspace")),
           h("h1", { tabindex: "-1" }, "Plan outreach for each role"),
           h(
             "p",
             { class: "lead" },
-            "Pick a role on the left, or jump straight to facts, applications, or a new posting.",
+            "Use the live counts below, or open a fresh role from the spotlight.",
           ),
           h(
             "div",
             { class: "stat-grid", role: "group", "aria-label": "Live counts" },
-            statCard("roles", "strong", openCount, "Open roles"),
-            statCard("saved", "good", savedCount, "Saved roles"),
-            statCard("board", "strong", activeCount, "Active applications"),
-            statCard("new", newCount ? "warn" : "strong", newCount, "New in 2 days"),
+            statAction("roles", "strong", openCount, "Open roles", { onclick: () => rail.showAll() }),
+            statAction("saved", "good", savedCount, "Saved roles", {
+              onclick: () => rail.showSavedOnly(),
+            }),
+            statAction("board", "strong", activeCount, "Active applications", {
+              onclick: () => go("#/applications"),
+            }),
+            statAction("new", newCount ? "warn" : "strong", newCount, "New in 2 days", {
+              live: newCount > 0,
+              onclick: () => rail.showPostedWithin(2),
+            }),
+          ),
+          h(
+            "section",
+            { class: "spotlight", "aria-label": "New roles spotlight" },
+            h("div", { class: "section-head" }, h("h2", { class: "with-icon" }, icon("new"), "Newest roles"), h(
+              "a",
+              { href: "#/add", class: "button quiet small with-icon" },
+              icon("plus"),
+              "Paste a job",
+            )),
+            spotlight.length
+              ? h("div", { class: "spotlight-grid" }, ...spotlight)
+              : h("p", { class: "muted empty-card" }, "No open roles yet. Paste one to get started."),
+          ),
+          h(
+            "section",
+            { class: "workflow-strip", "aria-label": "How Medici works" },
+            h("p", { class: "eyebrow" }, "Three steps"),
+            h(
+              "div",
+              { class: "workflow-grid" },
+              h(
+                "button",
+                { type: "button", class: "workflow-step", onclick: () => rail.focusList() },
+                icon("people"),
+                h("strong", {}, "Find the people"),
+                h("span", {}, "One recruiter and two teammates with sources."),
+              ),
+              h(
+                "button",
+                { type: "button", class: "workflow-step", onclick: () => go("#/facts") },
+                icon("email"),
+                h("strong", {}, "Check addresses"),
+                h("span", {}, "Every guess stays labelled unverified."),
+              ),
+              h(
+                "button",
+                { type: "button", class: "workflow-step", onclick: () => go("#/add") },
+                icon("draft"),
+                h("strong", {}, "Write drafts"),
+                h("span", {}, "Copy only — Medici never reaches out."),
+              ),
+            ),
           ),
           h(
             "div",
             { class: "quick-actions" },
-            h("p", { class: "eyebrow" }, "Quick actions"),
+            h("p", { class: "eyebrow" }, "Quick links"),
             h(
               "div",
               { class: "actions" },
-              h("a", { class: "button main", href: "#/add" }, icon("plus"), "Add a posting"),
-              h("a", { class: "button", href: "#/applications" }, icon("board"), "Applications"),
               h("a", { class: "button btn-ghost", href: "#/facts" }, icon("facts"), "Your facts"),
               h("a", { class: "button btn-ghost", href: "#/privacy" }, icon("privacy"), "Privacy"),
-            ),
-          ),
-          h(
-            "section",
-            { class: "welcome empty-card" },
-            h("p", { class: "eyebrow with-icon" }, icon("inbox"), "How Medici helps"),
-            h(
-              "ol",
-              { class: "steps" },
-              h(
-                "li",
-                {},
-                h("strong", { class: "with-icon" }, icon("people"), "Find the people"),
-                h(
-                  "span",
-                  {},
-                  "One likely recruiter and two team members, each with a source link and excerpt.",
-                ),
-              ),
-              h(
-                "li",
-                {},
-                h("strong", { class: "with-icon" }, icon("email"), "Check the addresses"),
-                h("span", {}, "Every email stays labelled unverified until you confirm it worked."),
-              ),
-              h(
-                "li",
-                {},
-                h("strong", { class: "with-icon" }, icon("draft"), "Write the drafts"),
-                h(
-                  "span",
-                  {},
-                  "An email and a one-page resume from your facts only. You copy them; Medici never reaches out for you.",
-                ),
-              ),
             ),
           ),
         ),

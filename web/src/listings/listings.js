@@ -26,6 +26,54 @@ function iconLabel(row, iconName, text, { check = false } = {}) {
   if (label?.tagName === "LABEL") label.replaceChildren(icon(iconName), text);
 }
 
+const byNewest = (a, b) =>
+  Date.parse(b.posted_at ?? b.added_at) - Date.parse(a.posted_at ?? a.added_at) || b.id - a.id;
+
+/** Compact card for the home spotlight grid. */
+export function spotlightListingCard(listing, now, { marks, onMark }) {
+  const { id, title, company } = listing;
+  const saved = marks.has("saved", id);
+  const left = listing.days_left;
+  const bookmark = h(
+    "button",
+    {
+      type: "button",
+      class: saved ? "bookmark-btn is-on" : "bookmark-btn",
+      "aria-pressed": saved ? "true" : "false",
+      "aria-label": saved ? `Saved — ${title}` : `Save ${title}`,
+      onclick: (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onMark("saved", id);
+      },
+    },
+    icon("saved", { filled: saved }),
+    saved ? "Saved" : "Save",
+  );
+  return h(
+    "article",
+    { class: "spotlight-card" },
+    h(
+      "a",
+      { class: "spotlight-open", href: `#/listing/${id}` },
+      h(
+        "div",
+        { class: "spotlight-top" },
+        companyMonogram(company),
+        ring(left, LIFETIME, {
+        text: String(left),
+        label: daysLeft(left),
+        tone: left <= 3 ? "warn" : "accent",
+        }),
+      ),
+      h("p", { class: "company" }, company),
+      h("h3", {}, title),
+      h("p", { class: "muted with-icon" }, icon("place"), listing.locations.join(" \u00b7 ") || "Place not given"),
+    ),
+    bookmark,
+  );
+}
+
 function listingRow(listing, now, { selected, marks, onMark }) {
   const { id, title, company, locations, source, contact_count: contacts } = listing;
   const saved = marks.has("saved", id);
@@ -303,7 +351,7 @@ export function mountListings(
       h(
         "details",
         { class: "more", open: narrowed || null },
-        h("summary", {}, icon("filters"), "Filters"),
+        h("summary", { class: "filters-summary" }, icon("chevronDown"), icon("filters"), "Filters"),
         h(
           "div",
           { class: "more-body" },
@@ -423,6 +471,19 @@ export function mountListings(
 
   load();
   marks.visited?.(now());
+  function resetFilters() {
+    Object.assign(filters, {
+      query: "",
+      place: "",
+      source: "",
+      found: false,
+      saved: false,
+      within: 0,
+      order: "newest",
+    });
+    if (listings.length) draw();
+  }
+
   return {
     /** Highlight the listing that is open beside the list. */
     select(id) {
@@ -431,6 +492,29 @@ export function mountListings(
     },
     /** Redraw after a mark changed elsewhere, for example on the listing itself. */
     redraw: () => listings.length && draw(),
+    newest(count = 3) {
+      return [...listings].sort(byNewest).slice(0, count);
+    },
+    showAll() {
+      resetFilters();
+      heading.focus();
+    },
+    showSavedOnly() {
+      resetFilters();
+      filters.saved = true;
+      draw();
+      savedButton.focus();
+    },
+    showPostedWithin(days) {
+      resetFilters();
+      filters.within = days;
+      filters.order = "newest";
+      draw();
+      heading.focus();
+    },
+    focusList() {
+      heading.focus();
+    },
     destroy() {
       alive = false;
     },

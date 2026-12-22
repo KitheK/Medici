@@ -65,6 +65,7 @@ test("product icon set covers navigation, workflow, and empty states", () => {
     "moon",
     "back",
     "chevron",
+    "arrow",
   ];
   for (const name of required) assert.ok(ICONS.includes(name), name);
 });
