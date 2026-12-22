@@ -4,7 +4,7 @@ Issues: E10-3. Read the issue's `acceptance` list in `issue_map.json`; this file
 
 ## Purpose
 
-Collect Canadian tech internships and co-ops straight from public job-board feeds.
+Collect Canadian student and entry-level roles straight from public job-board feeds.
 
 ## Produce
 
