@@ -1,0 +1,63 @@
+// The only file that talks to the Medici server.
+
+export class ApiProblem extends Error {
+  constructor(message, { code = "failed", status = 0, fields = {} } = {}) {
+    super(message);
+    this.name = "ApiProblem";
+    this.code = code;
+    this.status = status;
+    this.fields = fields;
+  }
+}
+
+export function createApi(request = (path, options) => fetch(path, options)) {
+  async function ask(method, path, data, options = {}) {
+    let answer;
+    try {
+      answer = await request(path, {
+        method,
+        ...(data === undefined
+          ? {}
+          : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
+        ...options,
+      });
+    } catch {
+      throw new ApiProblem("Medici is not running. Start it again, then try once more.", {
+        code: "offline",
+      });
+    }
+    if (answer.ok) return answer;
+    let error = {};
+    try {
+      error = (await answer.json()).error ?? {};
+    } catch {
+      // The answer was not JSON; the general message below is all there is to say.
+    }
+    throw new ApiProblem(error.message ?? "Something went wrong in Medici.", {
+      code: error.code,
+      status: answer.status,
+      fields: error.fields,
+    });
+  }
+  const get = async (path) => (await ask("GET", path)).json();
+  const post = async (path, data = {}) => (await ask("POST", path, data)).json();
+  const put = async (path, data, options) => (await ask("PUT", path, data, options)).json();
+
+  return {
+    listings: () => get("/api/listings"),
+    listing: (id) => get(`/api/listings/${id}`),
+    addListing: (job) => post("/api/listings", job),
+    research: (id) => post(`/api/listings/${id}/research`),
+    markGuess: (personId, status) => post(`/api/people/${personId}/guess`, { status }),
+    optOut: (personId) => post(`/api/people/${personId}/opt-out`),
+    createDraft: (id, kind, options = {}) => post(`/api/listings/${id}/drafts/${kind}`, options),
+    /** `last` lets the browser finish the save while the page closes. */
+    saveDraft: (id, kind, content, { last = false } = {}) =>
+      put(`/api/listings/${id}/drafts/${kind}`, content, last ? { keepalive: true } : {}),
+    resumePdf: async (id) => (await ask("GET", `/api/listings/${id}/resume.pdf`)).blob(),
+    facts: () => get("/api/facts"),
+    saveFacts: (facts) => put("/api/facts", facts),
+    refreshState: () => get("/api/refresh"),
+    refresh: () => post("/api/refresh"),
+  };
+}
