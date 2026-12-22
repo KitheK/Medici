@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import sqlite3
 import subprocess
 import sys
 import types
@@ -88,33 +89,90 @@ def test_printing_the_schedule_changes_nothing(tmp_path):
 # The real sources
 
 
-def test_boards_are_asked_about_companies_seen_in_the_repositories(tmp_path, monkeypatch):
+LIST_FILE = "https://raw.githubusercontent.com/example/list.json"
+
+
+class Feeds:
+    """A fake reader for the real sources: counts what was read."""
+
+    def __init__(self):
+        self.asked = []
+
+    def __call__(self, url):
+        self.asked.append(url)
+        return url
+
+
+def fake_sources(monkeypatch, links):
+    """Fake medici.sources modules with the shape of stream H's real ones."""
     lists = types.ModuleType("medici.sources.lists")
     boards = types.ModuleType("medici.sources.boards")
-    lists.fetch_simplify = lambda get_text, *, now: [raw("simplify", "https://a.example.test/1")]
-    lists.fetch_canadian = lambda get_text, *, now: [raw("canadian", "https://b.example.test/1")]
-    boards.companies_from_links = lambda urls: sorted(urls)
-    boards.fetch_boards = lambda get_text, companies, *, now: [
-        raw("boards", f"{url}0") for url in companies
-    ]
+
+    def read_list(get_text, url):
+        get_text(LIST_FILE)
+        return [raw("simplify", url)]
+
+    lists.fetch_simplify = lambda get_text, *, now: read_list(get_text, "https://a.example.test/1")
+    lists.fetch_canadian = lambda get_text, *, now: read_list(get_text, "https://b.example.test/1")
+    lists.simplify_links = lambda get_text, *, now: get_text(LIST_FILE) and dict(links)
+    lists.canadian_links = lambda get_text: get_text(LIST_FILE) and {}
+
+    class BoardSchedule:
+        def __init__(self, conn):
+            self.conn = conn
+
+    def fetch_boards(get_text, companies, *, now, schedule):
+        assert isinstance(schedule.conn, sqlite3.Connection)
+        return [raw("boards", f"{url}0") for url in companies]
+
+    boards.BoardSchedule = BoardSchedule
+    boards.companies_from_links = lambda found: sorted(found)
+    boards.fetch_boards = fetch_boards
     monkeypatch.setitem(sys.modules, "medici.sources.lists", lists)
     monkeypatch.setitem(sys.modules, "medici.sources.boards", boards)
+
+
+def run_real_sources(path, feeds):
+    return command.main(
+        ["--db", str(path)],
+        make_sources=lambda conn, now: command.real_sources(conn, now, get_text=feeds),
+    )
+
+
+def test_boards_are_asked_about_every_company_in_the_repositories(tmp_path, monkeypatch):
+    links = {"https://c.example.test/1": "Example Robotics", "https://d.example.test/1": "Sample"}
+    fake_sources(monkeypatch, links)
+    feeds = Feeds()
     path = tmp_path / "medici.db"
-    assert command.main(["--db", str(path)]) == 0
+    assert run_real_sources(path, feeds) == 0
     urls = {item.raw.url for item in list_live(connect(path), now=datetime.now(UTC))}
-    assert urls == {f"https://{h}.example.test/{n}" for h in "ab" for n in (1, 10)}
+    expected = {"https://a.example.test/1", "https://b.example.test/1"}
+    assert urls == expected | {f"{url}0" for url in links}
+    assert feeds.asked == [LIST_FILE]  # the list file is read once a run
 
 
 def test_boards_with_no_company_to_ask_about_are_a_failure(tmp_path, monkeypatch, capsys):
-    boards = types.ModuleType("medici.sources.boards")
-    boards.companies_from_links = lambda urls: []
-    boards.fetch_boards = lambda get_text, companies, *, now: []
-    lists = types.ModuleType("medici.sources.lists")
-    lists.fetch_simplify = lists.fetch_canadian = lambda get_text, *, now: broken()
-    monkeypatch.setitem(sys.modules, "medici.sources.lists", lists)
-    monkeypatch.setitem(sys.modules, "medici.sources.boards", boards)
-    assert command.main(["--db", str(tmp_path / "medici.db")]) == 1
-    assert "boards: failed" in capsys.readouterr().out
+    fake_sources(monkeypatch, {})
+    assert run_real_sources(tmp_path / "medici.db", Feeds()) == 0
+    assert "boards: failed (LookupError)" in capsys.readouterr().out
+
+
+def test_a_failed_read_is_not_remembered():
+    calls = []
+
+    def flaky(url):
+        calls.append(url)
+        if len(calls) == 1:
+            raise TimeoutError
+        return "text"
+
+    get_text = command.remember_lists(flaky)
+    with pytest.raises(TimeoutError):
+        get_text(LIST_FILE)
+    assert get_text(LIST_FILE) == get_text(LIST_FILE) == "text"
+    get_text("https://boards-api.greenhouse.io/v1/boards/x/jobs")
+    get_text("https://boards-api.greenhouse.io/v1/boards/x/jobs")
+    assert len(calls) == 4
 
 
 # The web reader

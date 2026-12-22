@@ -10,9 +10,9 @@ from collections.abc import Callable, Mapping
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from medici.listings.models import RawListing
-from medici.listings.store import list_live
 from medici.refresh.reader import HttpsReader
 from medici.refresh.run import RefreshReport, RefreshRunning, SourceReport, refresh
 from medici.refresh.schedule import instructions
@@ -21,13 +21,33 @@ from medici.store.db import connect
 DATABASE_ENV = "MEDICI_DB"
 DEFAULT_DATABASE = "data/medici.db"
 ALREADY_RUNNING = 3
+LIST_HOST = "raw.githubusercontent.com"
 
 Sources = Mapping[str, Callable[[], list[RawListing]]]
 
 
-def real_sources(conn: sqlite3.Connection, now: datetime) -> Sources:
-    """The two repositories, then the job boards of the companies on live listings."""
-    get_text = HttpsReader()
+def remember_lists(get_text: Callable[[str], str]) -> Callable[[str], str]:
+    """Read each repository file once a run: both the listings and the board links come from it.
+
+    Board feeds are read once anyway, so they are not kept.
+    """
+    kept: dict[str, str] = {}
+
+    def read(url: str) -> str:
+        if urlsplit(url).hostname != LIST_HOST:
+            return get_text(url)
+        if url not in kept:
+            kept[url] = get_text(url)
+        return kept[url]
+
+    return read
+
+
+def real_sources(
+    conn: sqlite3.Connection, now: datetime, *, get_text: Callable[[str], str] | None = None
+) -> Sources:
+    """The two repositories, then the job boards of every company the repositories link to."""
+    get_text = remember_lists(get_text or HttpsReader())
 
     # Imported inside each source, so that a problem in one is reported and the rest still run.
     def simplify() -> list[RawListing]:
@@ -41,12 +61,16 @@ def real_sources(conn: sqlite3.Connection, now: datetime) -> Sources:
         return fetch_canadian(get_text, now=now)
 
     def boards() -> list[RawListing]:
-        from medici.sources.boards import companies_from_links, fetch_boards
+        from medici.sources.boards import BoardSchedule, companies_from_links, fetch_boards
+        from medici.sources.lists import canadian_links, simplify_links
 
-        companies = companies_from_links([item.raw.url for item in list_live(conn, now=now)])
+        links = simplify_links(get_text, now=now) | canadian_links(get_text)
+        companies = companies_from_links(links)
         if not companies:
-            raise LookupError("no live listing links to a job board")
-        return fetch_boards(get_text, companies, now=now)
+            raise LookupError("no repository role links to a job board")
+        # The schedule keeps its place in its own table, so each run reads the boards that waited
+        # longest.
+        return fetch_boards(get_text, companies, now=now, schedule=BoardSchedule(conn))
 
     return {"simplify": simplify, "canadian": canadian, "boards": boards}
 
