@@ -8,7 +8,7 @@ from collections.abc import Callable
 from typing import Any
 
 from medici.model.client import SYSTEM_PROMPT, ModelError, request_json_with_retry
-from medici.model.http import default_post_json
+from medici.model.http import default_post_json, is_loopback_url
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +31,8 @@ class LocalModelClient:
         post_json: PostJson | None = None,
     ) -> None:
         self._url = (base_url or DEFAULT_LOCAL_URL).rstrip("/")
+        if not is_loopback_url(self._url):
+            raise ModelError("local model URL must be a loopback address")
         self._post_json = post_json or _local_post_json
 
     @classmethod

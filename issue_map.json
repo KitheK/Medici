@@ -479,8 +479,8 @@
         "$ pytest tests/cli -q",
         "One command prints a card with a source link for a fixture posting"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
@@ -508,8 +508,8 @@
         "Changing settings switches the model with no change to the parser, extractor or resume code",
         "An unapproved provider, missing key or missing model name raises before any request is sent"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Approved providers come from data map decision 11: Anthropic, plus a local model for synthetic tests. Never fall back to another provider after a failure."
     },
     {
@@ -568,8 +568,8 @@
         "$ pytest tests/crawl -q",
         "Follows allowlisted paths up to 10 pages per job, then stops"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
@@ -579,7 +579,8 @@
       "depends_on": [
         "E3-1",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
@@ -594,8 +595,8 @@
         "$ pytest tests/scoring -q",
         "At most 1 recruiter and 2 team members; cap test passes on a page with 10 contacts"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
@@ -606,7 +607,8 @@
         "E3-2",
         "H0-4",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
@@ -682,8 +684,8 @@
         "Saving uses the same clean-up as opting out, so mailto: and trailing / forms match",
         "Every contact has an owner and a company"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Implements data map decisions 1, 6 and 7."
     },
     {
@@ -693,7 +695,8 @@
       "depends_on": [
         "E3-1",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
@@ -708,8 +711,8 @@
         "$ pytest tests/email -q",
         "Format inferred only from company-published addresses; fewer than two agreeing examples returns \"no guess\""
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
@@ -719,7 +722,8 @@
       "depends_on": [
         "E4-1",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
@@ -848,8 +852,8 @@
         "$ pytest tests/resume -q",
         "No network, no shell escape, time limit; a one-page PDF on 20 inputs"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
@@ -892,7 +896,8 @@
         "E3-2",
         "E3-4",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [

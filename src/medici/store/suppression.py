@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import os
 import sqlite3
+from collections.abc import Iterable
 from datetime import UTC, datetime
 
 SUPPRESSION_KEY_ENV = "MEDICI_SUPPRESSION_KEY"
@@ -45,17 +46,26 @@ def add_suppression(
     now: datetime | None = None,
 ) -> None:
     hkey = key if key is not None else suppression_key_from_env()
-    if now is None:
-        now = datetime.now(UTC)
-    digest = identifier_hmac(identifier, hkey)
-    conn.execute(
-        """
-        INSERT OR IGNORE INTO suppressions (identifier_hmac, created_at)
-        VALUES (?, ?)
-        """,
-        (digest, now.astimezone(UTC).isoformat()),
-    )
+    insert_digests(conn, {identifier_hmac(identifier, hkey)}, now=now)
     conn.commit()
+
+
+def insert_digests(
+    conn: sqlite3.Connection, digests: Iterable[str], *, now: datetime | None = None
+) -> None:
+    """Add HMACs without committing, so a caller can delete contacts in the same transaction."""
+    created = (now or datetime.now(UTC)).astimezone(UTC).isoformat()
+    conn.executemany(
+        "INSERT OR IGNORE INTO suppressions (identifier_hmac, created_at) VALUES (?, ?)",
+        [(digest, created) for digest in sorted(digests)],
+    )
+
+
+def any_suppressed(conn: sqlite3.Connection, digests: Iterable[str]) -> bool:
+    return any(
+        conn.execute("SELECT 1 FROM suppressions WHERE identifier_hmac = ?", (digest,)).fetchone()
+        for digest in digests
+    )
 
 
 def is_suppressed(
@@ -65,9 +75,4 @@ def is_suppressed(
     key: bytes | None = None,
 ) -> bool:
     hkey = key if key is not None else suppression_key_from_env()
-    digest = identifier_hmac(identifier, hkey)
-    row = conn.execute(
-        "SELECT 1 FROM suppressions WHERE identifier_hmac = ?",
-        (digest,),
-    ).fetchone()
-    return row is not None
+    return any_suppressed(conn, {identifier_hmac(identifier, hkey)})

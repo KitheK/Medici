@@ -13,6 +13,8 @@ def test_delete_expired_removes_only_past_rows(db_conn):
         db_conn,
         name="Dana Fictional",
         role_text="team",
+        owner_id="owner-a",
+        company="Example Robotics",
         source_url="https://careers.example.test/old",
         excerpt="Dana Fictional on the team page.",
         saved=False,
@@ -23,6 +25,8 @@ def test_delete_expired_removes_only_past_rows(db_conn):
         db_conn,
         name="Ellis Sample",
         role_text="team",
+        owner_id="owner-a",
+        company="Example Robotics",
         source_url="https://careers.example.test/new",
         excerpt="Ellis Sample joined recently.",
         saved=False,
@@ -31,8 +35,8 @@ def test_delete_expired_removes_only_past_rows(db_conn):
     )
     deleted = expiry.delete_expired(db_conn, now=anchor)
     assert deleted == 1
-    assert contacts.get_contact(db_conn, old_id) is None
-    assert contacts.get_contact(db_conn, fresh_id) is not None
+    assert contacts.get_contact(db_conn, old_id, owner_id="owner-a") is None
+    assert contacts.get_contact(db_conn, fresh_id, owner_id="owner-a") is not None
 
 
 def test_delete_expired_on_empty_db(db_conn, frozen_now):
