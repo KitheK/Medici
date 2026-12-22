@@ -524,7 +524,10 @@
         "E4-2",
         "E5-4",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E0-1",
+        "E1-1",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
@@ -883,6 +886,39 @@
       "acceptance": [
         "$ npm test --prefix web",
         "Changed bullets shown side by side; user accepts or rejects each"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E5-6",
+      "title": "Name and contact heading, and renderer fixes",
+      "epic": "E5",
+      "depends_on": [
+        "E5-1",
+        "E5-3",
+        "E5-4",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/resume/schema/**",
+        "src/medici/resume/render/**",
+        "templates/**",
+        "tests/resume/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/resume -q",
+        "The user's name, email, phone and links head the resume and come only from their own facts",
+        "Empty sections are left out, and < > | print correctly"
       ],
       "status": "todo",
       "passes": false,
@@ -1353,7 +1389,7 @@
     },
     {
       "id": "E10-3",
-      "title": "Job-board aggregator for Canadian roles",
+      "title": "Job-board aggregator for Canadian tech internships",
       "epic": "E10",
       "depends_on": [
         "E2-3",
@@ -1374,8 +1410,8 @@
       ],
       "acceptance": [
         "$ pytest tests/sources/boards -q",
-        "Reads Greenhouse, Lever and Ashby public job feeds for companies found in the listing links",
-        "Returns at most 200 Canadian student and entry-level roles, newest first",
+        "Reads Greenhouse, Lever and Ashby public job feeds for companies found in all of Simplify's listing links, US ones included",
+        "Returns at most 200 open Canadian tech internships and co-ops, newest first, whatever their posting date",
         "One failing company does not stop the run; at most 1 request per second per host"
       ],
       "status": "todo",
