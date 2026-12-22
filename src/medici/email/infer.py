@@ -36,6 +36,8 @@ _AMBIGUOUS_LETTERS = frozenset("äöüå")
 @dataclass(frozen=True, slots=True)
 class NoGuess:
     reason: str
+    # True only when the company published too little to go on, so other evidence may be tried.
+    lacks_evidence: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +73,7 @@ def _fold(text: str) -> str | None:
     return text if _PLAIN_WORD.fullmatch(text) else None
 
 
-def _parse_name(name: str) -> tuple[str, str] | None:
+def parse_name(name: str) -> tuple[str, str] | None:
     """Split a plain two-word name. Other shapes do not say where the surname starts."""
     words = unicodedata.normalize("NFC", name).lower().split()
     if len(words) != 2 or any(len(w) < 2 or not re.fullmatch(_WORD, w) for w in words):
@@ -89,7 +91,7 @@ def _spell(format_: str, name: tuple[str, str]) -> Iterator[tuple[str, _Spelling
     """Yield each local part this format could give the name."""
     first, last = name
     # Whether "Anne-Wren" is shortened to "a" or "aw" is not something we can know.
-    if ("-" in first and "{first}" not in format_) or ("-" in last and "{last}" not in format_):
+    if ("-" in first and "{f}" in format_) or ("-" in last and "{l}" in format_):
         return
     plain_first, plain_last = _fold(first), _fold(last)
     if plain_first is None or plain_last is None:
@@ -104,6 +106,15 @@ def _spell(format_: str, name: tuple[str, str]) -> Iterator[tuple[str, _Spelling
         yield dropped, _Spelling(format_, False, drops_accent)
 
 
+def write_local(format_: str, person: tuple[str, str]) -> str | None:
+    """The local part ``format_`` gives this name, or None when accents, hyphens or length leave
+    it open. ``format_`` must be one of our own format strings, never text from a page."""
+    choices = list(_spell(format_, person))
+    if len(choices) != 1 or choices[0][1].drops_accent or len(choices[0][0]) > _MAX_LOCAL:
+        return None
+    return choices[0][0]
+
+
 def _word_ends(local_parts: Iterable[str]) -> set[str]:
     """Every start and end of the published local parts, without separators.
 
@@ -113,7 +124,7 @@ def _word_ends(local_parts: Iterable[str]) -> set[str]:
     ends = set()
     for local in local_parts:
         joined = re.sub(r"[^a-z]", "", local)
-        for cut in range(1, len(joined)):
+        for cut in range(1, len(joined) + 1):
             ends.update((joined[:cut], joined[cut:]))
     return ends
 
@@ -142,20 +153,36 @@ def _names_on(pages: Sequence[Page], local_parts: Iterable[str]) -> set[tuple[st
                 if gap.isspace() and "\n" not in gap and "\r" not in gap:
                     names.add((previous[0], word[0]))
             previous, previous_fits = word, fits
-    return {parsed for pair in names if (parsed := _parse_name(" ".join(pair)))}
+    return {parsed for pair in names if (parsed := parse_name(" ".join(pair)))}
 
 
 def _match_names(
-    local_parts: Sequence[str], names: set[tuple[str, str]]
+    local_parts: Sequence[str],
+    names: set[tuple[str, str]],
+    formats: Sequence[str] = _FORMATS,
 ) -> dict[str, dict[tuple[str, str], set[_Spelling]]]:
     """For each published local part, the names that produce it and how."""
     matches: dict[str, dict[tuple[str, str], set[_Spelling]]] = {p: {} for p in local_parts}
     for name in names:
-        for format_ in _FORMATS:
+        for format_ in formats:
             for local, spelling in _spell(format_, name):
                 if local in matches:
                     matches[local].setdefault(name, set()).add(spelling)
     return matches
+
+
+def _has_other_owner(owners: Iterable[tuple[str, str]], person: tuple[str, str]) -> bool:
+    folded = {(_fold(first), _fold(last)) for first, last in owners}
+    return bool(folded - {(_fold(person[0]), _fold(person[1]))})
+
+
+def published_for_others(
+    person: tuple[str, str], domain: str, pages: Sequence[Page], formats: Sequence[str]
+) -> set[str]:
+    """Local parts on the company's pages that fit someone other than ``person``."""
+    published = tuple(collect_addresses(pages, domain))
+    matches = _match_names(published, _names_on(pages, published), formats)
+    return {local for local, owners in matches.items() if _has_other_owner(owners, person)}
 
 
 def infer_address(name: str, domain: str, pages: Sequence[Page]) -> InferredAddress | NoGuess:
@@ -163,13 +190,13 @@ def infer_address(name: str, domain: str, pages: Sequence[Page]) -> InferredAddr
     host = normalise_domain(domain)
     if host is None:
         return NoGuess("the company domain is not usable")
-    person = _parse_name(name)
+    person = parse_name(name)
     if person is None:
         return NoGuess("the name is not a plain first and last name")
 
     published = collect_addresses(pages, host)
     if len(published) < MIN_EXAMPLES:
-        return NoGuess("fewer than two personal addresses are published")
+        return NoGuess("fewer than two personal addresses are published", lacks_evidence=True)
     matches = _match_names(tuple(published), _names_on(pages, published))
 
     examples = []
@@ -182,7 +209,8 @@ def infer_address(name: str, domain: str, pages: Sequence[Page]) -> InferredAddr
     if len(formats) > 1:
         return NoGuess("published addresses use different formats")
     if len(examples) < MIN_EXAMPLES:
-        return NoGuess("fewer than two published addresses match a name on the pages")
+        reason = "fewer than two published addresses match a name on the pages"
+        return NoGuess(reason, lacks_evidence=True)
 
     choices = list(_spell(formats.pop(), person))
     if not choices:
@@ -201,8 +229,7 @@ def infer_address(name: str, domain: str, pages: Sequence[Page]) -> InferredAddr
 
     if len(local) > _MAX_LOCAL:
         return NoGuess("the address would be too long")
-    owners = {(_fold(first), _fold(last)) for first, last in matches.get(local, ())}
-    if owners - {(_fold(person[0]), _fold(person[1]))}:
+    if _has_other_owner(matches.get(local, ()), person):
         return NoGuess("that address is published for someone else")
     urls = dict.fromkeys(url for example in examples for url in example.urls)
     return InferredAddress(address=f"{local}@{host}", evidence_urls=tuple(urls))
