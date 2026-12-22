@@ -16,10 +16,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, get_args
 
 from medici.listings.match import (
-    PersonLike,
     Target,
     clean_email,
-    clean_url,
     name_words,
     text_in,
 )
@@ -33,6 +31,7 @@ from medici.listings.models import (
 )
 from medici.listings.schema import LISTINGS_DDL
 from medici.resume.schema import UserFacts
+from medici.store.identity import PersonKey
 
 LISTING_LIFE = timedelta(days=14)
 MAX_LIVE_BOARDS = 200
@@ -51,6 +50,8 @@ class AddReport:
 
 
 def init_listings(conn: sqlite3.Connection) -> None:
+    """Create the tables, and make deletions reach linked rows on this connection."""
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(LISTINGS_DDL)
 
 
@@ -423,7 +424,7 @@ def _without(person: ListingPerson, wrong: set[str]) -> ListingPerson:
     return replace(person, email=left[0], email_alternate=None)
 
 
-def forget_person(conn: sqlite3.Connection, person: PersonLike) -> int:
+def forget_person(conn: sqlite3.Connection, person: PersonKey) -> int:
     """Delete a person from every listing, live or not. Returns how many entries were deleted.
 
     Takes a ``PersonKey``. A name counts only together with a company; ValueError when nothing
@@ -436,7 +437,7 @@ def forget_person(conn: sqlite3.Connection, person: PersonLike) -> int:
             "SELECT p.*, l.company FROM listing_people p JOIN listings l ON l.id = p.listing_id"
         ).fetchall()
         if not target.people:
-            # An address or profile we hold says who this is, so cover entries saved without it.
+            # An address we hold says who this is, so cover entries saved without it.
             for row in rows:
                 if _has_contact_point(target, row):
                     target.add_name(row["name"], row["company"])
@@ -455,8 +456,7 @@ def forget_person(conn: sqlite3.Connection, person: PersonLike) -> int:
 
 
 def _has_contact_point(target: Target, row: sqlite3.Row) -> bool:
-    at_url = clean_url(row["source_url"]) in target.urls
-    return at_url or target.has_email(row["email"], row["email_alternate"])
+    return target.has_email(row["email"], row["email_alternate"])
 
 
 def _forget_wrong_emails(conn: sqlite3.Connection, target: Target) -> None:

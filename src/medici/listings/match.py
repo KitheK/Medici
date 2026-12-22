@@ -1,62 +1,28 @@
-"""Recognise one person the way ``medici.store.identity`` does (E3-5).
-
-That module is on an open branch, so its clean-up rules are repeated here. Once it merges, import
-them from there and delete the copies.
-"""
+"""Recognise one person the way the opt-out store does, with ``medici.store.identity``."""
 
 from __future__ import annotations
 
 import re
-import unicodedata
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any
 
-_SCHEME = re.compile(r"https?://", re.IGNORECASE)
+from medici.store import identity
+from medici.store.identity import PersonKey
+
 _EMAIL_IN_TEXT = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_COMBINING_ACCENTS = re.compile("[\u0300-\u036f]")
-_LEGAL_SUFFIXES = frozenset(
-    {"co", "company", "corp", "corporation", "gmbh", "inc", "incorporated", "limited", "llc"}
-    | {"llp", "ltd", "plc"}
-)
-
-
-class PersonLike(Protocol):
-    """The shape of ``PersonKey``."""
-
-    @property
-    def name(self) -> str | None: ...
-    @property
-    def company(self) -> str | None: ...
-    @property
-    def email(self) -> str | None: ...
-    @property
-    def profile_url(self) -> str | None: ...
 
 
 def name_words(text: str | None) -> str:
     """Case-, accent- and punctuation-insensitive words, separated by single spaces."""
-    folded = unicodedata.normalize("NFKD", text or "").casefold()
-    folded = unicodedata.normalize("NFKC", _COMBINING_ACCENTS.sub("", folded))
-    spaced = "".join(" " if unicodedata.category(c)[0] in "PSZC" else c for c in folded)
-    return " ".join(spaced.split())
+    return " ".join(identity._words(text))
 
 
 def company_words(text: str | None) -> str:
-    words = name_words(text).split()
-    while len(words) > 1 and words[-1] in _LEGAL_SUFFIXES:
-        words.pop()
-    return " ".join(words)
+    return " ".join(identity._company_words(text))
 
 
 def clean_email(raw: str | None) -> str:
-    value = (raw or "").strip().lower()
-    if value.startswith("mailto:"):
-        value = value[7:].split("?", 1)[0]
-    return value.strip().rstrip("/")
-
-
-def clean_url(raw: str | None) -> str:
-    return _SCHEME.sub("", (raw or "").strip(), count=1).lower().removeprefix("www.").rstrip("/")
+    return identity._canonical_email(raw or "")
 
 
 def text_in(value: Any) -> str:
@@ -74,15 +40,17 @@ class Target:
 
     people: set[tuple[str, str]] = field(default_factory=set, repr=False)  # (name, company)
     emails: set[str] = field(default_factory=set, repr=False)
-    urls: set[str] = field(default_factory=set, repr=False)
 
     @classmethod
-    def of(cls, person: PersonLike) -> Target:
-        target = cls(
-            emails={clean_email(person.email)} - {""}, urls={clean_url(person.profile_url)} - {""}
-        )
+    def of(cls, person: PersonKey) -> Target:
+        """Raises ValueError when nothing singles the person out.
+
+        A profile URL is accepted but matches nothing here: the store keeps only the page where a
+        person was found, which may list colleagues too.
+        """
+        target = cls(emails={clean_email(person.email)} - {""})
         target.add_name(person.name, person.company)
-        if not (target.people or target.emails or target.urls):
+        if not (target.people or target.emails or identity.has_words(person.profile_url)):
             raise ValueError("needs an email, a profile URL, or a name with a company")
         return target
 

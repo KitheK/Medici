@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, replace
+import sqlite3
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -14,6 +15,7 @@ from medici.listings.store import (
     get_draft,
     get_facts,
     get_listing,
+    init_listings,
     list_people,
     remove_expired,
     save_draft,
@@ -22,17 +24,10 @@ from medici.listings.store import (
     set_guess_status,
 )
 from medici.resume.schema import EmployerFact, ProjectFact, SchoolFact, UserFacts
+from medici.store.identity import PersonKey
 from tests.listings.builders import DAY, NOW, add_one, person, raw, table_text
 
-
-@dataclass(frozen=True)
-class Key:
-    """Same shape as medici.store.identity.PersonKey (E3-5)."""
-
-    name: str | None = None
-    company: str | None = None
-    email: str | None = None
-    profile_url: str | None = None
+Key = PersonKey
 
 
 def names(conn, listing_id):
@@ -225,7 +220,6 @@ def test_facts_are_stored_apart_from_listings(conn):
         Key("  PÁT  opt", "example robotics, Inc."),
         Key(email="mailto:Pat.Opt@Example.test"),
         Key(email="popt@example.test"),
-        Key(profile_url="http://www.robotics.example.test/people/pat/"),
     ],
 )
 def test_forget_person_removes_them_from_every_listing(conn, key):
@@ -236,6 +230,26 @@ def test_forget_person_removes_them_from_every_listing(conn, key):
     set_guess_status(conn, list_people(conn, ids[0], now=NOW)[0].id, "confirmed", now=NOW)
     assert forget_person(conn, key) == 2
     assert [names(conn, i) for i in ids] == [["Sam Lee"], ["Sam Lee"]]
+
+
+@pytest.mark.privacy
+def test_a_page_where_they_were_found_is_not_their_profile(conn):
+    """A team page lists colleagues too; only the person's own email or name singles them out."""
+    listing_id = add_one(conn)
+    team = "https://robotics.example.test/team"
+    save_people(conn, listing_id, [person(source_url=team), person("Sam Lee")], now=NOW)
+    assert forget_person(conn, Key(profile_url=team)) == 0
+    assert names(conn, listing_id) == ["Pat Opt", "Sam Lee"]
+
+
+def test_linked_rows_go_with_a_listing_on_any_connection():
+    plain = sqlite3.connect(":memory:")
+    plain.row_factory = sqlite3.Row
+    init_listings(plain)
+    listing_id = add_one(plain)
+    save_people(plain, listing_id, [person()], now=NOW)
+    remove_expired(plain, now=NOW + 14 * DAY)
+    assert plain.execute("SELECT count(*) FROM listing_people").fetchone()[0] == 0
 
 
 @pytest.mark.privacy
