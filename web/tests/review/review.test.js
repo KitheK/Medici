@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
+import { createMarks } from "../../src/app/marks.js";
 import { mountListing } from "../../src/review/review.js";
 import { detail, fakeApi, listing, NOW, person, Problem } from "../support/data.js";
-import { all, button, click, installDom, settle, text } from "../support/dom.js";
+import { all, button, click, field, fire, installDom, settle, text } from "../support/dom.js";
 
 let root;
 let copied;
@@ -232,4 +233,45 @@ test("server text is shown as text", async () => {
   await settle();
   assert.equal(all(root, "img").length, 0);
   assert.ok(text(root).includes(nasty));
+});
+
+function memoryMarks() {
+  const data = {};
+  return createMarks({ getItem: (key) => data[key] ?? null, setItem: (key, value) => (data[key] = value) });
+}
+
+test("the skills panel counts the posting's skills against your facts, and links to them", async () => {
+  const { api } = fakeApi({
+    listing: detail({
+      listing: { ...listing(), description: "You will use Python, SQL and Docker every day." },
+    }),
+  });
+  mount(api, { loadFacts: async () => ({ tools: ["Python", "SQL"] }), marks: memoryMarks() });
+  await settle();
+  const words = text(root);
+  assert.match(words, /2 of 3 skills the posting names are in your facts/);
+  assert.match(words, /In your facts Python SQL Not in your facts Docker/);
+  assert.equal(button(root, "Your facts").getAttribute("href"), "#/facts");
+  assert.doesNotMatch(words, /%/);
+});
+
+test("without your facts, the panel asks for them instead of guessing", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  mount(api, { marks: memoryMarks() });
+  await settle();
+  assert.match(text(root), /Add your skills on Your facts/);
+});
+
+test("the application stage is set from the bar, and Medici says it never applies", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  const marks = memoryMarks();
+  const seen = [];
+  mount(api, { marks, onMark: (kind) => seen.push(kind) });
+  await settle();
+  assert.match(text(root), /Medici never applies for you/);
+  const stage = field(root, "Your application");
+  stage.value = "interviewing";
+  await fire(stage, "change");
+  assert.equal(marks.stageOf(1), "interviewing");
+  assert.deepEqual(seen, ["stage"]);
 });

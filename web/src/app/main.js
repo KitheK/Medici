@@ -1,5 +1,6 @@
 // Start the page. The role list stays on the left; the address after # says what is open beside it.
 
+import { mountApplications } from "../applications/applications.js";
 import { mountPrivacy } from "../legal/privacy.js";
 import { mountListings } from "../listings/listings.js";
 import { mountPaste } from "../listings/paste.js";
@@ -36,6 +37,12 @@ themeButton.addEventListener("click", () => {
 showTheme();
 
 const rail = mountListings(document.getElementById("rail"), { api, filters, marks });
+const applicationsLink = document.getElementById("applications-link");
+function marked() {
+  applicationsLink.textContent = `Applications (${marks.count("applied")})`;
+  rail.redraw();
+}
+marked();
 
 function welcome(element) {
   element.replaceChildren(
@@ -86,14 +93,28 @@ const SCREENS = [
     /^#\/listing\/(\d+)$/,
     "Listing",
     (el, id) =>
-      mountListing(el, { api, id: Number(id), marks, onMark: () => rail.redraw() }),
+      mountListing(el, {
+        api,
+        id: Number(id),
+        marks,
+        onMark: marked,
+        loadFacts: async () => (await api.facts()).facts,
+      }),
   ],
+  [/^#\/applications$/, "Applications", (el) => mountApplications(el, { api, marks, onChange: marked })],
   [/^#\/add$/, "Paste a job", (el) => mountPaste(el, { api, go })],
   [/^#\/facts$/, "Your facts", (el) => mountFacts(el, { api })],
   [/^#\/privacy$/, "Privacy", (el) => mountPrivacy(el)],
   [/^(#\/?)?$/, "Roles", (el) => welcome(el)],
 ];
-const NAV = { Roles: "#/", Listing: "#/", "Paste a job": "#/", "Your facts": "#/facts", Privacy: "#/privacy" };
+const NAV = {
+  Roles: "#/",
+  Listing: "#/",
+  "Paste a job": "#/",
+  Applications: "#/applications",
+  "Your facts": "#/facts",
+  Privacy: "#/privacy",
+};
 
 let screen = null;
 let shown = null;

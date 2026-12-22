@@ -26,7 +26,7 @@ export function mountPrivacy(element) {
         h(
           "li",
           {},
-          "This browser keeps your light or dark choice and which listings you saved or marked as applied. Those marks go when their listing does.",
+          "This browser keeps your light or dark choice, the time of your last visit, and which listings you saved and how far each application got. Those marks hold listing numbers only and go when their listing does.",
         ),
       ),
       h("h2", {}, "Removing someone"),

@@ -3,8 +3,12 @@
 import { dayAndTime, daysLeft, postedOrAdded } from "../app/dates.js";
 import { failed, field, h, link, loading, plural, wait } from "../app/dom.js";
 import { companyMonogram } from "../app/monogram.js";
-import { createMarks } from "../app/marks.js";
-import { filterListings, placesIn, SOURCES } from "./filter.js";
+import { createMarks, STAGES } from "../app/marks.js";
+import { ring } from "../app/ring.js";
+import { filterListings, isNew, ORDERS, placesIn, SOURCES } from "./filter.js";
+
+const STAGE_NAMES = Object.fromEntries(STAGES);
+const LIFETIME = 14;
 
 const FAILED_NAMES = { ...SOURCES, boards: "job boards", refresh: "all sources" };
 
@@ -23,6 +27,8 @@ function listingRow(listing, now, { selected, marks, onMark }) {
     },
     saved ? "\u2605" : "\u2606",
   );
+  const stage = marks.stageOf?.(id) ?? (marks.has("applied", id) ? "applied" : null);
+  const left = listing.days_left;
   return h(
     "li",
     { class: selected ? "job is-selected" : "job" },
@@ -31,7 +37,11 @@ function listingRow(listing, now, { selected, marks, onMark }) {
       { class: "job-top" },
       companyMonogram(company),
       h("p", { class: "company" }, company),
-      star,
+      ring(left, LIFETIME, {
+        text: String(left),
+        label: daysLeft(left),
+        tone: left <= 2 ? "warn" : "accent",
+      }),
     ),
     h(
       "h2",
@@ -42,13 +52,19 @@ function listingRow(listing, now, { selected, marks, onMark }) {
     h(
       "p",
       { class: "job-meta" },
+      isNew(listing, now) ? h("span", { class: "tag accent" }, "New") : null,
       contacts ? h("span", { class: "tag good" }, plural(contacts, "contact")) : null,
-      marks.has("applied", id) ? h("span", { class: "tag accent" }, "Applied") : null,
+      stage ? h("span", { class: "tag stage" }, STAGE_NAMES[stage]) : null,
       h("span", {}, postedOrAdded(listing, now)),
-      h("span", { class: listing.days_left <= 2 ? "urgent" : "" }, daysLeft(listing.days_left)),
+      h("span", { class: left <= 2 ? "urgent" : "" }, daysLeft(left)),
       h("span", {}, SOURCES[source] ?? source),
     ),
-    link(listing.url, "Original posting", { "aria-label": `Original posting for ${title}` }),
+    h(
+      "div",
+      { class: "job-foot" },
+      link(listing.url, "Original posting", { "aria-label": `Original posting for ${title}` }),
+      star,
+    ),
   );
 }
 
@@ -70,6 +86,7 @@ export function mountListings(
 
   const heading = h("h1", { tabindex: "-1" }, "Open roles in Canada");
   const lastRun = h("p", { class: "muted" });
+  const since = h("p", { class: "since", hidden: true });
   const news = h("div", { role: "status" });
   const refreshButton = h(
     "button",
@@ -98,7 +115,7 @@ export function mountListings(
     h(
       "div",
       { class: "page-head" },
-      h("div", {}, heading, lastRun),
+      h("div", {}, h("p", { class: "eyebrow" }, "Open roles"), heading, lastRun, since),
       h(
         "div",
         { class: "actions" },
@@ -128,7 +145,7 @@ export function mountListings(
   }
 
   function draw() {
-    const matching = filterListings(listings, filters);
+    const matching = filterListings(listings, filters, now());
     const shown = filters.saved
       ? matching.filter((listing) => marks.has("saved", listing.id))
       : matching;
@@ -142,10 +159,11 @@ export function mountListings(
         listingRow(listing, now(), { ...options, selected: listing.id === chosen }),
       ),
     );
+    const order = (ORDERS[filters.order] ?? ORDERS.newest).toLowerCase();
     count.textContent =
       shown.length === listings.length
-        ? "Newest first"
-        : `Showing ${shown.length} of ${listings.length}, newest first`;
+        ? ORDERS[filters.order] ?? ORDERS.newest
+        : `Showing ${shown.length} of ${listings.length}, ${order}`;
     nothing.hidden = shown.length > 0;
   }
 
@@ -182,10 +200,30 @@ export function mountListings(
       onchange: () => set("found", found.input.checked),
     });
     found.input.checked = Boolean(filters.found);
+    const within = field({
+      label: "Posted within",
+      options: [["0", "Any time"], ["1", "A day"], ["3", "3 days"], ["7", "A week"]],
+      value: String(filters.within ?? 0),
+      onchange: () => set("within", Number(within.input.value)),
+    });
+    const order = field({
+      label: "Order",
+      options: Object.entries(ORDERS),
+      value: filters.order ?? "newest",
+      onchange: () => set("order", order.input.value),
+    });
 
     function clear() {
-      Object.assign(filters, { query: "", place: "", source: "", found: false, saved: false });
+      Object.assign(filters, {
+        query: "",
+        place: "",
+        source: "",
+        found: false,
+        saved: false,
+        within: 0,
+      });
       for (const { input } of [search, place, source]) input.value = "";
+      within.input.value = "0";
       found.input.checked = false;
       draw();
       search.input.focus();
@@ -194,7 +232,9 @@ export function mountListings(
       h("p", {}, filters.saved ? "No saved roles match." : "No roles match."),
       h("button", { type: "button", class: "quiet", onclick: clear }, "Clear search and filters"),
     );
-    const narrowed = Boolean(filters.place || filters.source || filters.found);
+    const narrowed = Boolean(
+      filters.place || filters.source || filters.found || filters.within || filters.order === "ending",
+    );
     return h(
       "div",
       { class: "filters", role: "search" },
@@ -203,7 +243,15 @@ export function mountListings(
         "details",
         { class: "more", open: narrowed || null },
         h("summary", {}, "Filters"),
-        h("div", { class: "more-body" }, place.row, source.row, found.row),
+        h(
+          "div",
+          { class: "more-body" },
+          place.row,
+          source.row,
+          within.row,
+          order.row,
+          found.row,
+        ),
       ),
     );
   }
@@ -219,7 +267,13 @@ export function mountListings(
       return;
     }
     heading.textContent = `${plural(listings.length, "open role")} in Canada`;
-    body.replaceChildren(controls(), views, count, list, nothing);
+    const before = marks.lastVisit?.();
+    const fresh = before
+      ? listings.filter((listing) => Date.parse(listing.added_at) > Date.parse(before)).length
+      : 0;
+    since.hidden = fresh === 0;
+    since.textContent = `${plural(fresh, "role")} added since your last visit`;
+    body.replaceChildren(views, controls(), count, list, nothing);
     draw();
   }
 
@@ -271,6 +325,7 @@ export function mountListings(
   }
 
   load();
+  marks.visited?.(now());
   return {
     /** Highlight the listing that is open beside the list. */
     select(id) {

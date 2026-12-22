@@ -26,15 +26,18 @@ test("saved and applied marks toggle and are kept between visits", () => {
 });
 
 test("marks on listings that have left Medici are forgotten", () => {
-  const store = memoryStore({ "medici-saved": "[1,2,9]", "medici-applied": "[9]" });
+  const store = memoryStore({ "medici-saved": "[1,2,9]", "medici-stages": '{"9":"offer","2":"applied"}' });
   const marks = createMarks(store);
   marks.keepOnly([1, 2]);
   assert.deepEqual(JSON.parse(store.data["medici-saved"]), [1, 2]);
-  assert.deepEqual(JSON.parse(store.data["medici-applied"]), []);
+  assert.deepEqual(JSON.parse(store.data["medici-stages"]), { 2: "applied" });
 });
 
 test("only listing numbers are stored, and broken storage is ignored", () => {
-  const store = memoryStore({ "medici-saved": '["Ada Lovelace", 4, {"x":1}]', "medici-applied": "{" });
+  const store = memoryStore({
+    "medici-saved": '["Ada Lovelace", 4, {"x":1}]',
+    "medici-stages": '{"5":"hired","Ada":"applied"}',
+  });
   const marks = createMarks(store);
   assert.equal(marks.count("saved"), 1);
   assert.equal(marks.count("applied"), 0);
@@ -47,4 +50,25 @@ test("only listing numbers are stored, and broken storage is ignored", () => {
     },
   });
   assert.equal(blocked.toggle("saved", 1), true);
+});
+
+test("an application moves through stages, and old applied marks carry over", () => {
+  const store = memoryStore({ "medici-applied": "[4]" });
+  const marks = createMarks(store);
+  assert.equal(marks.stageOf(4), "applied");
+  marks.setStage(4, "interviewing");
+  marks.setStage(6, "offer");
+  assert.deepEqual(marks.byStage(), { applied: [], interviewing: [4], offer: [6], closed: [] });
+  marks.setStage(6, null);
+  assert.equal(marks.has("applied", 6), false);
+  const again = createMarks(store);
+  assert.equal(again.stageOf(4), "interviewing");
+  assert.equal(again.count("applied"), 1);
+});
+
+test("the last visit is remembered for the next one", () => {
+  const store = memoryStore();
+  assert.equal(createMarks(store).lastVisit(), null);
+  createMarks(store).visited(new Date("2026-12-20T10:00:00Z"));
+  assert.equal(createMarks(store).lastVisit(), "2026-12-20T10:00:00.000Z");
 });

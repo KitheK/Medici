@@ -2,33 +2,61 @@
 
 import { daysLeft, postedOrAdded } from "../app/dates.js";
 import { failed, h, link, loading, wait } from "../app/dom.js";
-import { createMarks } from "../app/marks.js";
+import { createMarks, STAGES } from "../app/marks.js";
 import { companyMonogram } from "../app/monogram.js";
+import { bar, ring } from "../app/ring.js";
+import { matchSkills } from "../app/skills.js";
 import { mountMindMap } from "../map/index.js";
 import { personCard } from "./card.js";
 
 const importEditor = async () => (await import("../editor/index.js")).mountEditor;
 
-function toggle(label, onLabel, isOn, flip) {
+const LIFETIME = 14;
+const MOST_PEOPLE = 3;
+
+function saveToggle(listing, marks, onMark) {
   const control = h("button", { type: "button", class: "quiet small" });
   const draw = () => {
-    const on = isOn();
-    control.textContent = on ? onLabel : label;
+    const on = marks.has("saved", listing.id);
+    control.textContent = on ? "Saved" : "Save";
     control.setAttribute("aria-pressed", on ? "true" : "false");
   };
   control.addEventListener("click", () => {
-    flip();
+    marks.toggle("saved", listing.id);
+    onMark?.("saved", listing.id);
     draw();
   });
   draw();
   return control;
 }
 
-function listingHead(listing, now, { marks, onMark }) {
-  const mark = (kind) => () => {
-    marks.toggle(kind, listing.id);
-    onMark?.(kind, listing.id);
-  };
+/** Counted facts about this role. Each says what it counts; none is a prediction. */
+function tally(listing, people, match) {
+  const known = match && match.named > 0;
+  return h(
+    "div",
+    { class: "tally" },
+    known
+      ? ring(match.have.length, match.named, {
+          text: `${match.have.length}/${match.named}`,
+          label: `${match.have.length} of ${match.named} skills in the posting are in your facts`,
+          size: "lg",
+          tone: "good",
+        })
+      : ring(listing.days_left, LIFETIME, { label: daysLeft(listing.days_left), size: "lg" }),
+    h(
+      "div",
+      { class: "bars" },
+      known ? bar("Skills you have", match.have.length, match.named, { tone: "good" }) : null,
+      bar("People found", Math.min(people.length, MOST_PEOPLE), MOST_PEOPLE),
+      bar("Days left here", listing.days_left, LIFETIME, {
+        tone: listing.days_left <= 2 ? "warn" : "accent",
+      }),
+    ),
+  );
+}
+
+function listingHead(listing, now, { marks, onMark, people, match }) {
   return h(
     "header",
     { class: "listing-head" },
@@ -39,36 +67,93 @@ function listingHead(listing, now, { marks, onMark }) {
       h(
         "div",
         {},
+        h("p", { class: "eyebrow" }, listing.company),
         h("h1", { tabindex: "-1" }, listing.title),
-        h("p", { class: "lead" }, [listing.company, ...listing.locations].join(" \u00b7 ")),
+        h(
+          "p",
+          { class: "facts-line" },
+          h("span", {}, listing.locations.join(" \u00b7 ") || "Place not given"),
+          h("span", {}, postedOrAdded(listing, now)),
+          h("span", { class: listing.days_left <= 2 ? "urgent" : "" }, daysLeft(listing.days_left)),
+          link(listing.url, "Original posting"),
+        ),
+        h("div", { class: "actions" }, saveToggle(listing, marks, onMark)),
       ),
     ),
+    tally(listing, people, match),
+  );
+}
+
+/** Skills named in the posting: the ones in your facts, then the ones that are not. */
+function skillsPanel(match, facts) {
+  if (!facts) {
+    return h(
+      "section",
+      { class: "panel skills", "aria-label": "Skills" },
+      h("h2", {}, "Skills in this posting"),
+      h("p", { class: "muted" }, "Add your skills on Your facts to see which ones this posting names."),
+      h("a", { href: "#/facts" }, "Your facts"),
+    );
+  }
+  if (match.named === 0) return null;
+  const chips = (skills, tone) =>
+    h("ul", { class: "chips" }, ...skills.map((skill) => h("li", { class: `tag ${tone}` }, skill)));
+  return h(
+    "section",
+    { class: "panel skills", "aria-label": "Skills" },
+    h("h2", {}, "Skills in this posting"),
     h(
       "p",
-      { class: "facts-line" },
-      h("span", {}, postedOrAdded(listing, now)),
-      h("span", { class: listing.days_left <= 2 ? "urgent" : "" }, daysLeft(listing.days_left)),
-      link(listing.url, "Original posting"),
+      { class: "muted" },
+      `${match.have.length} of ${match.named} skills the posting names are in your facts.`,
+    ),
+    match.have.length ? h("h3", {}, "In your facts") : null,
+    match.have.length ? chips(match.have, "good") : null,
+    match.missing.length ? h("h3", {}, "Not in your facts") : null,
+    match.missing.length ? chips(match.missing, "warn") : null,
+    match.missing.length
+      ? h(
+          "p",
+          { class: "hint" },
+          "If you have used one of these, add it on ",
+          h("a", { href: "#/facts" }, "Your facts"),
+          ". Medici only uses what you enter.",
+        )
+      : null,
+  );
+}
+
+/** The bar along the bottom: where your application stands. Medici never applies for you. */
+function stageBar(listing, marks, onMark) {
+  const select = h(
+    "select",
+    { id: `stage-${listing.id}` },
+    h("option", { value: "" }, "Not applied yet"),
+    ...STAGES.map(([key, name]) => h("option", { value: key }, name)),
+  );
+  select.value = marks.stageOf?.(listing.id) ?? "";
+  const said = h("p", { class: "status", role: "status" });
+  select.addEventListener("change", () => {
+    marks.setStage(listing.id, select.value || null);
+    onMark?.("stage", listing.id);
+    said.textContent = select.value ? "Saved on this computer." : "";
+  });
+  return h(
+    "div",
+    { class: "stage-bar" },
+    h(
+      "div",
+      {},
+      h("strong", {}, "Ready when you are"),
+      h("p", { class: "muted" }, "Copy the drafts and apply on the company's site. Medici never applies for you."),
     ),
     h(
       "div",
-      { class: "actions" },
-      toggle("Save", "Saved", () => marks.has("saved", listing.id), mark("saved")),
-      toggle(
-        "Mark as applied",
-        "Applied",
-        () => marks.has("applied", listing.id),
-        mark("applied"),
-      ),
+      { class: "field stage" },
+      h("label", { for: `stage-${listing.id}` }, "Your application"),
+      select,
+      said,
     ),
-    listing.description
-      ? h(
-          "details",
-          { class: "description" },
-          h("summary", {}, "Job description"),
-          h("p", { class: "prose" }, listing.description),
-        )
-      : null,
   );
 }
 
@@ -83,6 +168,7 @@ export function mountListing(
     loadEditor = importEditor,
     marks = createMarks(),
     onMark,
+    loadFacts = async () => null,
   },
 ) {
   let alive = true;
@@ -92,7 +178,15 @@ export function mountListing(
 
   const back = h("p", { class: "back" }, h("a", { href: "#/" }, "All listings"));
   let listing = null;
+  let facts = null;
+  let match = { have: [], missing: [], named: 0 };
+  const head = h("div", { class: "head-slot" });
   const map = h("details", { class: "map", hidden: true });
+
+  function drawHead() {
+    if (!listing) return;
+    head.replaceChildren(listingHead(listing, now(), { marks, onMark, people, match }));
+  }
   const news = h("div", { role: "status" });
   const cards = h("div", { class: "cards" });
   const find = h("button", { type: "button", onclick: research });
@@ -111,6 +205,7 @@ export function mountListing(
     ]);
     cards.replaceChildren(...made.map(([, card]) => card.el));
     drawMap();
+    drawHead();
     made.find(([personId]) => personId === noteFor)?.[1].focus();
   }
 
@@ -225,26 +320,48 @@ export function mountListing(
       return;
     }
     mountEditor ??= await loadEditor().catch(() => null);
+    facts = await loadFacts().catch(() => null);
     if (!alive) return;
     people = data.people;
     listing = data.listing;
+    match = matchSkills(listing.description, facts ?? {});
     findButton();
+    drawHead();
     element.replaceChildren(
       back,
-      listingHead(data.listing, now(), { marks, onMark }),
+      head,
       h(
         "div",
         { class: "lanes" },
         h(
           "section",
           { class: "lane", "aria-label": "People to contact" },
-          h("div", { class: "section-head" }, h("h2", {}, "People to contact"), find),
+          h(
+            "div",
+            { class: "section-head" },
+            h("div", {}, h("p", { class: "eyebrow" }, "People to reach"), h("h2", {}, "People to contact")),
+            find,
+          ),
           news,
           cards,
           map,
         ),
-        h("div", { class: "lane" }, drafts),
+        h(
+          "div",
+          { class: "lane" },
+          skillsPanel(match, facts),
+          drafts,
+          listing.description
+            ? h(
+                "details",
+                { class: "panel description" },
+                h("summary", {}, "Job description"),
+                h("p", { class: "prose" }, listing.description),
+              )
+            : null,
+        ),
       ),
+      stageBar(listing, marks, onMark),
     );
     drawPeople();
     await openEditor(people[0]?.id ?? null);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { filterListings, placesOf } from "../../src/listings/filter.js";
+import { filterListings, isNew, placesOf } from "../../src/listings/filter.js";
 import { listing } from "../support/data.js";
 
 const rows = [
@@ -45,4 +45,23 @@ test("places are read from the forms sources use", () => {
   assert.deepEqual(places("Vancouver, BC (Remote)"), ["Remote", "British Columbia"]);
   assert.deepEqual(places("Canada"), ["Elsewhere in Canada"]);
   assert.deepEqual(places("On-site"), ["Elsewhere in Canada"]);
+});
+
+test("posted within keeps recent roles; ending soon puts the fewest days left first", () => {
+  const now = new Date("2026-12-21T00:00:00Z");
+  const near = (filters) => filterListings(rows, filters, now).map((row) => row.id);
+  assert.deepEqual(near({ within: 3 }), [2]);
+  assert.deepEqual(near({ within: 7 }), [2, 3]);
+  const timed = [
+    listing({ id: 7, days_left: 9 }),
+    listing({ id: 8, days_left: 2 }),
+    listing({ id: 9, days_left: 13 }),
+  ];
+  assert.deepEqual(filterListings(timed, { order: "ending" }).map((row) => row.id), [8, 7, 9]);
+});
+
+test("a role is new for two days after it was posted", () => {
+  const now = new Date("2026-12-21T12:00:00Z");
+  assert.equal(isNew(listing({ posted_at: "2026-12-20T00:00:00Z" }), now), true);
+  assert.equal(isNew(listing({ posted_at: "2026-12-18T00:00:00Z" }), now), false);
 });

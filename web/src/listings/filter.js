@@ -56,9 +56,21 @@ export function placesIn(listings) {
 }
 
 const newest = (listing) => Date.parse(listing.posted_at ?? listing.added_at);
+const DAY = 24 * 60 * 60 * 1000;
 
-export function filterListings(listings, { query = "", place = "", source = "", found = false }) {
+/** Posted (or, without a posting date, added) in the last two days. */
+export const isNew = (listing, now) => now - newest(listing) < 2 * DAY;
+
+export const ORDERS = { newest: "Newest first", ending: "Ending soon" };
+
+export function filterListings(
+  listings,
+  { query = "", place = "", source = "", found = false, within = 0, order = "newest" },
+  now = new Date(),
+) {
   const words = fold(query).split(/\s+/).filter(Boolean);
+  const byNewest = (a, b) => newest(b) - newest(a) || b.id - a.id;
+  const byEnding = (a, b) => a.days_left - b.days_left || byNewest(a, b);
   return listings
     .filter((listing) => {
       const text = fold([listing.title, listing.company, ...listing.locations].join(" "));
@@ -66,8 +78,9 @@ export function filterListings(listings, { query = "", place = "", source = "", 
         words.every((word) => text.includes(word)) &&
         (!place || placesOf(listing).has(place)) &&
         (!source || listing.source === source) &&
-        (!found || listing.contact_count > 0)
+        (!found || listing.contact_count > 0) &&
+        (!within || now - newest(listing) < within * DAY)
       );
     })
-    .sort((a, b) => newest(b) - newest(a) || b.id - a.id);
+    .sort(order === "ending" ? byEnding : byNewest);
 }
