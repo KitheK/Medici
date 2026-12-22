@@ -1537,8 +1537,8 @@
         "Edited content round-trips and compiles to one page",
         "A detail missing from the user's facts gives a warning naming it, never a silent change"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
