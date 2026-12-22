@@ -52,8 +52,10 @@
   --radius: 10px;
   --card-radius: 14px;
   --top: 4rem;
+  --shell-max: 96rem;
+  --rail-width: clamp(17rem, 20vw, 26rem);
   font-family: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
-  font-size: 0.9375rem;
+  font-size: clamp(0.875rem, 0.82rem + 0.22vw, 0.9375rem);
   line-height: 1.5;
   font-feature-settings: "cv11", "ss01";
 }
@@ -140,7 +142,10 @@ main:focus,
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: clamp(0.75rem, 1.5vw, 1.5rem);
+  width: 100%;
+  max-width: var(--shell-max);
+  margin-inline: auto;
   height: var(--top);
   padding-inline: clamp(1rem, 2.5vw, 1.75rem);
   border-bottom: 1px solid var(--line);
@@ -216,7 +221,10 @@ nav a[aria-current] .icon {
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(19rem, 25rem) minmax(0, 1fr);
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  width: 100%;
+  max-width: var(--shell-max);
+  margin-inline: auto;
   height: calc(100dvh - var(--top));
 }
 .rail,
@@ -237,9 +245,13 @@ main {
 }
 .screen {
   display: grid;
-  gap: 1.5rem;
-  max-width: 82rem;
+  gap: clamp(1.1rem, 2vw, 1.5rem);
+  width: 100%;
+  max-width: min(82rem, 100%);
   min-width: 0;
+}
+.screen:has(.stage-bar) {
+  padding-bottom: clamp(5.5rem, 10vh, 8rem);
 }
 .screen > * {
   min-width: 0;
@@ -559,11 +571,25 @@ summary {
   background: var(--surface);
   color: var(--muted);
   font-size: 0.9rem;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease;
+}
+.pill:hover {
+  border-color: var(--control);
+  box-shadow: 0 2px 8px rgb(18 21 32 / 0.06);
+}
+.pill:active {
+  transform: scale(0.98);
 }
 .pill[aria-pressed="true"] {
   border-color: var(--text);
   background: var(--text);
   color: var(--surface);
+  box-shadow: var(--shadow);
 }
 .count {
   font-size: 0.875rem;
@@ -615,7 +641,7 @@ summary {
   color: var(--text);
   text-decoration: none;
 }
-/* The whole card opens the role; the star and the posting link sit above that. */
+/* The whole card opens the role; the bookmark and the posting link sit above that. */
 .job h2 a::after {
   content: "";
   position: absolute;
@@ -641,7 +667,7 @@ summary {
   color: var(--muted);
 }
 .job .outside,
-.star {
+.bookmark-btn {
   position: relative;
   z-index: 1;
 }
@@ -649,19 +675,49 @@ summary {
   width: fit-content;
   font-size: 0.8125rem;
 }
-.star {
+.bookmark-btn {
+  flex: none;
   min-height: 2.25rem;
-  min-width: 2.25rem;
-  padding: 0;
-  border-radius: 50%;
+  padding: 0.2rem 0.75rem;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--surface);
   color: var(--muted);
-  font-size: 1.15rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  gap: 0.35rem;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.12s ease,
+    box-shadow 0.15s ease;
 }
-.star:hover {
+.bookmark-btn:hover {
   background: var(--sunken);
+  border-color: var(--control);
 }
-.star.is-on {
+.bookmark-btn:active {
+  transform: scale(0.97);
+}
+.bookmark-btn.is-on {
   color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 35%, var(--line));
+  background: var(--accent-soft);
+}
+.bookmark-btn.is-on .icon {
+  color: var(--accent);
+}
+.bookmark-btn.bookmark-pop {
+  animation: bookmark-pop 0.38s ease;
+}
+.bookmark-btn .icon {
+  width: 1.05em;
+  height: 1.05em;
+  transition: fill 0.15s ease, transform 0.15s ease;
+}
+.job-foot .bookmark-btn {
+  margin-inline-start: auto;
 }
 
 /* Company monograms: drawn here, never fetched */
@@ -783,6 +839,11 @@ summary {
 .copied-state {
   color: var(--good);
   font-weight: 600;
+  border-color: color-mix(in oklab, var(--good) 35%, var(--line)) !important;
+  background: var(--good-soft) !important;
+}
+.copy-btn.copied-state .icon {
+  animation: copy-pop 0.35s ease;
 }
 .stage-pill {
   display: inline-flex;
@@ -914,6 +975,17 @@ summary {
   border-radius: var(--card-radius);
   background: var(--surface);
   box-shadow: var(--shadow);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease;
+}
+.card:hover {
+  border-color: color-mix(in oklab, var(--accent) 22%, var(--line));
+  box-shadow: 0 4px 18px rgb(18 21 32 / 0.07);
+}
+.card:active {
+  transform: scale(0.995);
 }
 .card.first {
   border-top: 3px solid var(--accent);
@@ -1180,9 +1252,89 @@ blockquote::after {
     grid-template-columns: 1fr;
   }
 }
+.tag-live {
+  position: relative;
+}
+.tag-live .icon {
+  color: var(--accent);
+}
+.tag-live-warn .icon {
+  color: var(--warn);
+}
+.stat-live {
+  position: relative;
+}
+@keyframes beacon-pulse {
+  50% {
+    opacity: 0.55;
+    transform: scale(1.08);
+  }
+}
+@keyframes warn-pulse {
+  50% {
+    opacity: 0.7;
+  }
+}
+@keyframes bookmark-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes copy-pop {
+  0% {
+    transform: scale(0.85);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tag-live .icon {
+    animation: beacon-pulse 2.2s ease-in-out infinite;
+  }
+  .tag-live-warn .icon-ending {
+    animation: warn-pulse 1.8s ease-in-out infinite;
+  }
+  .stat-live .icon-new {
+    animation: beacon-pulse 2.4s ease-in-out infinite;
+  }
+  .is-spinning .icon-refresh {
+    animation: spin 0.85s linear infinite;
+  }
+  .outside:hover .icon-external,
+  a.outside:has(.icon):hover .icon-external {
+    transform: translate(1px, -1px);
+  }
+  .back a:hover .icon-back {
+    transform: translateX(-2px);
+  }
+  button:not(.is-spinning):hover .icon-refresh,
+  .save-state.is-spinning .icon-refresh {
+    transform: rotate(-14deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .loading::before {
-    animation: none;
+  .loading::before,
+  .tag-live .icon,
+  .stat-live .icon,
+  .is-spinning .icon-refresh,
+  .bookmark-btn.bookmark-pop,
+  .copy-btn.copied-state .icon {
+    animation: none !important;
   }
   * {
     transition: none !important;
@@ -1391,6 +1543,12 @@ blockquote::after {
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
   background: var(--surface);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.panel:hover {
+  border-color: color-mix(in oklab, var(--accent) 12%, var(--line));
 }
 .panel h3 {
   font-size: 0.875rem;
@@ -1480,6 +1638,14 @@ blockquote::after {
   border: 1px solid var(--line);
   border-radius: 11px;
   background: var(--surface);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease;
+}
+.app-card:hover {
+  border-color: color-mix(in oklab, var(--accent) 18%, var(--line));
+  box-shadow: var(--shadow);
 }
 .app-card h3 {
   font-size: 0.95rem;
@@ -1508,8 +1674,8 @@ blockquote::after {
 /* Icons sit beside words, at the size of the text */
 
 .icon {
-  width: 1.1em;
-  height: 1.1em;
+  width: 1.08em;
+  height: 1.08em;
   flex: none;
   fill: none;
   stroke: currentColor;
@@ -1517,6 +1683,7 @@ blockquote::after {
   stroke-linecap: round;
   stroke-linejoin: round;
   vertical-align: -0.17em;
+  transition: transform 0.15s ease, fill 0.15s ease;
 }
 .icon.is-filled {
   fill: currentColor;
@@ -1562,9 +1729,9 @@ nav a,
 .job-tags:empty {
   display: none;
 }
-.star .icon {
-  width: 1.2rem;
-  height: 1.2rem;
+.local-chip .icon {
+  width: 1em;
+  height: 1em;
 }
 .address.with-icon {
   align-items: flex-start;

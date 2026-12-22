@@ -29,17 +29,18 @@ function iconLabel(row, iconName, text, { check = false } = {}) {
 function listingRow(listing, now, { selected, marks, onMark }) {
   const { id, title, company, locations, source, contact_count: contacts } = listing;
   const saved = marks.has("saved", id);
-  const star = h(
+  const bookmark = h(
     "button",
     {
       type: "button",
-      class: saved ? "star is-on" : "star",
+      class: saved ? "bookmark-btn is-on" : "bookmark-btn",
       "aria-pressed": saved ? "true" : "false",
-      "aria-label": `Save ${title}`,
+      "aria-label": saved ? `Saved — ${title}` : `Save ${title}`,
       title: saved ? "Saved" : "Save",
       onclick: () => onMark("saved", id),
     },
-    icon("star", { filled: saved }),
+    icon("saved", { filled: saved }),
+    saved ? "Saved" : "Save",
   );
   const stage = marks.stageOf?.(id) ?? (marks.has("applied", id) ? "applied" : null);
   const left = listing.days_left;
@@ -66,7 +67,7 @@ function listingRow(listing, now, { selected, marks, onMark }) {
     h(
       "p",
       { class: "job-tags" },
-      isNew(listing, now) ? h("span", { class: "tag accent" }, icon("new"), "New") : null,
+      isNew(listing, now) ? h("span", { class: "tag accent tag-live" }, icon("new"), "New") : null,
       contacts ? h("span", { class: "tag good" }, icon("people"), plural(contacts, "contact")) : null,
       stage ? h("span", { class: "tag stage" }, icon(stage), STAGE_NAMES[stage]) : null,
     ),
@@ -74,7 +75,12 @@ function listingRow(listing, now, { selected, marks, onMark }) {
       "p",
       { class: "job-meta" },
       h("span", {}, icon("posted"), postedOrAdded(listing, now)),
-      h("span", { class: left <= 3 ? "urgent" : "" }, icon("time"), daysLeft(left)),
+      h(
+        "span",
+        { class: left <= 3 ? "urgent tag-live-warn" : "" },
+        icon(left <= 3 ? "ending" : "time"),
+        daysLeft(left),
+      ),
       h("span", {}, icon("source"), SOURCES[source] ?? source),
     ),
     h(
@@ -83,7 +89,7 @@ function listingRow(listing, now, { selected, marks, onMark }) {
       link(listing.url, ["Original posting", icon("external")], {
         "aria-label": `Original posting for ${title}`,
       }),
-      star,
+      bookmark,
     ),
   );
 }
@@ -159,6 +165,7 @@ export function mountListings(
 
   function refreshing(running) {
     refreshButton.disabled = running;
+    refreshButton.classList.toggle("is-spinning", running);
     refreshLabel.textContent = running ? "Refreshing…" : "Refresh now";
   }
 
@@ -201,7 +208,7 @@ export function mountListings(
       ? matching.filter((listing) => marks.has("saved", listing.id))
       : matching;
     allButton.replaceChildren(icon("roles"), `All (${listings.length})`);
-    savedButton.replaceChildren(icon("star"), `Saved (${marks.count("saved")})`);
+    savedButton.replaceChildren(icon("saved", { filled: filters.saved }), `Saved (${marks.count("saved")})`);
     allButton.setAttribute("aria-pressed", filters.saved ? "false" : "true");
     savedButton.setAttribute("aria-pressed", filters.saved ? "true" : "false");
     const options = { marks, onMark: mark };
@@ -318,7 +325,7 @@ export function mountListings(
           ? "No saved roles match these filters."
           : "No saved roles yet.";
       nothing.replaceChildren(
-        h("p", { class: "with-icon" }, icon("star"), message),
+        h("p", { class: "with-icon" }, icon("saved"), message),
         narrowed || filters.query
           ? h(
               "button",

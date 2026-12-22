@@ -8,14 +8,20 @@ import { fakeApi, listing, NOW, Problem, refresh } from "../support/data.js";
 import { all, button, click, field, fire, installDom, settle, text, type } from "../support/dom.js";
 
 let root;
+let listingsHandle = null;
 beforeEach(() => {
+  listingsHandle?.destroy?.();
+  listingsHandle = null;
   const document = installDom();
   root = document.createElement("div");
   document.body.append(root);
 });
 const poll = async () => {};
-const mount = (api, extra = {}) =>
-  mountListings(root, { api, filters: {}, now: () => NOW, poll, ...extra });
+const mount = (api, extra = {}) => {
+  listingsHandle?.destroy?.();
+  listingsHandle = mountListings(root, { api, filters: {}, now: () => NOW, poll, ...extra });
+  return listingsHandle;
+};
 const rows = () => all(root, "li").map((row) => text(row));
 
 test("each row links to its page and the original, and says when it goes", async () => {
@@ -179,7 +185,8 @@ test("roles can be saved, shown on their own, and forgotten when they leave", as
   await settle();
   assert.equal(marks.has("saved", 7), false);
   await click(root, "Save Web co-op");
-  assert.equal(button(root, "Save Web co-op").getAttribute("aria-pressed"), "true");
+  await settle();
+  assert.equal(button(root, "Saved — Web co-op").getAttribute("aria-pressed"), "true");
   await click(root, "Saved (1)");
   assert.equal(rows().length, 1);
   assert.match(rows()[0], /Web co-op/);

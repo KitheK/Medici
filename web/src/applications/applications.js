@@ -9,7 +9,7 @@ import { companyMonogram } from "../app/monogram.js";
 
 const COLUMNS = [["saved", "Saved"], ...STAGES];
 const MARKS = {
-  saved: "star",
+  saved: "saved",
   applied: "applied",
   interviewing: "interviewing",
   offer: "offer",
@@ -19,7 +19,7 @@ const MARKS = {
 const EMPTY = {
   saved: {
     line: "No saved roles in this column yet.",
-    hint: "Star a role from Open roles, then set its stage when you are ready.",
+    hint: "Save a role from Open roles, then set its stage when you are ready.",
   },
   applied: {
     line: "Nothing marked Applied yet.",

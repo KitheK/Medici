@@ -24,12 +24,14 @@ export function saveStatus(retry) {
     el,
     dirty() {
       again.hidden = true;
+      line.classList.remove("is-spinning");
       setLine("save-state tone-strong with-icon", icon("write"), "Unsaved changes");
     },
     show(state, detail) {
       again.hidden = state !== "failed";
+      line.classList.toggle("is-spinning", state === "saving");
       if (state === "saving") {
-        setLine("save-state with-icon", icon("refresh"), "Saving…");
+        setLine("save-state with-icon is-spinning", icon("refresh"), "Saving…");
       } else if (state === "saved") {
         setLine("save-state tone-good with-icon", icon("yes"), "Saved");
       } else if (state === "failed") {
@@ -96,15 +98,28 @@ export function problemNotice(problem) {
 
 export const copyButton = (label, read, copy, status) => {
   const feedback = typeof status.copied === "function" ? status : copyFeedback(status);
+  let reset = null;
+  const restore = (control) => {
+    control.classList.remove("copied-state");
+    control.replaceChildren(icon("copy"), label);
+  };
   return h(
     "button",
     {
       type: "button",
-      class: "quiet with-icon",
-      onclick: async () => {
+      class: "quiet with-icon copy-btn",
+      onclick: async (event) => {
+        const control = event.currentTarget;
+        if (reset) clearTimeout(reset);
         try {
           await copy(read());
           feedback.copied();
+          control.classList.add("copied-state");
+          control.replaceChildren(icon("copied"), label);
+          reset = setTimeout(() => {
+            restore(control);
+            reset = null;
+          }, 1800);
         } catch {
           feedback.failed();
         }

@@ -54,10 +54,11 @@ function marked() {
 marked();
 
 function statCard(name, tone, count, label) {
+  const live = name === "new" && count > 0;
   return h(
     "article",
     { class: "stat-card" },
-    h("span", { class: `icon-chip tone-${tone}` }, icon(name)),
+    h("span", { class: `icon-chip tone-${tone}${live ? " stat-live" : ""}` }, icon(name)),
     h("strong", {}, String(count)),
     h("span", { class: "muted" }, label),
   );

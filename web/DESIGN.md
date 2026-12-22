@@ -51,14 +51,14 @@ Tokens are in `styles/app.css` under `[data-theme="light"]` and `[data-theme="da
 | Group | Names |
 | --- | --- |
 | Shell navigation | `roles`, `board`, `facts`, `privacy`, `back`, `chevron`, `chevronDown`, `sun`, `moon` |
-| Listings & filters | `search`, `filters`, `sort`, `clear`, `refresh`, `plus`, `star`, `saved`, `new`, `posted`, `time`, `place`, `building`, `external`, `source` |
+| Listings & filters | `search`, `filters`, `sort`, `clear`, `refresh`, `plus`, `saved`, `new`, `ending`, `posted`, `time`, `place`, `building`, `external`, `source` |
 | People & trust | `people`, `recruiter`, `email`, `link`, `caution`, `verified`, `yes`, `no`, `info`, `shield`, `lock`, `remove` |
 | Skills & overlap | `skills`, `match`, `have`, `lack` |
 | Drafts & files | `write`, `draft`, `resume`, `download`, `edit`, `copy`, `copied` |
 | Applications | `applied`, `interviewing`, `offer`, `closed`, `map` |
 | Empty & status | `inbox` |
 
-- Filled treatment: pass `{ filled: true }` to `icon()` for on-states (e.g. a saved star).
+- Filled treatment: pass `{ filled: true }` to `icon()` for on-states (e.g. a saved bookmark).
 - Top bar: every nav link, the local chip, and the theme control carry an icon plus visible text.
 
 ## Shared surfaces (`styles/app.css`)

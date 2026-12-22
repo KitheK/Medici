@@ -30,7 +30,7 @@
 .draft-part > .field,
 .draft-part > .replace,
 .draft-part > .notice {
-  max-width: 52rem;
+  max-width: min(52rem, 100%);
 }
 .replace {
   display: grid;

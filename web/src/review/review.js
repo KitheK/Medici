@@ -35,16 +35,21 @@ function metricBar(label, iconName, value, total, { tone = "accent" } = {}) {
 const OVERLAP_ICON = { strong: "have", good: "yes", warn: "caution" };
 
 function saveToggle(listing, marks, onMark) {
-  const control = h("button", { type: "button", class: "quiet small" });
+  const control = h("button", { type: "button", class: "quiet small bookmark-btn" });
   const draw = () => {
     const on = marks.has("saved", listing.id);
-    control.replaceChildren(icon("star", { filled: on }), on ? "Saved" : "Save");
+    control.classList.toggle("is-on", on);
+    control.replaceChildren(icon("saved", { filled: on }), on ? "Saved" : "Save");
     control.setAttribute("aria-pressed", on ? "true" : "false");
+    control.setAttribute("aria-label", on ? `Saved — ${listing.title}` : `Save ${listing.title}`);
   };
   control.addEventListener("click", () => {
     marks.toggle("saved", listing.id);
     onMark?.("saved", listing.id);
     draw();
+    control.classList.remove("bookmark-pop");
+    void control.offsetWidth;
+    control.classList.add("bookmark-pop");
   });
   draw();
   return control;
@@ -119,8 +124,8 @@ function listingHead(listing, now, { marks, onMark, people, match }) {
           h("span", {}, icon("posted"), postedOrAdded(listing, now)),
           h(
             "span",
-            { class: listing.days_left <= 3 ? "urgent" : "" },
-            icon("time"),
+            { class: listing.days_left <= 3 ? "urgent tag-live-warn" : "" },
+            icon(listing.days_left <= 3 ? "ending" : "time"),
             daysLeft(listing.days_left),
           ),
           link(listing.url, ["Original posting", icon("external")]),
@@ -262,7 +267,8 @@ export function mountListing(
       icon(searched ? "refresh" : "search"),
       busy ? "Looking…" : searched ? "Look again" : "Find contacts",
     );
-    find.setAttribute("class", people.length ? "quiet" : "main");
+    const kind = people.length ? "quiet" : "main";
+    find.setAttribute("class", busy ? `${kind} is-spinning` : kind);
   }
 
   function drawPeople(noteFor = null, note = "") {

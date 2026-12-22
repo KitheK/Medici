@@ -91,8 +91,10 @@ export function personCard(person, actions, { note = "" } = {}) {
       try {
         await does();
         if (success) {
+          control.classList.add(success.stateClass ?? "");
           control.replaceChildren(icon(success.icon), success.label);
           reset = setTimeout(() => {
+            control.classList.remove(success.stateClass ?? "");
             control.replaceChildren(mark ? icon(mark) : null, label);
             reset = null;
           }, success.ms ?? 1600);
@@ -109,11 +111,11 @@ export function personCard(person, actions, { note = "" } = {}) {
 
   const copy = (address, style) =>
     action("Copy", () => actions.copy(address), {
-      style,
+      style: `${style} copy-btn`.trim(),
       name: `Copy ${address}`,
       done: "",
       mark: "copy",
-      success: { icon: "yes", label: "Copied", ms: 1600 },
+      success: { icon: "copied", label: "Copied", ms: 1600, stateClass: "copied-state" },
     });
 
   function guess() {

@@ -46,6 +46,7 @@ test("product icon set covers navigation, workflow, and empty states", () => {
     "refresh",
     "star",
     "saved",
+    "ending",
     "applied",
     "interviewing",
     "offer",
