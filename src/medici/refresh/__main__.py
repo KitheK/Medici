@@ -14,7 +14,14 @@ from urllib.parse import urlsplit
 
 from medici.listings.models import RawListing
 from medici.refresh.reader import HttpsReader
-from medici.refresh.run import RefreshReport, RefreshRunning, SourceReport, refresh
+from medici.refresh.run import (
+    RefreshReport,
+    RefreshRunning,
+    SourceReport,
+    needs_refresh,
+    refresh,
+    refresh_if_due,
+)
 from medici.refresh.schedule import instructions
 from medici.store.db import connect
 
@@ -90,7 +97,12 @@ def main(
     parser.add_argument(
         "--schedule",
         action="store_true",
-        help="print the commands for a daily run and stop; installs nothing",
+        help="print the commands for daily and start-up runs and stop; installs nothing",
+    )
+    parser.add_argument(
+        "--if-due",
+        action="store_true",
+        help="refresh only if the last successful run is over 24 hours old (for start-up)",
     )
     args = parser.parse_args(argv)
     database = args.db.absolute()
@@ -101,10 +113,18 @@ def main(
     now = datetime.now(UTC)
     with closing(connect(database)) as conn:
         try:
-            report = refresh(conn, make_sources(conn, now), now=now)
+            if args.if_due:
+                report = None
+                if needs_refresh(conn, now):  # also asked again under the lock
+                    report = refresh_if_due(conn, make_sources(conn, now), now=now)
+            else:
+                report = refresh(conn, make_sources(conn, now), now=now)
         except RefreshRunning:
             print("A refresh is already running.", file=sys.stderr)
             return ALREADY_RUNNING
+    if report is None:
+        print("Refresh not due: the last one was less than 24 hours ago.")
+        return 0
     _show(report)
     return 0 if report.loaded else 1
 

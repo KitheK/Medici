@@ -69,8 +69,23 @@ def test_the_command_says_when_another_run_is_going(tmp_path, capsys):
 
 def test_the_database_can_be_set_once_for_every_command(tmp_path, monkeypatch):
     monkeypatch.setenv("MEDICI_DB", str(tmp_path / "elsewhere.db"))
-    command.main([], make_sources=lambda conn, now: {})
+    assert command.main([], make_sources=lambda conn, now: {"simplify": list}) == 0
     assert (tmp_path / "elsewhere.db").exists()
+
+
+def test_at_start_up_the_command_runs_only_a_missed_refresh(tmp_path, capsys):
+    argv = ["--db", str(tmp_path / "medici.db"), "--if-due"]
+    built = []
+
+    def sources(conn, now):
+        built.append(now)
+        return {"simplify": lambda: [raw("simplify", "https://jobs.example.test/1")]}
+
+    assert command.main(argv, make_sources=sources) == 0
+    assert "simplify: 1 added" in capsys.readouterr().out
+    assert command.main(argv, make_sources=sources) == 0
+    assert "not due" in capsys.readouterr().out
+    assert len(built) == 1
 
 
 @pytest.mark.integration
@@ -83,6 +98,7 @@ def test_printing_the_schedule_changes_nothing(tmp_path):
         check=True,
     )
     assert "schtasks /Create" in done.stdout and "0 7 * * *" in done.stdout
+    assert "/SC ONLOGON" in done.stdout and "@reboot" in done.stdout
     assert list(tmp_path.iterdir()) == []
 
 
@@ -181,12 +197,17 @@ def test_a_failed_read_is_not_remembered():
 class Web:
     """Stands in for the network: answers by URL and records what was asked."""
 
-    def __init__(self, **pages):
+    def __init__(self, redirects=None, **pages):
         self.pages = {f"https://feeds.example.test/{k}": v for k, v in pages.items()}
+        self.redirects = redirects or {}
         self.asked = []
 
     def __call__(self, request, timeout):
         self.asked.append(request.full_url)
+        if request.full_url in self.redirects:
+            headers = Message()
+            headers["Location"] = self.redirects[request.full_url]
+            raise HTTPError(request.full_url, 301, "Moved", headers, None)
         body = self.pages.get(request.full_url)
         if body is None:
             raise HTTPError(request.full_url, 404, "Not Found", Message(), None)
@@ -233,6 +254,30 @@ def test_reader_refuses_other_places(url):
     assert web.asked == []
 
 
+ROBOTS = "https://feeds.example.test/robots.txt"
+
+
+def test_reader_follows_robots_moved_within_the_allowed_hosts():
+    web = Web({ROBOTS: "https://feeds.example.test/rules"}, a=b"ok", rules=b"User-agent: *")
+    get_text, _ = reader(web)
+    assert get_text("https://feeds.example.test/a") == "ok"
+
+
+def test_robots_moved_elsewhere_blocks_the_host():
+    web = Web({ROBOTS: "https://other.example.test/robots.txt"}, a=b"ok")
+    get_text, _ = reader(web)
+    with pytest.raises(PermissionError):
+        get_text("https://feeds.example.test/a")
+    assert "https://other.example.test/robots.txt" not in web.asked
+
+
+def test_reader_does_not_follow_a_redirected_page():
+    web = Web({"https://feeds.example.test/a": "https://feeds.example.test/b"}, b=b"ok")
+    get_text, _ = reader(web)
+    with pytest.raises(HTTPError):
+        get_text("https://feeds.example.test/a")
+
+
 def test_reader_refuses_a_huge_answer():
     get_text, _ = reader(Web(a=b"12345"), max_bytes=4)
     with pytest.raises(ResponseTooLarge):
@@ -240,6 +285,16 @@ def test_reader_refuses_a_huge_answer():
 
 
 # The printed schedule
+
+
+def test_start_up_commands_run_only_a_missed_refresh():
+    python, database = PureWindowsPath(r"C:\py.exe"), PureWindowsPath(r"C:\m.db")
+    assert windows_command(python, database, at_logon=True) == (
+        r'schtasks /Create /TN "Medici refresh at logon" /SC ONLOGON '
+        r'/TR "\"C:\py.exe\" -m medici.refresh --db \"C:\m.db\" --if-due"'
+    )
+    line = cron_line(PurePosixPath("/py"), PurePosixPath("/m.db"), at_boot=True)
+    assert line == "@reboot /py -m medici.refresh --db /m.db --if-due"
 
 
 def test_windows_command_quotes_paths_with_spaces():

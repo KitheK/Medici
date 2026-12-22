@@ -11,7 +11,7 @@ import pytest
 
 from medici.listings.models import RawListing
 from medici.listings.store import add_listings, init_listings, list_live
-from medici.refresh.run import RefreshRunning, needs_refresh, refresh
+from medici.refresh.run import RefreshRunning, needs_refresh, refresh, refresh_if_due
 from medici.store.db import connect
 
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -133,6 +133,33 @@ def test_a_missed_run_is_due_at_the_next_start(conn):
     assert not needs_refresh(conn, NOW + DAY)
     assert needs_refresh(conn, NOW + DAY + timedelta(seconds=1))
     assert needs_refresh(conn, NOW + 5 * DAY)
+
+
+def test_a_start_up_run_happens_only_when_one_was_missed(conn):
+    calls = []
+
+    def source():
+        calls.append(1)
+        return [raw(len(calls))]
+
+    assert refresh_if_due(conn, {"simplify": source}, now=NOW).loaded
+    assert refresh_if_due(conn, {"simplify": source}, now=NOW + DAY) is None
+    assert refresh_if_due(conn, {"simplify": source}, now=NOW + 2 * DAY).loaded
+    assert len(calls) == 2
+
+
+def test_the_app_and_the_start_up_task_never_both_make_up_a_run(conn, path):
+    """Whichever starts second is refused while the first runs, and finds nothing due after."""
+    other = connect(path)
+
+    def source():
+        with pytest.raises(RefreshRunning):
+            refresh_if_due(other, {}, now=NOW)
+        return [raw(1)]
+
+    assert refresh_if_due(conn, {"simplify": source}, now=NOW).loaded
+    assert refresh_if_due(other, {"simplify": source}, now=NOW) is None
+    other.close()
 
 
 def test_a_run_dated_in_the_future_does_not_stop_refreshes(conn):

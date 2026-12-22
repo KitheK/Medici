@@ -2,7 +2,7 @@
 
 ``medici.fetch.Fetcher`` turns pages into Markdown, which would spoil the JSON these feeds return,
 so this one hands back the text as it came. It follows the same rules: a fixed list of hosts,
-robots.txt, and at most one request per second per host.
+robots.txt (moved only within those hosts), and at most one request per second per host.
 """
 
 from __future__ import annotations
@@ -53,11 +53,15 @@ class HttpsReader:
         self._limiter = limiter or RateLimiter()
         self._urlopen = urlopen or build_opener(_NoRedirects).open
         self._max_bytes = max_bytes
-        self._robots = RobotsCache()
+        self._robots = RobotsCache(may_redirect=lambda _from, to: self._allowed(to))
+
+    def _allowed(self, url: str) -> bool:
+        parts = urlsplit(url)
+        return parts.scheme == "https" and parts.netloc in self._hosts
 
     def __call__(self, url: str) -> str:
         parts = urlsplit(url)
-        if parts.scheme != "https" or parts.netloc not in self._hosts:
+        if not self._allowed(url):
             raise NotAllowed("not one of the listing sources")
         if not self._robots.can_fetch(
             url, urlopen_fn=self._urlopen, before_fetch=self._limiter.wait

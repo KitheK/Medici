@@ -57,19 +57,43 @@ def refresh(
     Raises RefreshRunning when another run is going. The database stays usable meanwhile.
     """
     with _only_run(conn):
-        init_listings(conn)
-        conn.execute(_STATE_DDL)
-        removed = remove_expired(conn, now=now)
-        report = RefreshReport(
-            removed, tuple(_load(conn, name, load, now) for name, load in sources.items())
-        )
-        if report.loaded:
-            with conn:
-                conn.execute(
-                    "INSERT OR REPLACE INTO refresh_state VALUES (1, ?)",
-                    (now.astimezone(UTC).isoformat(),),
-                )
-        return report
+        return _refresh(conn, sources, now)
+
+
+def refresh_if_due(
+    conn: sqlite3.Connection,
+    sources: Mapping[str, Callable[[], list[RawListing]]],
+    *,
+    now: datetime,
+) -> RefreshReport | None:
+    """Make up a missed run: refresh only when ``needs_refresh`` says so, else return None.
+
+    For start-up, by the app or a start-up task. Asking under the run's lock means that when both
+    start at once, one runs, the other gets RefreshRunning or finds nothing due, and no run is
+    done twice.
+    """
+    with _only_run(conn):
+        return _refresh(conn, sources, now) if needs_refresh(conn, now) else None
+
+
+def _refresh(
+    conn: sqlite3.Connection,
+    sources: Mapping[str, Callable[[], list[RawListing]]],
+    now: datetime,
+) -> RefreshReport:
+    init_listings(conn)
+    conn.execute(_STATE_DDL)
+    removed = remove_expired(conn, now=now)
+    report = RefreshReport(
+        removed, tuple(_load(conn, name, load, now) for name, load in sources.items())
+    )
+    if report.loaded:
+        with conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO refresh_state VALUES (1, ?)",
+                (now.astimezone(UTC).isoformat(),),
+            )
+    return report
 
 
 def _load(
