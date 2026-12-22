@@ -38,8 +38,8 @@ Tokens are in `styles/app.css` under `[data-theme="light"]` and `[data-theme="da
   so the fill is set by a `data-step` (0 to 20) class.
 
 ## Icons
-- `src/app/icons.js` holds the product icon set: line icons on a 24×24 grid, `stroke: currentColor`,
-  `stroke-linecap="round"`, `stroke-linejoin="round"`, `aria-hidden="true"`.
+- `src/app/icons.js` holds the product icon set: bespoke duotone SVGs on a 24×24 grid — a soft
+  `.ico-fill` layer under `1.85px` rounded strokes (`stroke: currentColor`), `aria-hidden="true"`.
 - Put an icon beside its word, never instead of it: `h("button", {}, icon("copy"), "Copy")`.
 - Add a new shape to `SHAPES` rather than fetching icon files. Name it by meaning (`applied`,
   `caution`, `inbox`), not by drawing.
