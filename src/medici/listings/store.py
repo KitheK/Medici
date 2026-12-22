@@ -541,7 +541,7 @@ def save_facts(conn: sqlite3.Connection, facts: UserFacts) -> None:
     with _write(conn):
         conn.execute(
             "INSERT OR REPLACE INTO user_facts VALUES (1, ?)",
-            (json.dumps(facts.to_dict(), ensure_ascii=False),),
+            (json.dumps(facts.to_dict(with_contact=True), ensure_ascii=False),),
         )
 
 

@@ -86,3 +86,26 @@ test("a failed load offers another try and never an empty form", async () => {
   await click(root, "Try again");
   assert.equal(field(root, "Employer").value, "Oakmoss Labs");
 });
+
+test("your name and contact details are shown, saved, and pointed at when wrong", async () => {
+  const saved = { ...FACTS, contact: { name: "Wren Talbot-Ashe", links: ["https://example.test/wren"] } };
+  const problem = new Problem("Some contact details need fixing.", {
+    fields: { "contact.email": "Enter an address like name@example.com" },
+  });
+  const { api, calls } = fakeApi({ facts: { facts: saved }, saveFacts: problem });
+  mountFacts(root, { api });
+  await settle();
+  assert.equal(field(root, "Your name").value, "Wren Talbot-Ashe");
+  assert.equal(field(root, "Links").value, "https://example.test/wren");
+  assert.match(text(root), /never sent to a model/);
+  await type(field(root, "Email"), "nope");
+  await click(root, "Save facts");
+  assert.deepEqual(calls.at(-1)[1].contact, {
+    name: "Wren Talbot-Ashe",
+    email: "nope",
+    phone: "",
+    links: ["https://example.test/wren"],
+  });
+  assert.equal(field(root, "Email").getAttribute("aria-invalid"), "true");
+  assert.match(text(root), /Enter an address like name@example.com/);
+});

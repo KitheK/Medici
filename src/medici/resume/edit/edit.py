@@ -15,6 +15,7 @@ from medici.resume.compile import CompileError, PageLimitError, compile_pdf
 from medici.resume.edit.text import clean, places, unprintable
 from medici.resume.render import escape_latex, render_resume
 from medici.resume.schema.facts import (
+    ContactFact,
     EducationEntry,
     ExperienceEntry,
     ProjectEntry,
@@ -127,12 +128,13 @@ def _texts(value: Any, here: str, item: str) -> tuple[str, ...]:
 # --- to a PDF ----------------------------------------------------------------
 
 
-def edited_pdf(doc: ResumeDocument) -> bytes:
+def edited_pdf(doc: ResumeDocument, contact: ContactFact | None = None) -> bytes:
     """Return the one-page PDF, or raise `CompileError` with a message fit to show the user.
 
+    `contact` is the user's own name and details from their facts, for the heading.
     `PageLimitError` means it is longer than one page. Text is never cut or shrunk to fit.
     """
-    tex = _work_around_renderer(render_resume(_tidy(doc)))
+    tex = render_resume(_tidy(doc), contact=contact)
     lines = _wide_lines(doc)
     problem = _try(_refuse_wide_lines(tex, lines))
     if isinstance(problem, bytes):
@@ -197,23 +199,6 @@ def _tidy(doc: ResumeDocument) -> ResumeDocument:
 
 
 _BEGIN = r"\begin{document}"
-_EMPTY_SECTION = re.compile(
-    r"\\section\{[A-Za-z ]+\}\s*\\resumeSubHeadingListStart\s*\\resumeSubHeadingListEnd"
-)
-
-
-def _work_around_renderer(tex: str) -> str:
-    """Two fixes that belong in `resume/render` and its template; each does nothing once there.
-
-    User text cannot match either pattern, because the renderer escapes its backslashes.
-    """
-    # LaTeX refuses a section whose list has no entries.
-    tex = _EMPTY_SECTION.sub("", tex)
-    # The default fonts print < > | as other characters.
-    preamble, begin, body = tex.partition(_BEGIN)
-    if "{lmodern}" not in preamble:
-        preamble += "\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\n"
-    return preamble + begin + body
 
 
 # A heading row never wraps, and neither does a long unbroken word. TeX would let both run off the

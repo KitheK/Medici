@@ -125,3 +125,29 @@ def test_a_missing_package_fails_instead_of_being_downloaded():
 def test_an_endless_document_hits_the_time_limit():
     with pytest.raises(CompileError, match="time limit"):
         compile_pdf(_doc("\\def\\x{\\x}\\x"), timeout_s=8)
+
+
+def test_heading_empty_sections_and_angle_brackets_compile():
+    """E5-6: a heading from the user's facts, no empty sections, and < > | in the text."""
+    from medici.resume.schema import ContactFact
+
+    doc = ResumeDocument(
+        education=(),
+        experience=(
+            ExperienceEntry(
+                employer="Loominary <Labs>",
+                title="Dev | QA",
+                dates="2025",
+                bullets=("Checked that a < b > c before each release.",),
+            ),
+        ),
+        skills=("Python",),
+    )
+    contact = ContactFact(
+        name="Wren Talbot-Ashe",
+        email="wren@example.test",
+        phone="+1 555 0100",
+        links=("https://example.test/wren",),
+    )
+    pdf = compile_pdf(render_resume(doc, contact=contact))
+    assert pdf.startswith(b"%PDF")

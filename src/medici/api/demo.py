@@ -460,9 +460,14 @@ def _pdf_text(value: str) -> str:
     return value.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)")
 
 
-def _demo_pdf(doc: ResumeDocument) -> bytes:
-    """A plain one-page PDF, so the demo needs no LaTeX."""
+def _demo_pdf(doc: ResumeDocument, contact: Any = None) -> bytes:
+    """A plain one-page PDF, so the demo needs no LaTeX. The heading is the user's own."""
     lines: list[tuple[int, str]] = []
+    if contact is not None:
+        lines.append((16, contact.name))
+        reach = [contact.phone, contact.email, *contact.links]
+        if any(reach):
+            lines.append((10, " | ".join(part for part in reach if part)))
     data = doc.to_dict()
     for section in RESUME_FIELDS:
         if data[section]:

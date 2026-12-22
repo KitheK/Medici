@@ -305,3 +305,41 @@ def test_refresh_payload(client):
     assert reply.status == 202
     assert set(reply.json["refresh"]) == {"running", "last_run_at", "added", "removed", "failed"}
     assert set(client.get("/api/refresh").json) == {"refresh"}
+
+
+CONTACT = {
+    "name": "Wren Talbot-Ashe",
+    "email": "wren@example.test",
+    "phone": "+1 555 0100",
+    "links": ["https://example.test/wren"],
+}
+
+
+def test_contact_details_round_trip_and_head_the_pdf(client, fresh):
+    assert client.put("/api/facts", {**FACTS, "contact": CONTACT}).status == 200
+    assert client.get("/api/facts").json["facts"]["contact"] == CONTACT
+    path = f"/api/listings/{fresh}/drafts/resume"
+    client.post(path)
+    client.put(path, RESUME)
+    pdf = client.get(f"/api/listings/{fresh}/resume.pdf")
+    assert pdf.status == 200
+    assert b"Wren Talbot-Ashe" in pdf.body
+
+
+def test_contact_details_name_what_is_wrong(client):
+    reply = client.put(
+        "/api/facts",
+        {**FACTS, "contact": {"email": "nope", "links": ["javascript:alert(1)"]}},
+    )
+    assert reply.status == 422
+    assert reply.json["error"]["fields"] == {
+        "contact.name": "Enter your name",
+        "contact.email": "Enter an address like name@example.com",
+        "contact.links": "Each link must start with https:// or http://",
+    }
+
+
+def test_blank_contact_details_are_no_contact(client):
+    blank = {"name": " ", "email": "", "phone": "", "links": [""]}
+    assert client.put("/api/facts", {**FACTS, "contact": blank}).status == 200
+    assert "contact" not in client.get("/api/facts").json["facts"]

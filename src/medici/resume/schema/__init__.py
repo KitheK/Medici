@@ -1,6 +1,7 @@
 """Resume facts schema and validator (E5-1)."""
 
 from medici.resume.schema.facts import (
+    ContactFact,
     EducationEntry,
     EmployerFact,
     ExperienceEntry,
@@ -18,6 +19,7 @@ from medici.resume.schema.facts import (
 from medici.resume.schema.validate import ValidationError, date_tokens, validate_resume
 
 __all__ = [
+    "ContactFact",
     "EducationEntry",
     "EmployerFact",
     "ExperienceEntry",
