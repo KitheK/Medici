@@ -38,8 +38,8 @@ Tokens are in `styles/app.css` under `[data-theme="light"]` and `[data-theme="da
   so the fill is set by a `data-step` (0 to 20) class.
 
 ## Icons
-- `src/app/icons.js` holds the product icon set: layered SVGs on a 24×24 grid — `.ico-base`, `.ico-tone`,
-  and `.ico-detail` fills under `1.75px` rounded strokes (`stroke: currentColor`), `aria-hidden="true"`.
+- `src/app/icons.js` holds the product icon set: crisp Lucide-style strokes on a 24×24 grid (`1.75px`,
+  round caps/joins, `stroke: currentColor`), `aria-hidden="true"`. Only saved bookmarks use `.ico-fill`.
 - Put an icon beside its word, never instead of it: `h("button", {}, icon("copy"), "Copy")`.
 - Add a new shape to `SHAPES` rather than fetching icon files. Name it by meaning (`applied`,
   `caution`, `inbox`), not by drawing.

@@ -736,16 +736,11 @@ summary {
 .bookmark-btn.is-on .icon {
   color: var(--accent);
 }
-.icon.is-saved .ico-base,
 .icon.is-saved .ico-fill {
-  fill-opacity: 0.38;
+  fill-opacity: 0;
 }
-.icon.is-saved.is-filled .ico-base,
 .icon.is-saved.is-filled .ico-fill {
-  fill-opacity: 0.92;
-}
-.icon.is-saved.is-filled .ico-detail {
-  fill-opacity: 0.7;
+  fill-opacity: 1;
 }
 .bookmark-btn.bookmark-pop {
   animation: bookmark-pop 0.38s ease;
@@ -2071,41 +2066,10 @@ blockquote::after {
   vertical-align: -0.15em;
   transition: transform 0.15s ease, fill 0.15s ease;
 }
-.icon .ico-base,
 .icon .ico-fill {
   fill: currentColor;
-  fill-opacity: 0.22;
+  fill-opacity: 0;
   stroke: none;
-}
-.icon .ico-tone {
-  fill: currentColor;
-  fill-opacity: 0.44;
-  stroke: none;
-}
-.icon .ico-detail {
-  fill: currentColor;
-  fill-opacity: 0.58;
-  stroke: none;
-}
-.icon.icon-new .ico-base,
-.icon.icon-zap .ico-base {
-  fill: var(--warn);
-  fill-opacity: 0.3;
-}
-.icon.icon-new .ico-tone,
-.icon.icon-zap .ico-tone {
-  fill: var(--warn);
-  fill-opacity: 0.55;
-}
-.icon.icon-ending .ico-base,
-.icon.icon-ending .ico-tone {
-  fill: var(--warn);
-}
-.icon.icon-ending .ico-base {
-  fill-opacity: 0.26;
-}
-.icon.icon-ending .ico-tone {
-  fill-opacity: 0.5;
 }
 .icon.is-filled {
   fill: currentColor;
