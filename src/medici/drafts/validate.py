@@ -1,9 +1,11 @@
 """Check a drafted email against the user's own facts and the posting (E12-1).
 
 The check is deliberately strict: a name, tool, date or number it cannot trace is a problem, and the
-model gets one more try. Names and tools in lower case are caught where a claim would name them
-("at brightforge", "in elixir", "riverbend college") and when they are well-known tools. It cannot
-judge whether an ordinary sentence is true, so the user must still read the draft.
+model gets one more try. A name or tool in lower case is caught when it is a well-known tool, or
+when it sits where a sentence names an employer, school or tool ("at brightforge", "my employer was
+brightforge", "built with elixir", "riverbend college"). Word rules cannot tell an invented
+lower-case name from an ordinary word anywhere else, and the check cannot judge whether an ordinary
+sentence is true, so the user must still read the draft.
 """
 
 from __future__ import annotations
@@ -65,6 +67,33 @@ _EVERYDAY = _OPENERS | _words(
     "practice private production public random real research scale school small state stuff "
     "summer team teammates teams tech technical tests them theory things time times too total "
     "uni university weekends well work"
+    " busy care close demanding far friendly fun good great hard huge large nearby new quiet "
+    "remote tiny tough young"
+)
+_LOWER_NAME = r"([a-z][\w&'-]*)"
+_PHRASE_END = r"(?=\s*(?:[.,;:!?)]|$)|\s+(?i:and|or|to|for|at|in|on|before|as|which)\b)"
+# Wherever a draft says what an employer, school or tool is, the name in that place must be known.
+_STATED_NAMES = (
+    re.compile(
+        r"\b(?i:employer|company|school|university|college|uni|startup|firm|workplace|client)"
+        r"\s*(?:,|:|\s(?i:is|was)(?:\s(?i:called|named))?|\s(?i:called|named))\s+" + _LOWER_NAME
+    ),
+    re.compile(
+        r"\b(?i:job|internship|co-op|placement|role|position|term)\s+(?i:is|was)\s+(?i:at|with)\s+"
+        + _LOWER_NAME
+    ),
+    re.compile(
+        r"\b(?i:worked|work|working|interned|volunteered|freelanced|employed)\s+"
+        r"(?:(?:\w+ly|also|briefly|part-time|full-time)\s+)?(?i:for|by)\s+" + _LOWER_NAME
+    ),
+    re.compile(
+        r"\b(?i:studied|study|studying|enrolled|graduated|graduating|transferred)\s+"
+        r"(?i:at|from)\s+" + _LOWER_NAME
+    ),
+    re.compile(
+        r"\b(?i:built|written|wrote|made|coded|developed|implemented|runs|ran|running|powered)\s+"
+        r"(?i:with|in|using|on)\s+" + _LOWER_NAME + _PHRASE_END
+    ),
 )
 # Lower-case words that end a school's or company's name, as in "riverbend college".
 _LOWERCASE_ORG_WORDS = _words("academy college corp inc institute labs ltd polytechnic university")
@@ -218,7 +247,8 @@ _OWN_CLAIM = re.compile(
 )
 _CLAIM_END = re.compile(
     r"[.;!?](?=\s|$)|\n|\s-\s|—|–|,?\s+(?:which|so|but|while|because|like|similar|relevant|"
-    r"whereas|where|since|looking|interested|applying|hoping)\b|,?\s+and\s+(?:the|your|I|I'm|I'd|that|this|it|what)\b",
+    r"whereas|where|since|looking|interested|applying|hoping)\b|"
+    r",?\s+and\s+(?:the|your|I|I'm|I'd|that|this|it|what)\b",
     re.IGNORECASE,
 )
 
@@ -435,6 +465,18 @@ def _sentence_before(text: str, end: int) -> str:
     return text[start:end].strip()
 
 
+def _stated_name_problems(text: str, own: _Vocabulary, job: _Vocabulary) -> list[str]:
+    """A lower-case employer, school or tool in a sentence that says what it is."""
+    known = own.words | job.words | _EVERYDAY
+    found = [
+        match.group(1)
+        for pattern in _STATED_NAMES
+        for match in pattern.finditer(text)
+        if match.group(1).casefold() not in known
+    ]
+    return [f"unknown name or tool: {word!r}" for word in dict.fromkeys(found)]
+
+
 def _claim_problems(text: str, own: _Vocabulary, job: _Vocabulary) -> list[str]:
     """The posting's tools, names and numbers told as if they were the user's own history."""
     borrowed: list[str] = []
@@ -575,6 +617,7 @@ def check_draft(
     problems += _organisation_problems(text, own.runs | job.runs, own.words | job.words)
     problems += _number_problems(text, sources)
     problems += _claim_problems(text, own, job)
+    problems += _stated_name_problems(text, own, job)
     problems += _fact_use_problems(text, facts, job)
     if not _is_about_the_role(text, posting):
         problems.append("the draft must name the company or the role")
