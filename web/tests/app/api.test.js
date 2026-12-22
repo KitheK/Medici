@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { createApi } from "../../src/app/api.js";
+
+const reply = (status, data) => ({
+  ok: status < 400,
+  status,
+  json: async () => data,
+  blob: async () => "blob",
+});
+
+function recorder(answer) {
+  const calls = [];
+  const api = createApi(async (path, options) => {
+    calls.push({ path, ...options });
+    if (answer instanceof Error) throw answer;
+    return answer;
+  });
+  return { api, calls };
+}
+
+test("writes are JSON to the agreed addresses", async () => {
+  const { api, calls } = recorder(reply(200, {}));
+  await api.markGuess(4, "wrong");
+  await api.optOut(4);
+  await api.saveDraft(2, "resume", { skills: [] });
+  await api.createDraft(2, "email", { person_id: 4 });
+  assert.deepEqual(
+    calls.map((call) => [call.method, call.path, call.body]),
+    [
+      ["POST", "/api/people/4/guess", '{"status":"wrong"}'],
+      ["POST", "/api/people/4/opt-out", "{}"],
+      ["PUT", "/api/listings/2/drafts/resume", '{"skills":[]}'],
+      ["POST", "/api/listings/2/drafts/email", '{"person_id":4}'],
+    ],
+  );
+  assert.ok(calls.every((call) => call.headers["Content-Type"] === "application/json"));
+});
+
+test("a refusal carries the server's message, code and fields", async () => {
+  const error = {
+    code: "invalid",
+    message: "A few details are missing.",
+    fields: { url: "Enter" },
+    problems: ["one reason"],
+  };
+  const { api } = recorder(reply(422, { error }));
+  await assert.rejects(api.addListing({}), (problem) => {
+    assert.equal(problem.message, error.message);
+    assert.equal(problem.code, "invalid");
+    assert.deepEqual(problem.fields, error.fields);
+    assert.deepEqual(problem.problems, ["one reason"]);
+    return true;
+  });
+});
+
+test("a stopped server is explained", async () => {
+  const { api } = recorder(new TypeError("Failed to fetch"));
+  await assert.rejects(api.listings(), { code: "offline", message: /Medici is not running/ });
+});
+
+test("the PDF comes back as a file", async () => {
+  const { api, calls } = recorder(reply(200));
+  assert.equal(await api.resumePdf(3), "blob");
+  assert.equal(calls[0].path, "/api/listings/3/resume.pdf");
+});

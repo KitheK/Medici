@@ -1,0 +1,219 @@
+/* The draft editor. Colours and controls come from styles/app.css. */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.editor {
+  display: grid;
+  gap: 1.25rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+.draft-part {
+  display: grid;
+  gap: 0.9rem;
+  justify-items: stretch;
+}
+.draft-part > .actions,
+.draft-part > .main {
+  justify-self: start;
+}
+.draft-part h3 {
+  font-size: 1.2rem;
+  padding-top: 0.5rem;
+}
+.draft-part > .field,
+.draft-part > .replace,
+.draft-part > .notice {
+  max-width: min(52rem, 100%);
+}
+.replace {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.save-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.25rem;
+}
+.save-state {
+  color: var(--muted);
+}
+.save-state.tone-good {
+  color: var(--good);
+  font-weight: 600;
+}
+.save-state.tone-warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+.save-state.tone-strong {
+  color: var(--accent);
+  font-weight: 600;
+}
+.save-state.problem {
+  color: var(--bad);
+  font-weight: 600;
+}
+.status.tone-good {
+  color: var(--good);
+  font-weight: 600;
+}
+.status.tone-warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+.warnings {
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
+}
+.warnings:empty {
+  display: none;
+}
+.warnings li {
+  padding: 0.35rem 0.7rem;
+  border-radius: 8px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 0.9375rem;
+}
+
+/* Resume beside its PDF */
+
+/* The editor sits in a lane beside the people, so it follows its own width, not the window's. */
+.drafts {
+  container-type: inline-size;
+}
+.resume-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.85fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.resume-form {
+  display: grid;
+  gap: 1.5rem;
+}
+.resume-section {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: start;
+}
+.resume-section > .entry,
+.resume-section > .skills {
+  width: 100%;
+}
+.resume-section h4 {
+  font-size: 1.05rem;
+}
+.entry {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
+}
+.entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.entry-head h5 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.entry .grid label {
+  text-transform: none;
+}
+.tools {
+  display: flex;
+  gap: 0.35rem;
+}
+.tools .small {
+  min-width: 2.25rem;
+}
+.bullets,
+.skills {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+.bullet,
+.skill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem 0.5rem;
+  align-items: end;
+  width: 100%;
+}
+.bullet > .warnings,
+.skill > .warnings {
+  grid-column: 1 / -1;
+}
+.preview {
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sunken);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.preview.is-collapsed {
+  padding-block: 0.65rem;
+  box-shadow: none;
+}
+.pdf {
+  width: 100%;
+  aspect-ratio: 8.5 / 11;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.preview-note:empty {
+  display: none;
+}
+
+@container (max-width: 46rem) {
+  .resume-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .preview {
+    position: static;
+  }
+  .pdf {
+    max-height: 70vh;
+  }
+}
+
+@container (max-width: 26rem) {
+  .bullet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bullet > .tools {
+    justify-self: end;
+  }
+  .entry {
+    padding: 0.85rem;
+  }
+  .preview {
+    padding: 0.65rem;
+  }
+}
