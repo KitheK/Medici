@@ -34,7 +34,9 @@ class DraftRejected(Exception):
 
 
 class RefreshStage(Protocol):
-    def is_due(self, conn: Any, *, now: datetime) -> bool: ...
+    def run_if_due(self, conn: Any, *, now: datetime) -> dict[str, Any] | None:
+        """Make up a missed run. Checks and runs under the run's lock; None when nothing ran."""
+        ...
 
     def last_run(self, conn: Any) -> datetime | None: ...
 
@@ -210,11 +212,22 @@ def _opt_out() -> Callable[[Any, Any, str], None]:
 
 def _refresh() -> RefreshStage:
     from medici.refresh.__main__ import real_sources
-    from medici.refresh.run import RefreshRunning, needs_refresh, refresh
+    from medici.refresh.run import RefreshReport, RefreshRunning, refresh, refresh_if_due
+
+    def summary(report: RefreshReport) -> dict[str, Any]:
+        return {
+            "added": sum(source.added for source in report.sources),
+            "removed": report.removed,
+            "failed": [source.name for source in report.sources if source.error],
+        }
 
     class Refresh:
-        def is_due(self, conn: Any, *, now: datetime) -> bool:
-            return needs_refresh(conn, now)
+        def run_if_due(self, conn: Any, *, now: datetime) -> dict[str, Any] | None:
+            try:
+                report = refresh_if_due(conn, real_sources(conn, now), now=now)
+            except RefreshRunning:  # the start-up task is running it; its listings will show
+                return None
+            return None if report is None else summary(report)
 
         def last_run(self, conn: Any) -> datetime | None:
             try:
@@ -225,13 +238,8 @@ def _refresh() -> RefreshStage:
 
         def run(self, conn: Any, *, now: datetime) -> dict[str, Any]:
             try:
-                report = refresh(conn, real_sources(conn, now), now=now)
+                return summary(refresh(conn, real_sources(conn, now), now=now))
             except RefreshRunning:  # the daily task is running it; its listings will show
                 return {"added": 0, "removed": 0, "failed": []}
-            return {
-                "added": sum(source.added for source in report.sources),
-                "removed": report.removed,
-                "failed": [source.name for source in report.sources if source.error],
-            }
 
     return Refresh()

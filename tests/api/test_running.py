@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import sqlite3
 import subprocess
 import sys
 import threading
 import time
+from contextlib import closing
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 
 from medici.api.demo import demo_stages
+from medici.api.refresher import Refresher
 from medici.api.stages import DraftRejected, Stages, load_stages
 from medici.api.warnings import placed
 
@@ -101,8 +105,8 @@ class FakeRefresh:
         self.due, self.error, self.runs = due, error, 0
         self.release = threading.Event()
 
-    def is_due(self, conn, *, now):
-        return self.due
+    def run_if_due(self, conn, *, now):
+        return self.run(conn, now=now) if self.due else None
 
     def last_run(self, conn):
         return None
@@ -132,8 +136,21 @@ def test_missed_refresh_is_made_up_at_start_without_blocking(start):
 def test_no_refresh_at_start_when_not_due(start):
     refresh = FakeRefresh(due=False)
     client = start(replace(demo_stages(delay=0), refresh=refresh))
-    assert client.get("/api/refresh").json["refresh"]["running"] is False
+    wait_for(lambda: not client.get("/api/refresh").json["refresh"]["running"])
     assert refresh.runs == 0
+
+
+def test_a_catch_up_that_finds_nothing_due_keeps_the_last_report():
+    refresh = FakeRefresh(due=True)
+    refresh.release.set()
+    refresher = Refresher(replace(demo_stages(delay=0), refresh=refresh), lambda: datetime.now(UTC))
+    refresher.start_if_due()
+    wait_for(lambda: not refresher.state()["running"])
+    refresh.due = False
+    refresher.start_if_due()
+    wait_for(lambda: not refresher.state()["running"])
+    assert refresher.state()["added"] == 2
+    assert refresh.runs == 1
 
 
 def test_a_failed_refresh_is_reported_and_can_be_retried(start):
@@ -149,6 +166,50 @@ def test_a_failed_refresh_is_reported_and_can_be_retried(start):
 def test_real_stages_load_without_the_unfinished_parts(tmp_path):
     stages = load_stages(tmp_path / "medici.db")
     assert isinstance(stages, Stages)
+
+
+@pytest.fixture
+def real_refresh(tmp_path, monkeypatch):
+    """The real refresh stage, with one offline source that counts its runs."""
+    pytest.importorskip("medici.refresh.run")
+    from medici.refresh import __main__ as refresh_main
+
+    runs: list[int] = []
+
+    def sources(_conn, _now):
+        return {"boards": lambda: runs.append(1) or []}
+
+    monkeypatch.setattr(refresh_main, "real_sources", sources)
+    stages = load_stages(tmp_path / "medici.db")
+    return stages, sources, runs, tmp_path / "medici.db"
+
+
+def test_start_up_catch_up_runs_a_missed_refresh(real_refresh):
+    stages, _sources, runs, _db = real_refresh
+    with stages.connect() as conn:
+        done = stages.refresh.run_if_due(conn, now=datetime.now(UTC))
+    assert done == {"added": 0, "removed": 0, "failed": []}
+    assert runs == [1]
+
+
+def test_start_up_catch_up_skips_a_run_another_task_just_did(real_refresh):
+    from medici.refresh.run import refresh
+
+    stages, sources, runs, _db = real_refresh
+    now = datetime.now(UTC)
+    with stages.connect() as conn:
+        refresh(conn, sources(conn, now), now=now)  # the start-up task got there first
+        assert stages.refresh.run_if_due(conn, now=now) is None
+    assert runs == [1]
+
+
+def test_start_up_catch_up_waits_out_a_run_in_progress(real_refresh):
+    stages, _sources, runs, db = real_refresh
+    with closing(sqlite3.connect(f"{db}.refresh-lock.db")) as other:
+        other.execute("BEGIN EXCLUSIVE")  # the start-up task holds the run lock
+        with stages.connect() as conn:
+            assert stages.refresh.run_if_due(conn, now=datetime.now(UTC)) is None
+    assert runs == []
 
 
 def test_command_prints_the_address():
