@@ -1442,8 +1442,8 @@
         "Search count per listing is capped; LinkedIn pages are never fetched",
         "Also returns reported email formats with their sources"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
