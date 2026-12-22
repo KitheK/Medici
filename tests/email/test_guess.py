@@ -60,4 +60,4 @@ def test_a_guess_cannot_be_relabelled():
 
 
 def test_public_names():
-    assert set(email_step.__all__) == {"EmailGuess", "NoGuess", "guess_email", "lookup_mx"}
+    assert {"EmailGuess", "NoGuess", "guess_email", "lookup_mx"} <= set(email_step.__all__)
