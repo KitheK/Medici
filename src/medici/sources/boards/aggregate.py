@@ -1,0 +1,132 @@
+"""Read every company's feed and keep the newest Canadian tech internships and co-ops."""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Callable, Iterable
+from datetime import datetime
+from itertools import zip_longest
+from urllib.parse import urlsplit
+
+from medici.fetch.ratelimit import RateLimiter
+from medici.listings.models import RawListing, listing_key
+from medici.sources.boards import settings
+from medici.sources.boards.companies import BoardCompany
+from medici.sources.boards.feeds import FEEDS
+from medici.sources.boards.schedule import BoardSchedule
+from medici.sources.lists.common import is_recent
+
+log = logging.getLogger(__name__)
+
+
+class BoardsUnavailable(RuntimeError):
+    """No company's feed could be read, so an empty answer would be misleading."""
+
+
+def fetch_boards(
+    get_text: Callable[[str], str],
+    companies: Iterable[BoardCompany],
+    *,
+    now: datetime,
+    limit: int = settings.MAX_ROLES,
+    limiter: RateLimiter | None = None,
+    schedule: BoardSchedule | None = None,
+    batch: int = settings.BATCH,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> list[RawListing]:
+    """At most `limit` roles (never more than 200) that pass `settings`, newest first, undated last.
+
+    Waits so each feed host gets at most one request a second. A company that fails is logged and
+    skipped. With a `schedule`, only the `batch` companies that have waited longest are read, and
+    they count as read once the run finishes. `on_progress` gets (done, total) after each company.
+    `get_text` must stop an oversized download; a feed over `MAX_FEED_CHARS` that gets through is
+    not parsed.
+    """
+    limiter = limiter or RateLimiter()
+    companies = list(companies)
+    if schedule is not None:
+        companies = schedule.next_batch(companies, batch)
+    found: list[RawListing] = []
+    failed = 0
+    for done, company in enumerate(_take_turns(companies), start=1):
+        url = FEEDS[company.board].url_for(company.slug)
+        limiter.wait(urlsplit(url).netloc)
+        try:
+            found.extend(_roles(get_text(url), company, now))
+        except Exception as error:  # noqa: BLE001 - one bad company must not stop the others
+            failed += 1
+            log.info("skipped %s board %s: %s", company.board, company.slug, type(error).__name__)
+        if on_progress is not None:
+            on_progress(done, len(companies))
+    if companies and failed == len(companies):
+        raise BoardsUnavailable(f"none of {failed} job boards could be read")
+    if failed:
+        log.warning("%d of %d job boards could not be read", failed, len(companies))
+    if schedule is not None:
+        schedule.mark_read(companies, now)
+    found.sort(key=lambda role: (role.posted_at is not None, role.posted_at or now), reverse=True)
+    return _unique(found)[: max(0, min(limit, settings.MAX_ROLES))]
+
+
+def _take_turns(companies: list[BoardCompany]) -> list[BoardCompany]:
+    """Alternate between boards, so the wait for one host is spent reading another."""
+    queues: dict[str, list[BoardCompany]] = {}
+    for company in companies:
+        queues.setdefault(company.board, []).append(company)
+    rounds = zip_longest(*queues.values())
+    return [company for turn in rounds for company in turn if company is not None]
+
+
+def _roles(text: str, company: BoardCompany, now: datetime) -> list[RawListing]:
+    if len(text) > settings.MAX_FEED_CHARS:
+        raise ValueError("feed is too large")
+    feed = FEEDS[company.board]
+    jobs = feed.jobs(json.loads(text))
+    if not isinstance(jobs, list):
+        raise ValueError("feed has no list of jobs")
+    return [role for job in jobs if (role := _role(job, company, now)) is not None]
+
+
+def _role(raw: object, company: BoardCompany, now: datetime) -> RawListing | None:
+    job = FEEDS[company.board].read(raw) if isinstance(raw, dict) else None
+    if job is None or not job.in_canada:
+        return None
+    if not _young_enough(job.posted_at, now):
+        return None
+    if not settings.ROLE_FILTER(job.title, team=job.team, job_type=job.job_type):
+        return None
+    return RawListing(
+        source="boards",
+        company=company.name or job.company or _name_from_slug(company.slug),
+        title=job.title,
+        url=job.url,
+        locations=job.locations,
+        posted_at=job.posted_at,
+        description=job.description,
+    )
+
+
+def _young_enough(posted_at: datetime | None, now: datetime) -> bool:
+    age = settings.MAX_POSTING_AGE
+    if age is None:
+        return True
+    return posted_at is not None and is_recent(posted_at, now, max_age=age)
+
+
+def _name_from_slug(slug: str) -> str:
+    words = slug.replace("-", " ").replace("_", " ").split()
+    return " ".join(word if word != word.lower() else word.capitalize() for word in words)
+
+
+def _unique(roles: list[RawListing]) -> list[RawListing]:
+    """Drop the same link twice, and the same job posted twice for the same places."""
+    kept: list[RawListing] = []
+    seen: set[object] = set()
+    for role in roles:
+        same_link = listing_key(role.url)
+        same_job = (role.company.lower(), role.title.lower(), frozenset(role.locations))
+        if same_link not in seen and same_job not in seen:
+            kept.append(role)
+        seen |= {same_link, same_job}
+    return kept

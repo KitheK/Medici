@@ -1447,8 +1447,8 @@
         "Returns at most 200 open Canadian tech internships and co-ops, newest first, whatever their posting date",
         "One failing company does not stop the run; at most 1 request per second per host"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
