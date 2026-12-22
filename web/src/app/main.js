@@ -83,7 +83,9 @@ function welcome(element) {
       const activeCount = marks.count("applied");
       const newCount = listings.filter((listing) => isNew(listing, now)).length;
 
-      const spotlight = rail.newest(3).map((item) =>
+      const sortNewest = (a, b) =>
+        Date.parse(b.posted_at ?? b.added_at) - Date.parse(a.posted_at ?? a.added_at) || b.id - a.id;
+      const spotlight = [...listings].sort(sortNewest).slice(0, 3).map((item) =>
         spotlightListingCard(item, now, {
           marks,
           onMark: (kind, id) => {
