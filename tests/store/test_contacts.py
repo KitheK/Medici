@@ -15,13 +15,15 @@ def test_unsaved_contact_gets_thirty_day_expiry(db_conn, frozen_now):
         db_conn,
         name="Avery Lattice",
         role_text="Engineering",
+        owner_id="owner-a",
+        company="Example Robotics",
         source_url="https://careers.example.test/open",
         excerpt="Avery Lattice leads platform engineering.",
         saved=False,
         now=frozen_now,
         identifier="avery.lattice@example.test",
     )
-    got = contacts.get_contact(db_conn, row_id)
+    got = contacts.get_contact(db_conn, row_id, owner_id="owner-a")
     assert got is not None
     assert got.expires_at == frozen_now + timedelta(days=30)
 
@@ -31,13 +33,15 @@ def test_saved_contact_gets_longer_expiry(db_conn, frozen_now):
         db_conn,
         name="Blair Widget",
         role_text="Recruiting",
+        owner_id="owner-a",
+        company="Example Robotics",
         source_url="https://about.example.test/team",
         excerpt="Blair Widget supports hiring.",
         saved=True,
         now=frozen_now,
         identifier="blair.widget@example.test",
     )
-    got = contacts.get_contact(db_conn, row_id)
+    got = contacts.get_contact(db_conn, row_id, owner_id="owner-a")
     assert got is not None
     assert got.expires_at == frozen_now + timedelta(days=180)
 
