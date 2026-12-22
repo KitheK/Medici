@@ -1,0 +1,288 @@
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+
+import { mountEditor } from "../../src/editor/index.js";
+import { detail, fakeApi, person, Problem } from "../support/data.js";
+import { all, button, click, field, installDom, settle, text, type } from "../support/dom.js";
+
+const RESUME = {
+  education: [{ school: "Fernhill College", degree: "BSc", dates: "2023 -- 2027", location: "" }],
+  experience: [
+    { employer: "Oakmoss Labs", title: "Intern", dates: "2025", location: "", bullets: ["Built a tool", "Fixed bugs"] },
+    { employer: "Larkspur Co", title: "Helper", dates: "2024", location: "", bullets: [] },
+  ],
+  projects: [],
+  skills: ["Python"],
+};
+const EMAIL = { subject: "About the role", body: "Hi Marisol,\n\nThanks,\n[Your name]", person_id: 11 };
+
+let root;
+let copied;
+beforeEach(() => {
+  const document = installDom();
+  root = document.createElement("div");
+  document.body.append(root);
+  copied = [];
+});
+
+/** A fake server that keeps what is saved, so a second mount shows it. */
+function server({ email = EMAIL, resume = RESUME, people = [person()], fail = () => null, answers = {} } = {}) {
+  const saved = { email: structuredClone(email), resume: structuredClone(resume) };
+  const warnings = { email: [], resume: [] };
+  const { api, calls } = fakeApi({
+    listing: () =>
+      detail({
+        people,
+        drafts: Object.fromEntries(
+          Object.entries(saved).map(([kind, content]) => [
+            kind,
+            content && { content, warnings: warnings[kind] },
+          ]),
+        ),
+      }),
+    saveDraft: (_id, kind, content) => {
+      const problem = fail(kind, content);
+      if (problem) return problem;
+      saved[kind] = content;
+      return { warnings: warnings[kind] };
+    },
+    createDraft: (_id, kind, options) => {
+      const made = kind === "email"
+        ? { subject: "Question", body: "Hello", person_id: options.person_id }
+        : structuredClone(RESUME);
+      saved[kind] = made;
+      return { draft: { content: made, warnings: [] } };
+    },
+    resumePdf: () => new Blob(["%PDF-1.4"], { type: "application/pdf" }),
+    ...answers,
+  });
+  return { api, calls, saved, warnings };
+}
+
+const urls = [];
+const mount = (api, extra = {}) =>
+  mountEditor(root, {
+    listingId: 1,
+    personId: 11,
+    api,
+    delay: 0,
+    copy: async (value) => copied.push(value),
+    createUrl: (blob) => {
+      urls.push(blob);
+      return `blob:demo-${urls.length}`;
+    },
+    ...extra,
+  });
+const saves = (calls, kind) => calls.filter(([name, , which]) => name === "saveDraft" && which === kind);
+
+test("says that drafts go with the listing", async () => {
+  mount(server().api);
+  await settle();
+  assert.match(text(root), /deleted with this listing, in 13 days/);
+});
+
+test("the email saves as it is typed", async () => {
+  const { api, calls, saved } = server();
+  mount(api);
+  await settle();
+  assert.equal(field(root, "Subject").value, "About the role");
+  await type(field(root, "Email"), "Hi Marisol,\n\nA question.\n\nRowan");
+  await settle();
+  assert.deepEqual(saved.email, { ...EMAIL, body: "Hi Marisol,\n\nA question.\n\nRowan" });
+  assert.equal(saves(calls, "email").length, 1);
+  assert.match(text(root), /Saved/);
+});
+
+test("edits survive a reload of the page", async () => {
+  const { api } = server();
+  const first = mount(api);
+  await settle();
+  await type(field(root, "Subject"), "A new subject");
+  await first.flush();
+  first.destroy();
+  root.replaceChildren();
+  mount(api);
+  await settle();
+  assert.equal(field(root, "Subject").value, "A new subject");
+});
+
+test("a failed save says so, keeps the text and saves on the next try", async () => {
+  let down = true;
+  const { api, saved } = server({
+    fail: () => (down ? new Problem("Medici is not running.") : null),
+  });
+  const editor = mount(api);
+  await settle();
+  await type(field(root, "Email"), "Kept text");
+  await settle();
+  assert.match(text(root), /Not saved\. Medici is not running\./);
+  assert.equal(field(root, "Email").value, "Kept text");
+  assert.equal(editor.unsaved(), true);
+  down = false;
+  await click(root, "Try saving again");
+  assert.equal(saved.email.body, "Kept text");
+  assert.equal(editor.unsaved(), false);
+});
+
+test("leaving saves at once what is still waiting", async () => {
+  const { api, saved } = server();
+  const editor = mount(api, { delay: 60_000 });
+  await settle();
+  await type(field(root, "Subject"), "Typed just now");
+  assert.equal(saved.email.subject, "About the role");
+  await editor.flush();
+  assert.equal(saved.email.subject, "Typed just now");
+});
+
+test("a warning shows and does not block saving", async () => {
+  const { api, saved, warnings } = server();
+  warnings.email = [{ section: "body", index: null, bullet: null, message: "Replace [Your name]." }];
+  mount(api);
+  await settle();
+  assert.match(text(root), /Replace \[Your name\]\./);
+  await type(field(root, "Email"), "Still saved");
+  await settle();
+  assert.equal(saved.email.body, "Still saved");
+});
+
+test("copy gives the subject or the email, and nothing can send it", async () => {
+  mount(server().api);
+  await settle();
+  await click(root, "Copy subject");
+  await click(root, "Copy email");
+  assert.deepEqual(copied, [EMAIL.subject, EMAIL.body]);
+  assert.equal(all(root, (el) => /send/i.test(text(el)) && el.tagName === "BUTTON").length, 0);
+  assert.equal(all(root, (el) => /^mailto:/i.test(el.getAttribute("href") ?? "")).length, 0);
+});
+
+test("an email can be drafted for the chosen person", async () => {
+  const { api, calls } = server({ email: null });
+  mount(api);
+  await settle();
+  await click(root, "Draft an email to Marisol Fennimore");
+  assert.deepEqual(calls.find(([name]) => name === "createDraft"), [
+    "createDraft",
+    1,
+    "email",
+    { person_id: 11 },
+  ]);
+  assert.equal(field(root, "Email").value, "Hello");
+});
+
+test("a rejected draft lists why", async () => {
+  const rejected = Object.assign(new Problem("The draft broke a rule twice."), {
+    problems: ["names a tool that is not in your facts: Fortran"],
+  });
+  const { api } = server({ email: null, answers: { createDraft: () => rejected } });
+  mount(api);
+  await settle();
+  await click(root, "Draft an email to Marisol Fennimore");
+  assert.match(text(root), /The draft broke a rule twice\./);
+  assert.match(text(root), /names a tool that is not in your facts: Fortran/);
+});
+
+test("a draft written to someone else can be replaced, after asking", async () => {
+  const other = person({ id: 12, name: "Rafi Castellane", label: "team" });
+  const { api, calls } = server({ people: [person(), other] });
+  mount(api, { personId: 12 });
+  await settle();
+  assert.match(text(root), /This email is to Marisol Fennimore/);
+  await click(root, "Write to Rafi Castellane instead");
+  assert.equal(calls.filter(([name]) => name === "createDraft").length, 0);
+  await click(root, "Yes, replace it");
+  assert.deepEqual(calls.find(([name]) => name === "createDraft")[3], {
+    person_id: 12,
+    replace: true,
+  });
+});
+
+test("resume bullets and entries can be edited, added, moved and removed", async () => {
+  const { api, saved } = server();
+  mount(api);
+  await settle();
+  await type(field(root, "Experience 1, Bullet 2"), "Fixed 12 bugs");
+  await click(root, "Add a bullet to Experience 2");
+  await type(field(root, "Experience 2, Bullet 1"), "Sorted the shelves");
+  await click(root, "Move Experience 2 up");
+  await click(root, "Remove Experience 2, bullet 1");
+  await settle();
+  assert.deepEqual(saved.resume.experience.map((entry) => entry.employer), [
+    "Larkspur Co",
+    "Oakmoss Labs",
+  ]);
+  assert.deepEqual(saved.resume.experience[0].bullets, ["Sorted the shelves"]);
+  assert.deepEqual(saved.resume.experience[1].bullets, ["Fixed 12 bugs"]);
+  await click(root, "Add an education entry");
+  await click(root, "Remove Education 1");
+  await settle();
+  assert.equal(saved.resume.education.length, 1);
+  assert.equal(saved.resume.education[0].school, "");
+});
+
+test("a skill can be added and a project filled in", async () => {
+  const { api, saved } = server();
+  mount(api);
+  await settle();
+  await click(root, "Add a skill");
+  await type(field(root, "Skill 2"), "SQL");
+  await click(root, "Add a project");
+  await type(field(root, "Project 1, Name"), "Bus board");
+  await type(field(root, "Project 1, Tools"), "Python, SQL");
+  await settle();
+  assert.deepEqual(saved.resume.skills, ["Python", "SQL"]);
+  assert.deepEqual(saved.resume.projects[0].tools, ["Python", "SQL"]);
+});
+
+test("warnings sit beside the item they concern", async () => {
+  const { api, warnings } = server();
+  warnings.resume = [
+    { section: "experience", index: 0, bullet: 1, message: '"12" is not in your facts.' },
+    { section: "experience", index: 1, bullet: null, message: 'employer: "Larkspur Co" is new.' },
+    { section: null, index: null, bullet: null, message: "Add your own facts." },
+  ];
+  mount(api);
+  await settle();
+  const near = (label) => text(field(root, label).parentNode.parentNode);
+  assert.match(near("Experience 1, Bullet 2"), /"12" is not in your facts/);
+  assert.doesNotMatch(near("Experience 1, Bullet 1"), /not in your facts/);
+  const second = all(root, (el) => el.getAttribute("data-entry") === "experience-1")[0];
+  assert.match(text(second), /"Larkspur Co" is new/);
+  assert.match(text(root), /Add your own facts\./);
+});
+
+test("the PDF is previewed and can be downloaded", async () => {
+  const { api } = server();
+  mount(api);
+  await settle();
+  const frame = all(root, "iframe")[0];
+  assert.match(frame.getAttribute("src"), /^blob:demo-/);
+  assert.equal(frame.getAttribute("title"), "Resume preview");
+  await click(root, "Download PDF");
+  const link = all(root, (el) => el.getAttribute("download") === "resume.pdf");
+  assert.equal(link.length, 0, "the download link is used and removed at once");
+});
+
+test("a PDF that cannot be made shows the reason as given, and editing goes on", async () => {
+  const tooWide = new Problem("Experience 1, bullet 2 is too wide. Shorten it.");
+  const { api } = server({ answers: { resumePdf: () => tooWide } });
+  mount(api);
+  await settle();
+  assert.match(text(root), /Experience 1, bullet 2 is too wide\. Shorten it\./);
+  field(root, "Experience 1, Bullet 2");
+});
+
+test("a resume can be drafted when there is none", async () => {
+  const { api } = server({ resume: null });
+  mount(api);
+  await settle();
+  await click(root, "Draft a resume");
+  assert.equal(field(root, "Experience 1, Employer").value, "Oakmoss Labs");
+});
+
+test("with nobody chosen yet the email waits, and the resume still works", async () => {
+  const { api } = server({ email: null, people: [] });
+  mount(api, { personId: null });
+  await settle();
+  assert.match(text(root), /Find contacts first/);
+  button(root, "Download PDF");
+});
