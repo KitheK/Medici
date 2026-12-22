@@ -1,8 +1,9 @@
 """Check a drafted email against the user's own facts and the posting (E12-1).
 
 The check is deliberately strict: a name, tool, date or number it cannot trace is a problem, and the
-model gets one more try. It reads names, tools, dates and numbers. It cannot judge whether an
-ordinary sentence in lower case is true, so the user must still read the draft.
+model gets one more try. Names and tools in lower case are caught where a claim would name them
+("at brightforge", "in elixir", "riverbend college") and when they are well-known tools. It cannot
+judge whether an ordinary sentence is true, so the user must still read the draft.
 """
 
 from __future__ import annotations
@@ -47,12 +48,32 @@ _OPENERS = _words(
 )
 # Tool names worth noticing without a capital. "go" and "node" are left out as everyday words.
 _LOWERCASE_TOOLS = _words(
-    "airflow angular ansible aws azure cassandra css cuda django docker dynamodb elasticsearch "
-    "fastapi figma firebase flask gcp github gitlab golang grafana graphql hadoop html java "
-    "javascript jenkins jira kafka keras kotlin kubernetes laravel linux matlab mongodb mysql "
-    "nginx numpy opencv pandas php postgres postgresql powershell prometheus python pytorch "
-    "rabbitmq react redis redux rust scala selenium snowflake splunk sql sqlite svelte tableau "
-    "tensorflow terraform typescript unix vue webpack"
+    "airflow angular ansible aws azure cassandra clojure cobol css cuda dart django docker "
+    "dynamodb elasticsearch elixir erlang fastapi figma firebase flask flutter fortran gcp github "
+    "gitlab golang grafana graphql hadoop haskell html java javascript jenkins jira julia kafka "
+    "keras kotlin kubernetes laravel linux lua matlab mongodb mysql nginx numpy ocaml opencv "
+    "pandas perl php postgres postgresql powershell prometheus python pytorch rabbitmq react "
+    "redis redux ruby rust scala selenium snowflake splunk sql sqlite svelte tableau tensorflow "
+    "terraform typescript unix vue webpack zig"
+)
+# Everyday words that may follow "at", "with", "in" or "using" where a name or tool could go.
+_EVERYDAY = _OPENERS | _words(
+    "art arts big business care classes class classmates code coding college community confidence "
+    "data depth detail engineering enough evenings everything first friends general grad graduate "
+    "hackathons help here high home itself junior law least length less life little local lunch "
+    "medical mind more myself night nights old online others parallel particular people person "
+    "practice private production public random real research scale school small state stuff "
+    "summer team teammates teams tech technical tests them theory things time times too total "
+    "uni university weekends well work"
+)
+# Lower-case words that end a school's or company's name, as in "riverbend college".
+_LOWERCASE_ORG_WORDS = _words("academy college corp inc institute labs ltd polytechnic university")
+# Where a claim names a place: "at brightforge", "joined brightforge".
+_PLACE_SLOT = re.compile(r"\b(?i:at|joined|attended|attend|attending)\s+([a-z][\w&'-]*)")
+# Where a claim names a tool, when the word ends the phrase: "in elixir.", "using zorblang and".
+_TOOL_SLOT = re.compile(
+    r"\b(?i:in|using|with|on|know|knew|use|used|learned|learnt)\s+([a-z][\w+#'-]*)"
+    r"(?=\s*(?:[.,;:!?)]|$)|\s+(?i:and|or|to|for|at|in|on|together|too|before|every|as|which)\b)"
 )
 _SAME_TOOL = {
     "golang": "go",
@@ -184,11 +205,13 @@ _OWN_CLAIM = re.compile(
     r"\bI(?:'ve| have| had)?\s+(?:(?:\w+ly|also|first|already|once|even|just|since)\s+)*"
     r"(?:built|used|use|worked|work|wrote|made|created|developed|designed|deployed|led|ran|run|"
     r"shipped|maintained|managed|learned|learnt|taught|studied|tested|improved|set up|helped|"
-    r"spent|interned|programmed|coded|know(?!\s+(?:that|the|how|your|this|what)\b))\b|"
+    r"spent|interned|programmed|coded|joined|attended|"
+    r"know(?!\s+(?:that|the|how|your|this|what)\b))\b|"
     r"\bI(?:'ve| have| had)\s+been\s+(?:using|working|building|running|writing|learning)\b|"
     r"\bI'd\s+(?:(?:already|also|once|just)\s+)*(?:built|used|worked|written|made|shipped)\b|"
     r"\bI(?:'m| am| was)\s+(?:\w+ly\s+)?(?:comfortable|familiar|experienced|proficient|skilled|"
-    r"good|employed)\s+(?:with|in|at|using)\b|\bI(?:'m| am| was)\s+an?\b|"
+    r"good|employed)\s+(?:with|in|at|using)\b|"
+    r"\bI(?:'m| am| was)\s+(?:(?:also|still|now|\w+ly)\s+)?an?\b|"
     r"\b(?:I have|I've had|I've got|my)\s+(?:\w+\s+){0,3}?(?:experience|background|work|job|"
     r"internship|time)\s+(?:with|in|at|on|using)\b",
     re.IGNORECASE,
@@ -248,6 +271,7 @@ class _Vocabulary:
         self._folded = {word.casefold() for word in self._collect(name_strings)}
         if "computer science" in self.text:
             self._folded.add("cs")
+        self.words = {word.casefold() for word in self._exact}
         self._numbers = {number for string in strings for number in _numbers(string)}
         # Neighbouring words, to notice real words joined into a new name.
         self.runs: set[tuple[str, ...]] = set()
@@ -346,12 +370,19 @@ def _take_out_links(text: str, own: _Vocabulary, company: str) -> tuple[str, boo
     return text, found
 
 
-def _organisation_problems(text: str, runs: set[tuple[str, ...]]) -> list[str]:
+def _organisation_problems(
+    text: str, runs: set[tuple[str, ...]], known: set[str]
+) -> list[str]:
     """Real words joined into a new name, such as one company's name with another's "Labs"."""
     problems = []
     matches = list(_WORD.finditer(text))
     for index, match in enumerate(matches):
         word = match.group()
+        if word in _LOWERCASE_ORG_WORDS and index:
+            before = matches[index - 1].group()
+            if before.islower() and before not in known | _EVERYDAY:
+                problems.append(f"unknown name: '{before} {word}'")
+            continue
         if not word[0].isupper() or word.casefold() not in _ORG_WORDS:
             continue
         following = tuple(m.group().casefold() for m in matches[index + 1 : index + 3])
@@ -398,9 +429,16 @@ def _number_problems(text: str, sources: tuple[_Vocabulary, ...]) -> list[str]:
     return problems
 
 
+def _sentence_before(text: str, end: int) -> str:
+    """The start of the sentence that ``end`` is in, up to ``end``."""
+    start = max(text.rfind(mark, 0, end) for mark in ".!?\n") + 1
+    return text[start:end].strip()
+
+
 def _claim_problems(text: str, own: _Vocabulary, job: _Vocabulary) -> list[str]:
     """The posting's tools, names and numbers told as if they were the user's own history."""
-    borrowed = []
+    borrowed: list[str] = []
+    invented: list[str] = []
     for claim in _OWN_CLAIM.finditer(text):
         rest = text[claim.end() :]
         end = _CLAIM_END.search(rest)
@@ -408,7 +446,19 @@ def _claim_problems(text: str, own: _Vocabulary, job: _Vocabulary) -> list[str]:
         words = [match.group() for match in _notable_words(clause)]
         borrowed += [w for w in words if not own.has_word(w) and job.has_word(w)]
         borrowed += [n for n in _numbers(clause) if not own.has_number(n) and job.has_number(n)]
-    return [f"{item!r} is in the posting but not in the user's experience" for item in borrowed]
+        # A name or tool written in lower case, in the place a claim would name it.
+        claimed = claim.group() + clause
+        opening = re.match(r"At\s+([a-z][\w&'-]*)", _sentence_before(text, claim.start()))
+        if opening:
+            claimed = f"at {opening.group(1)} {claimed}"
+        for slot in (_PLACE_SLOT, _TOOL_SLOT):
+            invented += [
+                match.group(1)
+                for match in slot.finditer(claimed)
+                if match.group(1).casefold() not in own.words | job.words | _EVERYDAY
+            ]
+    problems = [f"{item!r} is in the posting but not in the user's experience" for item in borrowed]
+    return problems + [f"unknown name or tool: {word!r}" for word in dict.fromkeys(invented)]
 
 
 def _mentions(name: str, text: str, job: _Vocabulary) -> bool:
@@ -522,7 +572,7 @@ def check_draft(
         if _stem(match.group()) not in others
         and not any(source.has_word(match.group()) for source in sources)
     ]
-    problems += _organisation_problems(text, own.runs | job.runs)
+    problems += _organisation_problems(text, own.runs | job.runs, own.words | job.words)
     problems += _number_problems(text, sources)
     problems += _claim_problems(text, own, job)
     problems += _fact_use_problems(text, facts, job)

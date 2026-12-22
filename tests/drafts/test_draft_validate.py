@@ -63,6 +63,49 @@ def test_invented_detail_is_refused(sentence, flagged):
     _assert_flags(_problems(with_extra(sentence)), flagged)
 
 
+@pytest.mark.parametrize(
+    ("sentence", "flagged"),
+    [
+        ("I also spent a term at brightforge.", "brightforge"),
+        ("My internship at brightforge taught me a lot.", "brightforge"),
+        ("I joined brightforge for a term.", "brightforge"),
+        ("I'm also a part-time student at riverbend.", "riverbend"),
+        ("I also took courses at riverbend college.", "riverbend college"),
+        ("I also took night classes at a riverbend college.", "riverbend college"),
+        ("I also know elixir.", "elixir"),
+        ("I also wrote a service in elixir.", "elixir"),
+        ("I've used elixir and Python together.", "elixir"),
+        ("I also built a parser using zorblang.", "zorblang"),
+        ("It ran on haskell.", "haskell"),
+        ("At brightforge I learned a lot.", "brightforge"),
+    ],
+)
+def test_invented_lower_case_name_or_tool_is_refused(sentence, flagged):
+    _assert_flags(_problems(with_extra(sentence)), flagged)
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "I worked on it at home in the evenings.",
+        "I built most of it at night.",
+        "I wrote it in a weekend.",
+        "I've worked with messy data before.",
+        "I learned a lot at a small startup.",
+        "I took classes at a community college before university.",
+        "I went to high school nearby.",
+        "I know enough to read the code.",
+        "I used it at work every day.",
+        "At home I built a small version first.",
+        "Looking at invoices, I learned a lot.",
+        "I wrote it in python and tested it with docker.",
+        "I'd like to learn more about invoices in practice.",
+    ],
+)
+def test_ordinary_lower_case_sentences_pass(sentence):
+    assert _problems(with_extra(sentence)) == []
+
+
 def test_invented_detail_in_the_subject_is_refused():
     _assert_flags(_problems(subject="Question from a Brightforge intern"), "Brightforge")
 
