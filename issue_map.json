@@ -893,7 +893,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": ""
+      "notes": "Option C resume lane keeps existing editor warnings; dedicated accept/reject UI still to do in web/src/resume."
     },
     {
       "id": "E5-6",
@@ -1079,9 +1079,9 @@
         "Each contact shows source, confidence and whether the company confirms them; no send button exists",
         "A guess can be marked as worked or wrong"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "passes": false,
-      "notes": ""
+      "notes": "Option C shell in PR Agent/medici-option-c-frontend-3d18: open-roles feed, people lane, copy-only scripts; acceptance still tracked on this issue."
     },
     {
       "id": "E7-3",
@@ -1112,9 +1112,9 @@
         "$ npm test --prefix web",
         "Graph of you, company, recruiter and team renders from the payload"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "passes": false,
-      "notes": ""
+      "notes": "Initial SVG mind-map hook in web/src/map and Network drawer; MessageHelper still outstanding on this issue."
     },
     {
       "id": "E8-1",
@@ -1179,9 +1179,9 @@
         "$ npm test --prefix web",
         "Both linked from the review screen"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "passes": false,
-      "notes": ""
+      "notes": "Privacy overlay linked from top bar (#/privacy); standalone opt-out page copy still to split per acceptance."
     },
     {
       "id": "E8-3",
@@ -1637,9 +1637,9 @@
         "Email and resume can be edited, saved, reloaded and exported; edits survive a refresh of the page",
         "Copy and download only; no send button exists"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "passes": false,
-      "notes": ""
+      "notes": "Resume lane hosts existing web/src/editor in Option C layout; styling polish may continue on this issue."
     },
     {
       "id": "E12-4",

@@ -1,10 +1,14 @@
 // Build page elements. Text always arrives as text: there is no way to pass HTML in.
 
 const PROPERTIES = new Set(["value", "checked", "disabled", "hidden"]);
+const SVG_TAGS = new Set(["svg", "g", "circle", "line", "rect", "text"]);
+const SVG_NS = "http://www.w3.org/2000/svg";
 const missing = (value) => value === null || value === undefined || value === false;
 
 export function h(tag, props = {}, ...children) {
-  const el = document.createElement(tag);
+  const el = SVG_TAGS.has(tag)
+    ? document.createElementNS(SVG_NS, tag)
+    : document.createElement(tag);
   for (const [name, value] of Object.entries(props)) {
     if (missing(value)) continue;
     if (typeof value === "function") el.addEventListener(name.replace(/^on/, ""), value);

@@ -62,8 +62,8 @@ function evidence(person) {
 export function personCard(person, actions, { note = "" } = {}) {
   const status = h("p", { class: "status", role: "status", tabindex: "-1" }, note);
 
-  function action(label, does, { style = "quiet", name, done = "" } = {}) {
-    const control = h("button", { type: "button", class: style, "aria-label": name }, label);
+  function action(label, does, { style = "btn btn-quiet", name, done = "Copied." } = {}) {
+    const control = h("button", { type: "button", class: style, "aria-label": name ?? label }, label);
     control.addEventListener("click", async () => {
       control.disabled = true;
       try {
@@ -150,29 +150,52 @@ export function personCard(person, actions, { note = "" } = {}) {
     return box;
   }
 
+  const scriptActions = [];
+  if (actions.copyCall) {
+    scriptActions.push(
+      action("Copy call script", actions.copyCall, {
+        style: "btn btn-quiet",
+        name: `Copy call script for ${person.name}`,
+        done: "Saved locally.",
+      }),
+    );
+  }
+  if (actions.copyOutreach) {
+    scriptActions.push(
+      action("Copy outreach draft", actions.copyOutreach, {
+        style: "btn btn-quiet",
+        name: `Copy outreach draft for ${person.name}`,
+        done: "Saved locally.",
+      }),
+    );
+  }
+
   const recruiter = person.label === "recruiter";
   const el = h(
     "article",
-    { class: recruiter ? "card first" : "card" },
+    { class: recruiter ? "contact-card first" : "contact-card" },
     h("p", { class: "kind" }, recruiter ? "Suspected recruiter" : "Team member"),
     h("h3", {}, person.name),
-    h("p", { class: "role" }, person.role_text),
+    h("p", { class: "contact-role" }, person.role_text),
     guess(),
     status,
     evidence(person),
     h(
       "div",
-      { class: "card-foot" },
-      h(
-        "button",
-        {
-          type: "button",
-          class: "quiet small",
-          "aria-label": `Write to ${person.name}`,
-          onclick: actions.write,
-        },
-        "Write an email",
-      ),
+      { class: "card-foot row" },
+      ...scriptActions,
+      actions.write
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "btn btn-quiet",
+              "aria-label": `Write to ${person.name}`,
+              onclick: actions.write,
+            },
+            "Write an email",
+          )
+        : null,
       removal(),
     ),
   );

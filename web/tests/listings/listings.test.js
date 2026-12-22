@@ -15,7 +15,10 @@ beforeEach(() => {
 const poll = async () => {};
 const mount = (api, extra = {}) =>
   mountListings(root, { api, filters: {}, now: () => NOW, poll, ...extra });
-const rows = () => all(root, "li").map((row) => text(row));
+const rows = () =>
+  all(root, (el) => (el.getAttribute("data-testid") ?? "").startsWith("job-")).map((row) =>
+    text(row),
+  );
 
 test("each row links to its page and the original, and says when it goes", async () => {
   const { api } = fakeApi({
@@ -73,7 +76,9 @@ test("an empty list says what to do", async () => {
   assert.match(text(root), /No roles yet/);
   assert.match(text(root), /Never refreshed/);
   button(root, "Refresh now");
-  button(root, "Paste a job");
+  assert.ok(
+    all(root, (el) => el.tagName === "BUTTON").some((control) => /Paste a job/.test(text(control))),
+  );
 });
 
 test("a failed load says so and can be tried again", async () => {

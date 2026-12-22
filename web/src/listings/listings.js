@@ -1,105 +1,63 @@
-// Every live listing, with search, filters and "Refresh now".
+// Listings screen with search filters (tests); workspace uses `mountFeed` in the shell.
 
-import { dayAndTime, daysLeft, postedOrAdded } from "../app/dates.js";
-import { failed, field, h, link, loading, plural, wait } from "../app/dom.js";
+import { dayAndTime } from "../app/dates.js";
+import { field, h, plural } from "../app/dom.js";
+import { mountFeed } from "./feed.js";
 import { filterListings, placesIn, SOURCES } from "./filter.js";
+
+export { mountFeed } from "./feed.js";
+export { mountPaste } from "./paste.js";
 
 const FAILED_NAMES = { ...SOURCES, boards: "job boards", refresh: "all sources" };
 
-function listingRow(listing, now) {
-  const { id, title, company, locations, source, contact_count: contacts } = listing;
-  return h(
-    "li",
-    { class: "row" },
-    h(
-      "div",
-      { class: "row-main" },
-      h("h2", {}, h("a", { href: `#/listing/${id}` }, title)),
-      h("p", { class: "company" }, company),
-      h("p", { class: "muted" }, locations.join(" · ") || "Place not given"),
-    ),
-    h(
-      "div",
-      { class: "row-side" },
-      contacts ? h("p", { class: "tag good" }, plural(contacts, "contact")) : null,
-      h("p", { class: "muted" }, postedOrAdded(listing, now)),
-      h("p", { class: listing.days_left <= 2 ? "urgent" : "muted" }, daysLeft(listing.days_left)),
-      h("p", { class: "muted" }, SOURCES[source] ?? source),
-      link(listing.url, "Original posting", { "aria-label": `Original posting for ${title}` }),
-    ),
-  );
-}
-
-/** `filters` belongs to the caller, so a search is still there when the user comes back. */
 export function mountListings(
   element,
-  { api, filters, now = () => new Date(), poll = () => wait(2000) },
+  {
+    api,
+    filters,
+    now = () => new Date(),
+    poll,
+    go = (hash) => {
+      globalThis.location.hash = hash;
+    },
+  },
 ) {
   let alive = true;
-  let listings = [];
-
   const heading = h("h1", { tabindex: "-1" }, "Open roles in Canada");
   const lastRun = h("p", { class: "muted" });
   const news = h("div", { role: "status" });
-  const refreshButton = h(
-    "button",
-    { type: "button", class: "quiet", onclick: refreshNow },
-    "Refresh now",
-  );
-  const body = h("div", {});
+  const filterRow = h("div", { class: "filters", role: "search" });
+  const feedHost = h("div", {});
   const count = h("p", { class: "muted count", role: "status" });
-  const list = h("ul", { class: "rows" });
   const nothing = h("div", { class: "empty", hidden: true });
 
   element.replaceChildren(
-    h(
-      "div",
-      { class: "page-head" },
-      h("div", {}, heading, lastRun),
-      h(
-        "div",
-        { class: "actions" },
-        refreshButton,
-        h("a", { class: "button main", href: "#/add" }, "Paste a job"),
-      ),
-    ),
-    news,
-    body,
+    h("div", { class: "page-head" }, h("div", {}, heading, lastRun), news),
+    filterRow,
+    count,
+    feedHost,
+    nothing,
   );
 
-  const notice = (text, style = "notice") => h("p", { class: style }, text);
+  let feedControls = null;
 
-  function refreshing(running) {
-    refreshButton.disabled = running;
-    refreshButton.textContent = running ? "Refreshing…" : "Refresh now";
-  }
-
-  function showRefresh(state) {
-    refreshing(state.running);
-    lastRun.textContent = state.last_run_at
-      ? `Refreshed ${dayAndTime(state.last_run_at, now())}`
-      : "Never refreshed";
-    const parts = state.failed.map((name) => FAILED_NAMES[name] ?? name).join(", ");
-    news.replaceChildren();
-    if (parts && !state.running) news.append(notice(`Could not read: ${parts}.`, "notice problem"));
-  }
-
-  function draw() {
+  function redraw() {
+    const listings = feedControls?.getListings() ?? [];
     const shown = filterListings(listings, filters);
-    list.replaceChildren(...shown.map((listing) => listingRow(listing, now())));
     count.textContent =
       shown.length === listings.length
-        ? "Newest first"
-        : `Showing ${shown.length} of ${listings.length}, newest first`;
-    nothing.hidden = shown.length > 0;
+        ? plural(listings.length, "open role")
+        : `Showing ${shown.length} of ${listings.length}`;
+    nothing.hidden = shown.length > 0 || listings.length === 0;
+    feedControls?.redraw();
   }
 
-  function controls() {
+  function mountControls(listings) {
     const places = placesIn(listings);
     if (!places.includes(filters.place)) filters.place = "";
     const set = (key, value) => {
       filters[key] = value;
-      draw();
+      redraw();
     };
     const search = field({
       label: "Search",
@@ -132,88 +90,60 @@ export function mountListings(
       Object.assign(filters, { query: "", place: "", source: "", found: false });
       for (const { input } of [search, place, source]) input.value = "";
       found.input.checked = false;
-      draw();
+      redraw();
       search.input.focus();
     }
     nothing.replaceChildren(
       h("p", {}, "No roles match."),
       h("button", { type: "button", class: "quiet", onclick: clear }, "Clear search and filters"),
     );
-    return h(
-      "div",
-      { class: "filters", role: "search" },
-      search.row,
-      place.row,
-      source.row,
-      found.row,
-    );
+    filterRow.replaceChildren(search.row, place.row, source.row, found.row);
   }
 
-  function show(data) {
-    listings = data.listings;
-    showRefresh(data.refresh);
+  function showData(data) {
+    const listings = data.listings;
+    const state = data.refresh;
+    lastRun.textContent = state?.last_run_at
+      ? `Refreshed ${dayAndTime(state.last_run_at, now())}`
+      : "Never refreshed";
+    const parts = [];
+    if (state?.added) {
+      parts.push(h("p", { class: "notice" }, `${plural(state.added, "new role")}.`));
+    }
+    if (state?.failed?.length && !state.running) {
+      const names = state.failed.map((name) => FAILED_NAMES[name] ?? name).join(", ");
+      parts.push(h("p", { class: "notice problem" }, `Could not read: ${names}.`));
+    }
+    news.replaceChildren(...parts);
     if (listings.length === 0) {
       heading.textContent = "No roles yet";
-      const hint = "Refresh to fill the list, or paste in a job you have found.";
-      body.replaceChildren(h("p", { class: "empty" }, hint));
+      filterRow.replaceChildren();
+      count.textContent = "";
       return;
     }
     heading.textContent = `${plural(listings.length, "open role")} in Canada`;
-    body.replaceChildren(controls(), count, list, nothing);
-    draw();
+    mountControls(listings);
+    redraw();
   }
 
-  async function follow() {
-    const before = new Set(listings.map((listing) => listing.id));
-    let running = true;
-    while (running) {
-      await poll();
-      if (!alive) return;
-      const { refresh } = await api.refreshState();
-      if (!alive) return;
-      showRefresh(refresh);
-      running = refresh.running;
-    }
-    const data = await api.listings();
-    if (!alive) return;
-    show(data);
-    const added = listings.filter((listing) => !before.has(listing.id)).length;
-    news.append(notice(added ? `${plural(added, "new role")}.` : "No new roles."));
-  }
+  feedControls = mountFeed(feedHost, {
+    api,
+    filters,
+    selectedId: null,
+    onSelect: (id) => go(`#/listing/${id}`),
+    go,
+    now,
+    poll,
+    appliedIds: new Set(),
+    onData: (data) => {
+      if (alive) showData(data);
+    },
+  });
 
-  function problem(error) {
-    if (!alive) return;
-    refreshing(false);
-    news.replaceChildren(notice(error.message, "notice problem"));
-  }
-
-  async function refreshNow() {
-    refreshing(true);
-    news.replaceChildren();
-    try {
-      await api.refresh();
-      await follow();
-    } catch (error) {
-      problem(error);
-    }
-  }
-
-  async function load() {
-    body.replaceChildren(loading("Loading roles…"));
-    try {
-      const data = await api.listings();
-      if (!alive) return;
-      show(data);
-      if (data.refresh.running) follow().catch(problem);
-    } catch (error) {
-      if (alive) body.replaceChildren(failed(error.message, load));
-    }
-  }
-
-  load();
   return {
     destroy() {
       alive = false;
+      feedControls.destroy();
     },
   };
 }

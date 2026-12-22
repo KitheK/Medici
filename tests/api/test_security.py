@@ -133,11 +133,15 @@ def test_only_page_files_are_served(client, path):
 
 def test_page_files_are_served(start, tmp_path):
     (tmp_path / "src").mkdir()
+    assets = tmp_path / "assets" / "fonts"
+    assets.mkdir(parents=True)
     (tmp_path / "index.html").write_text("<!doctype html>hi", encoding="utf-8")
     (tmp_path / "src" / "a.js").write_text("1", encoding="utf-8")
+    (assets / "a.woff2").write_bytes(b"wOF2")
     client = start(web_root=tmp_path)
     assert client.get("/").headers["content-type"].startswith("text/html")
     assert client.get("/src/a.js").headers["content-type"].startswith("text/javascript")
+    assert client.get("/assets/fonts/a.woff2").headers["content-type"] == "font/woff2"
 
 
 def test_security_headers_on_every_answer(client):
@@ -145,6 +149,7 @@ def test_security_headers_on_every_answer(client):
         csp = reply.headers["content-security-policy"]
         assert "default-src 'none'" in csp
         assert "script-src 'self'" in csp
+        assert "font-src 'self'" in csp
         assert "frame-ancestors 'none'" in csp
         assert "unsafe" not in csp
         assert "http" not in csp

@@ -67,6 +67,31 @@ export function mountListing(
     made.find(([personId]) => personId === noteFor)?.[1].focus();
   }
 
+  function scriptFor(person, kind) {
+    const listing = data?.listing;
+    if (kind === "call") {
+      return [
+        `Hi ${person.name},`,
+        "",
+        `I'm exploring the ${listing?.title ?? "this role"} opening at ${listing?.company ?? "the company"}.`,
+        "",
+        "Would you have a few minutes to share how your team hires for this role?",
+      ].join("\n");
+    }
+    return [
+      `Subject: ${listing?.title ?? "Role"} at ${listing?.company ?? "the company"}`,
+      "",
+      `Hi ${person.name},`,
+      "",
+      "I'm tailoring my materials for this team and wanted to introduce myself.",
+      "",
+      "Best,",
+      "[Your name]",
+    ].join("\n");
+  }
+
+  let data = null;
+
   function actionsFor(person) {
     return {
       copy: async (address) => {
@@ -76,6 +101,8 @@ export function mountListing(
           throw new Error("Your browser did not allow copying. Select the address instead.");
         }
       },
+      copyCall: async () => copy(scriptFor(person, "call")),
+      copyOutreach: async () => copy(scriptFor(person, "draft")),
       mark: async (status) => {
         const { person: next } = await api.markGuess(person.id, status);
         people = people.map((other) => (other.id === next.id ? next : other));
@@ -114,8 +141,9 @@ export function mountListing(
     );
   }
 
-  async function show(data) {
-    people = data.people;
+  async function show(next) {
+    data = next;
+    people = next.people;
     news.replaceChildren();
     findButton({ searched: true });
     if (people.length === 0) {
@@ -162,20 +190,21 @@ export function mountListing(
 
   async function load() {
     element.replaceChildren(back, loading("Loading this role…"));
-    let data;
+    let detail;
     try {
-      data = await api.listing(id);
+      detail = await api.listing(id);
     } catch (problem) {
       if (alive) element.replaceChildren(back, failed(problem.message, load));
       return;
     }
     mountEditor ??= await loadEditor().catch(() => null);
     if (!alive) return;
-    people = data.people;
+    data = detail;
+    people = detail.people;
     findButton();
     element.replaceChildren(
       back,
-      listingHead(data.listing, now()),
+      listingHead(detail.listing, now()),
       h("div", { class: "section-head" }, h("h2", {}, "People to contact"), find),
       news,
       cards,
@@ -183,7 +212,7 @@ export function mountListing(
     );
     drawPeople();
     await openEditor(people[0]?.id ?? null);
-    if (data.researching) await follow();
+    if (detail.researching) await follow();
   }
 
   load();
