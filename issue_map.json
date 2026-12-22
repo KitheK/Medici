@@ -368,7 +368,7 @@
       ],
       "status": "done",
       "passes": true,
-      "notes": "Claimed by Cursor for week of 2026-11-22. Owner skipped human gates E0-1/E1-1; postings are synthetic fixtures (not E1-1 golden set). Tests use FakeModelClient only—no live model. Parser post-filters domain (hostname + verbatim) and named_contact (verbatim); escapes </untrusted_data> and caps input length; raw.get for missing keys (full schema enforcement stays in E2-1). E2-6 depends_on human gates so marking E2-2 done does not trip test_real_queue_offers_no_product_issue_until_the_human_gates_pass."
+      "notes": "Claimed by Cursor for week of 2026-11-22. Owner skipped human gates E0-1/E1-1; postings are synthetic fixtures (not E1-1 golden set). Tests use FakeModelClient only\u00e2\u20ac\u201dno live model. Parser post-filters domain (hostname + verbatim) and named_contact (verbatim); escapes </untrusted_data> and caps input length; raw.get for missing keys (full schema enforcement stays in E2-1). E2-6 depends_on human gates so marking E2-2 done does not trip test_real_queue_offers_no_product_issue_until_the_human_gates_pass."
     },
     {
       "id": "E2-3",
@@ -772,7 +772,7 @@
       ],
       "status": "done",
       "passes": true,
-      "notes": "Owner skipped unfinished E0-1 gate for this session. E2-1 (model client) not required here—schema/validator are pure Python with dict round-trips for E5-2. Resume JSON shape: education, experience, skills, optional projects; dates split on --/–/-/\\bto\\b. Validator is per-entry (dates/titles/degrees/project tools) and scans bullets for tools/numbers absent from user facts."
+      "notes": "Owner skipped unfinished E0-1 gate for this session. E2-1 (model client) not required here\u00e2\u20ac\u201dschema/validator are pure Python with dict round-trips for E5-2. Resume JSON shape: education, experience, skills, optional projects; dates split on --/\u00e2\u20ac\u201c/-/\\bto\\b. Validator is per-entry (dates/titles/degrees/project tools) and scans bullets for tools/numbers absent from user facts."
     },
     {
       "id": "E5-2",
@@ -1552,8 +1552,8 @@
         "The invented Clarius-style case gives one recruiter, two team members and an unverified email guess each",
         "Opted-out people never appear and never reach the store"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
