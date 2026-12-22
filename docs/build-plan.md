@@ -21,5 +21,5 @@ listing repositories and Medici's own job-board aggregator, so jobs no longer ha
 (pasting still works). Opening a listing finds a recruiter and two team members, guesses their
 emails, and drafts an email and resume that are edited in the browser. See `docs/workstreams.md`.
 
-**Backlog.** `issue_map.json` holds all 57 issues with dependencies, owners, `files_allowed` and
+**Backlog.** `issue_map.json` holds all 58 issues with dependencies, owners, `files_allowed` and
 acceptance checks. Run `make next` to see what is ready.

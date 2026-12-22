@@ -33,6 +33,14 @@ class StubFetcher:
         return Page(markdown="text", url=answer, fetched_at=1.0)
 
 
+class EmptySite(StubFetcher):
+    """Every page is missing, so the crawl tries every address it knows."""
+
+    def get(self, url):
+        self.requested.append(url)
+        raise HTTPError(url, 404, "", {}, None)
+
+
 def paths(urls):
     return [urlsplit(u).path for u in urls]
 
@@ -40,17 +48,41 @@ def paths(urls):
 def test_visits_start_page_then_each_main_section():
     fetcher = StubFetcher()
     pages = crawl(BASE + "/", fetcher)
-    assert paths(p.url for p in pages)[:5] == ["/", "/team/", "/about/", "/careers/", "/blog/"]
+    assert paths(p.url for p in pages) == [
+        "/", "/team/", "/about/", "/careers/", "/blog/", "/press/",
+    ]
 
 
-def test_stops_at_ten_pages():
-    fetcher = StubFetcher()
-    assert len(crawl(BASE + "/", fetcher)) == 10
+def test_stops_after_ten_attempts():
+    fetcher = EmptySite()
+    assert crawl(BASE + "/", fetcher) == []
     assert len(fetcher.requested) == 10
 
 
+@pytest.mark.parametrize("start", ["/", "/careers/fleet-intern.html"])
+def test_career_and_press_are_tried_within_the_budget(start):
+    fetcher = EmptySite()
+    crawl(BASE + start, fetcher)
+    assert {"/career/", "/press/"} <= set(paths(fetcher.requested))
+    assert len(fetcher.requested) == 10
+
+
+def test_other_names_are_tried_only_for_sections_not_found():
+    fetcher = StubFetcher({"/careers/": HTTPError(BASE, 404, "", {}, None)})
+    pages = crawl(BASE + "/", fetcher)
+    assert paths(fetcher.requested)[-1] == "/career/"
+    assert paths(p.url for p in pages)[-1] == "/career/"
+    assert not {"/our-team/", "/about-us/", "/jobs/"} & set(paths(fetcher.requested))
+
+
+def test_section_that_redirects_home_counts_as_not_found():
+    fetcher = StubFetcher({"/team/": BASE + "/"})
+    crawl(BASE + "/", fetcher)
+    assert "/our-team/" in paths(fetcher.requested)
+
+
 def test_caller_cannot_raise_the_cap():
-    fetcher = StubFetcher()
+    fetcher = EmptySite()
     crawl(BASE + "/careers/fleet-intern.html", fetcher, budget=500)
     assert len(fetcher.requested) == MAX_PAGES == 10
 

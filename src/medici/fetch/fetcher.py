@@ -10,14 +10,13 @@ from urllib.error import HTTPError
 from urllib.parse import urljoin, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-from medici.fetch.allowlist import assert_allowed
+from medici.fetch.allowlist import assert_allowed, host_allowed
 from medici.fetch.html import html_to_markdown
 from medici.fetch.ratelimit import RateLimiter
-from medici.fetch.robots import USER_AGENT, RobotsCache
+from medici.fetch.robots import REDIRECT_CODES, USER_AGENT, RobotsCache
 
 MAX_REDIRECT_HOPS = 3
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
-_REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 
 
 class ResponseTooLarge(Exception):
@@ -77,7 +76,7 @@ class Fetcher:
         self._company_hosts = company_hosts
         self._allow_fixture_hosts = allow_fixture_hosts
         self._limiter = RateLimiter(clock=clock, sleep=sleep)
-        self._robots = RobotsCache()
+        self._robots = RobotsCache(may_redirect=self._robots_may_redirect)
         self._use_default_urlopen = urlopen_fn is None
         self._urlopen = urlopen if urlopen_fn is None else urlopen_fn
 
@@ -88,6 +87,20 @@ class Fetcher:
 
     def _robots_urlopen(self, req: Request, timeout: int = 15):
         return self._open(req, timeout=timeout)
+
+    def _robots_may_redirect(self, from_url: str, to_url: str) -> bool:
+        """Follow robots.txt within one site, or to a host the caller named, and nowhere else."""
+        target = urlparse(to_url)
+        host = target.hostname or ""
+        if target.scheme not in {"http", "https"} or not host_allowed(
+            host,
+            company_hosts=self._company_hosts,
+            allow_fixture_hosts=self._allow_fixture_hosts,
+        ):
+            return False
+        origin = urlparse(from_url).hostname or ""
+        same_site = host.removeprefix("www.") == origin.removeprefix("www.")
+        return same_site or host in self._company_hosts
 
     def get(self, url: str) -> Page | Skipped:
         """Fetch a URL when allowed, or return Skipped when robots rules block it."""
@@ -110,7 +123,7 @@ class Fetcher:
             try:
                 resp = self._open(req)
             except HTTPError as err:
-                if err.code not in _REDIRECT_CODES:
+                if err.code not in REDIRECT_CODES:
                     raise
                 if hop >= MAX_REDIRECT_HOPS:
                     raise TooManyRedirects(current) from err

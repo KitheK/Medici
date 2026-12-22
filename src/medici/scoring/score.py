@@ -26,8 +26,23 @@ _RECRUITING = re.compile(r"\b(recruiting|recruitment|talent|staffing)\b")
 _HR = re.compile(r"\b(hr|human resources|people (operations|ops|partner|team))\b")
 # People who build recruiting or HR products are not recruiters.
 _BUILDER = re.compile(
-    r"\b(engineer|engineering manager|developer|programmer|architect|designer|scientist"
-    r"|product manager)\b"
+    r"\b(engineer|engineering manager|software development|developer|programmer|architect"
+    r"|designer|scientist|product manager)\b"
+)
+
+_TECH_LEAD = re.compile(
+    r"\b(cto|chief (technology|technical) officer|engineering (director|vp)"
+    r"|([es]?vp|vice president|head|director),? (of )?(software |product )?"
+    r"(engineering|software|technology))\b"
+)
+_NOT_THE_LEAD = re.compile(r"\b(assistant|former|formerly|ex|office of)\b")
+_NAMES_A_MANAGER = re.compile(
+    r"\b(?:(?:led|managed|headed|run) by|report(?:s|ing)? to) (\w[\w'-]* \w[\w'-]*)", re.IGNORECASE
+)
+# "Development" that has nothing to do with building software.
+_OTHER_DEVELOPMENT = re.compile(
+    r"\b(business|corporate|sales|partnerships?|people|talent|career|leadership|professional"
+    r"|organizational|fund|learning (?:and|&)|training (?:and|&)) develop(?:ment|ers?)\b"
 )
 
 _SAME_WORD = {
@@ -35,7 +50,12 @@ _SAME_WORD = {
     "engineers": "engineer",
     "developer": "engineer",
     "developers": "engineer",
+    "development": "engineer",
     "programmer": "engineer",
+    "programmers": "engineer",
+    "programming": "engineer",
+    "sde": "engineer",
+    "swe": "engineer",
     "design": "designer",
     "designers": "designer",
     "science": "scientist",
@@ -52,6 +72,8 @@ _IGNORED_WORDS = frozenset({
     "the", "this", "to", "we", "will", "with", "work", "working", "you", "your",
     "associate", "chief", "director", "head", "intern", "internship", "junior", "lead", "leader",
     "manager", "member", "principal", "senior", "staff", "vp",
+    "co", "coop", "grad", "graduate", "new", "op", "student", "hybrid", "remote",
+    "fall", "spring", "summer", "term", "winter",
 })
 
 
@@ -62,8 +84,8 @@ class ScoredContact:
     confidence: Confidence
 
 
-# Sorts better matches higher: recruiter first, then confidence, then shared words.
-_Rank = tuple[bool, bool, int, int, int, int]
+# Sorts better matches higher; see the end of _score for the order.
+_Rank = tuple[bool, bool, int, bool, bool, int, int, int]
 
 
 def _fold(text: str | None) -> str:
@@ -74,8 +96,8 @@ def _fold(text: str | None) -> str:
 
 
 def _words(text: str | None) -> set[str]:
-    found = re.findall(r"[^\W_]+", _fold(text))
-    return {_SAME_WORD.get(w, w) for w in found} - _IGNORED_WORDS
+    found = re.findall(r"[^\W_]+", _OTHER_DEVELOPMENT.sub(r"\1", _fold(text)))
+    return {_SAME_WORD.get(w, w) for w in found if not w.isdigit()} - _IGNORED_WORDS
 
 
 def _is_named(name: str, posting: Posting) -> bool:
@@ -105,7 +127,30 @@ def _recruiter_confidence(role_text: str) -> Confidence | None:
     return "low" if _HR.search(role) else None
 
 
-def _score(contact: Contact, posting: Posting) -> tuple[_Rank, ScoredContact] | None:
+def _names_a_manager(posting: Posting) -> bool:
+    """Return True when the posting says which person leads the team."""
+    for name in _NAMES_A_MANAGER.findall(posting.team_text or ""):
+        first, last = name.split()
+        # "Engineering Manager" is a job title; both words of a name are left after filtering.
+        if first[0].isupper() and last[0].isupper() and len(_words(name) - _JOB_WORDS) >= 2:
+            return True
+    return False
+
+
+def _wants_tech_lead(posting: Posting) -> bool:
+    """Return True for an engineering posting that does not name its manager."""
+    words = _words(posting.title)
+    return ("engineer" in words or words == {"software"}) and not _names_a_manager(posting)
+
+
+def _is_tech_lead(role_text: str) -> bool:
+    role = _fold(role_text)
+    return bool(_TECH_LEAD.search(role)) and not _NOT_THE_LEAD.search(role)
+
+
+def _score(
+    contact: Contact, posting: Posting, *, on_company_site: bool
+) -> tuple[_Rank, ScoredContact] | None:
     """Label one mention of a person, or return None when nothing links them to the posting."""
     role = _words(contact.role_text)
     company = _words(posting.company)
@@ -114,6 +159,7 @@ def _score(contact: Contact, posting: Posting) -> tuple[_Rank, ScoredContact] | 
     team_specific = team - _JOB_WORDS
     named = _is_named(contact.name, posting)
 
+    tech_lead = False
     label: Label = "recruiter"
     confidence = _recruiter_confidence(contact.role_text)
     if confidence is None:
@@ -122,16 +168,22 @@ def _score(contact: Contact, posting: Posting) -> tuple[_Rank, ScoredContact] | 
             confidence = "high"
         elif shared - _JOB_WORDS:
             confidence = "medium"
-        elif shared:
-            confidence = "low"
+        else:
+            tech_lead = _is_tech_lead(contact.role_text) and _wants_tech_lead(posting)
+            if shared or tech_lead:
+                confidence = "low"
     if named:
         confidence = "high"
     if confidence is None:
         return None
+    if confidence == "high" and not on_company_site:
+        confidence = "medium"
     rank = (
         label == "recruiter",
         named,
         _CONFIDENCE_RANK[confidence],
+        tech_lead,
+        on_company_site,
         len(team_specific),
         len(shared),
         -len(role - shared),
@@ -144,23 +196,30 @@ def choose_people(
     contacts: Sequence[Contact],
     *,
     is_suppressed: Callable[[Contact], bool],
+    search_contacts: Sequence[Contact] = (),
 ) -> list[ScoredContact]:
     """Return at most one suspected recruiter and two suspected team members, best first.
 
     Suppressed people are dropped before anything else. If one mention of a person is suppressed,
     every contact with that name is dropped. Errors from ``is_suppressed`` are not caught, so a
     failed check shows nobody. People with no link to the posting are left out.
+
+    ``contacts`` come from the company's own site and ``search_contacts`` from web search. Someone
+    whose only match comes from search is never "high" confidence. A match on the company's site
+    is used in preference to a search result for the same person.
     """
-    suppressed = {_fold(c.name) for c in contacts if is_suppressed(c)}
+    suppressed = {_fold(c.name) for c in (*contacts, *search_contacts) if is_suppressed(c)}
 
     best: dict[str, tuple[_Rank, ScoredContact]] = {}
-    for contact in contacts:
-        person = _fold(contact.name)
-        if person in suppressed:
-            continue
-        scored = _score(contact, posting)
-        if scored and (person not in best or scored[0] > best[person][0]):
-            best[person] = scored
+    for source, on_company_site in ((contacts, True), (search_contacts, False)):
+        confirmed = frozenset() if on_company_site else frozenset(best)
+        for contact in source:
+            person = _fold(contact.name)
+            if person in suppressed or person in confirmed:
+                continue
+            scored = _score(contact, posting, on_company_site=on_company_site)
+            if scored and (person not in best or scored[0] > best[person][0]):
+                best[person] = scored
 
     ranked = sorted(best.values(), key=lambda item: item[0], reverse=True)
     return apply_cap(scored for _rank, scored in ranked)

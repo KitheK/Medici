@@ -1,4 +1,4 @@
-"""Visit a company's team, about, careers and blog pages, within a fixed page budget."""
+"""Visit a company's team, about, careers, blog and press pages, within a fixed page budget."""
 
 from __future__ import annotations
 
@@ -32,14 +32,16 @@ def _path_key(parts: SplitResult) -> tuple[str, str]:
     return parts.path.rstrip("/"), parts.query
 
 
-def _candidates(start: SplitResult) -> list[str]:
-    urls = [start._replace(path=path, query="", fragment="") for path in SECTION_PATHS]
+def _candidates(start: SplitResult) -> list[tuple[str | None, SplitResult]]:
+    """Return each address to try with the section it belongs to, start page first."""
+    sections = {path.rstrip("/"): section for section, path in SECTION_PATHS}
+    found = [
+        (section, start._replace(path=path, query="", fragment=""))
+        for section, path in SECTION_PATHS
+    ]
     if is_crawlable_path(start.path):
-        urls.insert(0, start._replace(fragment=""))
-    unique: dict[tuple[str, str], str] = {}
-    for url in urls:
-        unique.setdefault(_path_key(url), urlunsplit(url))
-    return list(unique.values())
+        found.insert(0, (sections.get(start.path.rstrip("/")), start._replace(fragment="")))
+    return found
 
 
 def crawl(start_url: str, fetcher: Fetcher, *, budget: int = MAX_PAGES) -> list[Page]:
@@ -50,7 +52,7 @@ def crawl(start_url: str, fetcher: Fetcher, *, budget: int = MAX_PAGES) -> list[
     redirect off the site or the path allowlist are left out.
 
     Sections are found by their usual paths, not by following links: the fetcher returns Markdown
-    without link targets.
+    without link targets. Other names for a section are tried only while it has not been found.
     """
     start = urlsplit(start_url)
     if start.scheme not in {"http", "https"} or not start.hostname:
@@ -58,9 +60,16 @@ def crawl(start_url: str, fetcher: Fetcher, *, budget: int = MAX_PAGES) -> list[
 
     pages: list[Page] = []
     seen: set[tuple[str, str]] = set()
-    for url in _candidates(start)[: max(0, min(budget, MAX_PAGES))]:
+    attempted: set[tuple[str, str]] = set()
+    sections_found: set[str | None] = set()
+    for section, address in _candidates(start):
+        if len(attempted) >= min(budget, MAX_PAGES):
+            break
+        if section in sections_found or _path_key(address) in attempted:
+            continue
+        attempted.add(_path_key(address))
         try:
-            result = fetcher.get(url)
+            result = fetcher.get(urlunsplit(address))
             if not isinstance(result, Page):
                 continue
             landed = urlsplit(result.url)
@@ -71,4 +80,6 @@ def crawl(start_url: str, fetcher: Fetcher, *, budget: int = MAX_PAGES) -> list[
         if on_site and is_crawlable_path(landed.path) and key not in seen:
             seen.add(key)
             pages.append(result)
+            if section:
+                sections_found.add(section)
     return pages
