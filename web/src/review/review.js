@@ -459,7 +459,7 @@ export function mountListing(
             { class: "section-head" },
             h(
               "div",
-              {},
+              { class: "section-titles" },
               h("p", { class: "eyebrow with-icon" }, icon("recruiter"), "People to reach"),
               h("h2", { class: "with-icon" }, icon("people"), "People to contact"),
             ),

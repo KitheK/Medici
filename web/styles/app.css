@@ -52,8 +52,8 @@
   --radius: 10px;
   --card-radius: 14px;
   --top: 4rem;
-  --shell-max: 92rem;
-  --rail-width: clamp(17rem, 20vw, 26rem);
+  --shell-max: 88rem;
+  --rail-width: clamp(19rem, 23vw, 22.5rem);
   font-family: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: clamp(0.875rem, 0.82rem + 0.22vw, 0.9375rem);
   line-height: 1.5;
@@ -140,17 +140,22 @@ main:focus,
   position: sticky;
   top: 0;
   z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: clamp(0.75rem, 1.5vw, 1.5rem);
   width: 100%;
-  max-width: var(--shell-max);
-  margin-inline: auto;
-  height: var(--top);
-  padding-inline: clamp(1rem, 2.5vw, 1.75rem);
   border-bottom: 1px solid var(--line);
   background: color-mix(in oklab, var(--surface) 88%, transparent);
   backdrop-filter: blur(10px);
+}
+.shell-inner {
+  width: 100%;
+  max-width: var(--shell-max);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 2.5vw, 1.75rem);
+}
+.top-inner {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.75rem, 1.5vw, 1.5rem);
+  min-height: var(--top);
 }
 .brand {
   display: inline-flex;
@@ -220,12 +225,14 @@ nav a[aria-current] .icon {
 }
 
 .workspace {
+  width: 100%;
+  height: calc(100dvh - var(--top));
+}
+.workspace-grid {
   display: grid;
   grid-template-columns: var(--rail-width) minmax(0, 1fr);
-  width: 100%;
-  max-width: var(--shell-max);
-  margin-inline: auto;
-  height: calc(100dvh - var(--top));
+  min-height: 100%;
+  align-items: stretch;
 }
 .rail,
 main {
@@ -251,7 +258,7 @@ main {
   min-width: 0;
 }
 .screen:has(.stage-bar) {
-  padding-bottom: clamp(5.5rem, 10vh, 8rem);
+  padding-bottom: clamp(1.5rem, 3vw, 2.5rem);
 }
 .screen > * {
   min-width: 0;
@@ -480,9 +487,15 @@ input[type="checkbox"] {
   min-width: 0;
 }
 .field label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
   font-size: 0.9rem;
   font-weight: 550;
   color: var(--muted);
+}
+.field.search input {
+  margin-top: 0.15rem;
 }
 .field.check {
   grid-template-columns: auto 1fr;
@@ -533,9 +546,20 @@ summary {
 .section-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 0.75rem 1rem;
+}
+.section-titles {
+  display: grid;
+  gap: 0.35rem;
+  min-width: min(100%, 20rem);
+}
+.section-titles .eyebrow {
+  margin: 0;
+}
+.section-titles h2 {
+  margin: 0;
 }
 .rail .page-head {
   display: grid;
@@ -937,28 +961,33 @@ summary {
   display: grid;
   gap: 0.65rem;
 }
+.stat-icon,
 .icon-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 2.35rem;
   height: 2.35rem;
-  border-radius: 11px;
+  border-radius: 10px;
   background: var(--accent-soft);
   color: var(--accent);
 }
+.stat-icon.tone-good,
 .icon-chip.tone-good {
   background: var(--good-soft);
   color: var(--good);
 }
+.stat-icon.tone-warn,
 .icon-chip.tone-warn {
   background: var(--warn-soft);
   color: var(--warn);
 }
+.stat-icon.tone-strong,
 .icon-chip.tone-strong {
   background: var(--accent-soft);
   color: var(--accent);
 }
+.stat-icon .icon,
 .icon-chip .icon {
   width: 1.25rem;
   height: 1.25rem;
@@ -1362,9 +1391,8 @@ blockquote::after {
 /* Phones and narrow windows: one column. The role list is the home screen. */
 
 @media (max-width: 56rem) {
-  .top {
+  .top-inner {
     flex-wrap: wrap;
-    height: auto;
     min-height: var(--top);
     padding-block: 0.55rem;
     gap: 0.5rem 0.75rem;
@@ -1385,8 +1413,10 @@ blockquote::after {
     margin-inline-start: auto;
   }
   .workspace {
-    display: block;
     height: auto;
+  }
+  .workspace-grid {
+    display: block;
   }
   .rail,
   main {
@@ -1460,8 +1490,8 @@ blockquote::after {
   .tag-live .icon-new {
     animation: beacon-pulse 2.2s ease-in-out infinite;
   }
-  .icon-new .ico-fill:nth-child(2) {
-    animation: beacon-pulse 2.4s ease-in-out infinite;
+  .icon-new {
+    filter: none;
   }
   .tag-live-warn .icon-ending {
     animation: warn-pulse 1.8s ease-in-out infinite;
@@ -1726,20 +1756,18 @@ blockquote::after {
   border-top: 1px solid var(--line);
 }
 .stage-bar {
-  position: sticky;
-  bottom: 1rem;
-  z-index: 2;
+  position: static;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem 1.5rem;
-  padding: 0.85rem 1.1rem;
+  margin-top: clamp(1.25rem, 2.5vw, 2rem);
+  padding: 1rem 1.15rem;
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
-  background: color-mix(in oklab, var(--surface) 94%, transparent);
+  background: var(--surface);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(8px);
 }
 .stage-bar .muted {
   font-size: 0.8125rem;
@@ -1876,20 +1904,21 @@ blockquote::after {
 /* Icons sit beside words, at the size of the text */
 
 .icon {
-  width: 1.08em;
-  height: 1.08em;
+  width: 1.05em;
+  height: 1.05em;
   flex: none;
+  flex-shrink: 0;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.85;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
-  vertical-align: -0.17em;
+  vertical-align: -0.15em;
   transition: transform 0.15s ease, fill 0.15s ease;
 }
 .icon .ico-fill {
   fill: currentColor;
-  fill-opacity: 0.16;
+  fill-opacity: 0.14;
   stroke: none;
 }
 .icon.is-filled {
@@ -1905,7 +1934,7 @@ nav a,
 .outside {
   display: inline-flex;
   align-items: center;
-  gap: 0.35em;
+  gap: 0.45rem;
 }
 .tag {
   gap: 0.3em;

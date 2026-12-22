@@ -61,7 +61,7 @@ function statAction(name, tone, count, label, { live = false, onclick }) {
       class: "stat-card stat-action",
       onclick,
     },
-    h("span", { class: `icon-chip tone-${tone}${live ? " stat-live" : ""}` }, icon(name)),
+    h("span", { class: `stat-icon tone-${tone}${live ? " stat-live" : ""}` }, icon(name)),
     h("strong", {}, String(count)),
     h("span", { class: "muted" }, label),
     h("span", { class: "stat-arrow", "aria-hidden": "true" }, icon("arrow")),

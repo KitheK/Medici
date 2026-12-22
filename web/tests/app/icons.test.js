@@ -16,6 +16,7 @@ test("icons are drawn in the SVG namespace, hidden from screen readers, and add 
     assert.equal(drawn.getAttribute("aria-hidden"), "true", name);
     assert.equal(drawn.getAttribute("stroke-linecap"), "round", name);
     assert.equal(drawn.getAttribute("stroke-linejoin"), "round", name);
+    assert.equal(drawn.getAttribute("stroke-width"), "1.75", name);
     assert.ok(drawn.childNodes.length > 0, name);
     const svgTags = new Set(["path", "circle", "rect", "line", "polyline", "g"]);
     for (const child of drawn.childNodes) {
