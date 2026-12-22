@@ -311,3 +311,25 @@ def test_company_whose_name_looks_like_a_domain_can_be_named():
 def test_node_js_is_not_a_link():
     facts = dataclasses.replace(FACTS, tools=(*FACTS.tools, "Node.js"))
     assert _problems(with_extra("I also use Node.js."), facts=facts) == []
+
+
+# Invented names in lower case, wherever they sit (PR 109 review): no source vouches for them.
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "I was on the brightforge team.",
+        "I go to riverbend.",
+        "I write nim every day.",
+        "The brightforge team was kind to me.",
+        "Last year I shipped a zorblang service.",
+        "I write rust every day.",
+    ],
+)
+def test_an_invented_lower_case_name_is_refused_anywhere(sentence):
+    problems = _problems(with_extra(sentence))
+    assert any("word not in the posting, the role or your facts" in p for p in problems), problems
+
+
+def test_words_from_the_posting_and_facts_are_allowed_in_any_form():
+    # "invoice" is vouched for by the posting's "invoices"; "loominary" by the facts.
+    assert _problems(with_extra("Each invoice at Loominary Labs had to match.")) == []

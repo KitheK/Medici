@@ -14,6 +14,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 
+from medici.drafts.words import _forms, is_ordinary
 from medici.posting.models import Posting
 from medici.resume.schema.facts import UserFacts, allowed_tools
 
@@ -400,9 +401,7 @@ def _take_out_links(text: str, own: _Vocabulary, company: str) -> tuple[str, boo
     return text, found
 
 
-def _organisation_problems(
-    text: str, runs: set[tuple[str, ...]], known: set[str]
-) -> list[str]:
+def _organisation_problems(text: str, runs: set[tuple[str, ...]], known: set[str]) -> list[str]:
     """Real words joined into a new name, such as one company's name with another's "Labs"."""
     problems = []
     matches = list(_WORD.finditer(text))
@@ -565,6 +564,28 @@ def _shape_problems(subject: str, message: str) -> list[str]:
     return problems
 
 
+def _unsourced_word_problems(
+    text: str, sources: tuple[_Vocabulary, ...], others: set[str]
+) -> list[str]:
+    """Every word must be ordinary English or come from the posting, the role or the user's facts.
+
+    This is what catches an invented name in lower case, wherever it sits in a sentence.
+    """
+    known = {form for source in sources for word in source.words for form in _forms(word)}
+    problems = []
+    for match in _WORD.finditer(text):
+        word = match.group()
+        if is_ordinary(word) or _stem(word) in others:
+            continue
+        folded = word.casefold()
+        if any(form in known for form in _forms(folded)) or any(
+            source.has_word(word) for source in sources
+        ):
+            continue
+        problems.append(f"word not in the posting, the role or your facts: {word!r}")
+    return problems
+
+
 def check_draft(
     subject: str,
     message: str,
@@ -614,6 +635,7 @@ def check_draft(
         if _stem(match.group()) not in others
         and not any(source.has_word(match.group()) for source in sources)
     ]
+    problems += _unsourced_word_problems(text, sources, others)
     problems += _organisation_problems(text, own.runs | job.runs, own.words | job.words)
     problems += _number_problems(text, sources)
     problems += _claim_problems(text, own, job)

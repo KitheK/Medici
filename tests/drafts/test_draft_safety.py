@@ -109,9 +109,13 @@ def test_folder_can_neither_send_nor_reach_the_network():
                 assert node.level == 0
                 names = [node.module or ""]
             for name in names:
-                ok = name.split(".")[0] in allowed or name.startswith(
-                    ("medici.drafts", "medici.posting.models", "medici.resume.schema")
-                ) or name == "medici.model.client"
+                ok = (
+                    name.split(".")[0] in allowed
+                    or name.startswith(
+                        ("medici.drafts", "medici.posting.models", "medici.resume.schema")
+                    )
+                    or name == "medici.model.client"
+                )
                 assert ok, f"{path.name} imports {name}"
             if isinstance(node, ast.FunctionDef):
                 assert "send" not in node.name

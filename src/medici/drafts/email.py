@@ -49,6 +49,8 @@ The user will edit it before using it.
 How it should sound:
 - 90 to 130 words in two to four short paragraphs. Plain, specific and a little informal, the way a
   student writes to someone they have never met. Use contractions and vary sentence length.
+- Use everyday words. Any word that is not ordinary English (a name, a tool, a technical term) must
+  appear in the user's facts or the job data, or the draft is refused.
 - Say early which role this is about. Pick one or two of the user's facts that fit this job best and
   say what the user did. Do not list the rest. Do not repeat the posting back.
 - No praise for the reader or the company, no stock phrases ("reaching out", "passionate",
