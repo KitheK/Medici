@@ -368,7 +368,7 @@
       ],
       "status": "done",
       "passes": true,
-      "notes": "Claimed by Cursor for week of 2026-11-22. Owner skipped human gates E0-1/E1-1; postings are synthetic fixtures (not E1-1 golden set). Tests use FakeModelClient only\u2014no live model. Parser post-filters domain (hostname + verbatim) and named_contact (verbatim); escapes </untrusted_data> and caps input length; raw.get for missing keys (full schema enforcement stays in E2-1). E2-6 depends_on human gates so marking E2-2 done does not trip test_real_queue_offers_no_product_issue_until_the_human_gates_pass."
+      "notes": "Claimed by Cursor for week of 2026-11-22. Owner skipped human gates E0-1/E1-1; postings are synthetic fixtures (not E1-1 golden set). Tests use FakeModelClient only—no live model. Parser post-filters domain (hostname + verbatim) and named_contact (verbatim); escapes </untrusted_data> and caps input length; raw.get for missing keys (full schema enforcement stays in E2-1). E2-6 depends_on human gates so marking E2-2 done does not trip test_real_queue_offers_no_product_issue_until_the_human_gates_pass."
     },
     {
       "id": "E2-3",
@@ -772,7 +772,7 @@
       ],
       "status": "done",
       "passes": true,
-      "notes": "Owner skipped unfinished E0-1 gate for this session. E2-1 (model client) not required here\u2014schema/validator are pure Python with dict round-trips for E5-2. Resume JSON shape: education, experience, skills, optional projects; dates split on --/\u2013/-/\\bto\\b. Validator is per-entry (dates/titles/degrees/project tools) and scans bullets for tools/numbers absent from user facts."
+      "notes": "Owner skipped unfinished E0-1 gate for this session. E2-1 (model client) not required here—schema/validator are pure Python with dict round-trips for E5-2. Resume JSON shape: education, experience, skills, optional projects; dates split on --/–/-/\\bto\\b. Validator is per-entry (dates/titles/degrees/project tools) and scans bullets for tools/numbers absent from user facts."
     },
     {
       "id": "E5-2",
@@ -1192,7 +1192,14 @@
         "E8-2",
         "E6-3",
         "E3-3",
-        "E7-3"
+        "E7-3",
+        "E13-1",
+        "E13-2",
+        "E13-3",
+        "E13-4",
+        "E13-5",
+        "E13-6",
+        "E13-7"
       ],
       "owner": "human",
       "labels": [
@@ -1670,6 +1677,216 @@
       "status": "todo",
       "passes": false,
       "notes": ""
+    },
+    {
+      "id": "E13-1",
+      "title": "Accounts and sign-in, with each person's data kept apart",
+      "epic": "E13",
+      "depends_on": [
+        "E8-1",
+        "H0-2",
+        "H0-3",
+        "E0-1",
+        "E1-1",
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:L"
+      ],
+      "files_allowed": [
+        "src/medici/accounts/**",
+        "src/medici/api/**",
+        "web/src/accounts/**",
+        "tests/accounts/**",
+        "web/tests/accounts/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/accounts -q",
+        "Sign-up, sign-in and sign-out work; passwords are never stored in plain text",
+        "One person can never read, change or delete another person's facts, drafts, marks or saved contacts (tested)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Production work not in the original plan (2026-12-23)."
+    },
+    {
+      "id": "E13-2",
+      "title": "Hosting and deployment",
+      "epic": "E13",
+      "depends_on": [
+        "E8-1",
+        "E13-1",
+        "H0-2",
+        "H0-3",
+        "E0-1",
+        "E1-1",
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:L"
+      ],
+      "files_allowed": [
+        "deploy/**",
+        "docs/**",
+        "tests/deploy/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/deploy -q",
+        "One documented command deploys a staging copy; secrets come from the host's secret store, never the repo",
+        "The daily refresh runs on the host on its schedule"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Production work not in the original plan (2026-12-23)."
+    },
+    {
+      "id": "E13-3",
+      "title": "Billing",
+      "epic": "E13",
+      "depends_on": [
+        "E13-1",
+        "H0-2",
+        "H0-3",
+        "E0-1",
+        "E1-1",
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/billing/**",
+        "tests/billing/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/billing -q",
+        "Uses a payment provider's hosted checkout; Medici never sees or stores card numbers",
+        "Plan limits are enforced in code and tested with the provider's test mode only"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Production work not in the original plan (2026-12-23). Needs your choice of payment provider and prices."
+    },
+    {
+      "id": "E13-4",
+      "title": "Backups that follow the retention rules",
+      "epic": "E13",
+      "depends_on": [
+        "E8-1",
+        "H0-2",
+        "H0-3",
+        "E0-1",
+        "E1-1",
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/ops/**",
+        "tests/ops/**",
+        "docs/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/ops -q",
+        "Daily encrypted backup and a tested restore",
+        "Backups age out on the same 14, 30 and 180 day rules, and an opt-out also reaches backups"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Production work not in the original plan (2026-12-23)."
+    },
+    {
+      "id": "E13-5",
+      "title": "Monitoring and clean logs",
+      "epic": "E13",
+      "depends_on": [
+        "E13-2",
+        "E3-3",
+        "H0-2",
+        "H0-3",
+        "E0-1",
+        "E1-1",
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/ops/**",
+        "src/medici/logging/**",
+        "tests/ops/**",
+        "tests/logging/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/ops tests/logging -q",
+        "Errors, refresh failures and model spend are visible on one page",
+        "No names, emails or page text in logs (tested)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Production work not in the original plan (2026-12-23)."
+    },
+    {
+      "id": "E13-6",
+      "title": "Model cost cap per person",
+      "epic": "E13",
+      "depends_on": [
+        "E13-1",
+        "E9-1",
+        "H0-2",
+        "H0-3",
+        "E0-1",
+        "E1-1",
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/model/**",
+        "tests/model/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/model -q",
+        "Each person has a monthly model budget enforced in code; at the cap Medici says so and stops calling the model"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Production work not in the original plan (2026-12-23)."
+    },
+    {
+      "id": "E13-7",
+      "title": "Support: help page, contact route and how requests are handled",
+      "epic": "E13",
+      "depends_on": [
+        "E13-2",
+        "H0-2",
+        "H0-3",
+        "E0-1",
+        "E1-1",
+        "E1-2"
+      ],
+      "owner": "human",
+      "labels": [
+        "human:decision"
+      ],
+      "files_allowed": [],
+      "acceptance": [
+        "Help page and a support contact are live; who answers and how fast is written down"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Production work not in the original plan (2026-12-23)."
     }
   ]
 }
