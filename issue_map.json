@@ -1506,8 +1506,8 @@
         "Subject and body use only the posting, the chosen person's role and the user's own facts",
         "An invented employer, school, tool or number is rejected"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
