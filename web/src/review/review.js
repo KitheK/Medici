@@ -5,7 +5,7 @@ import { failed, h, link, loading, wait } from "../app/dom.js";
 import { createMarks, STAGES } from "../app/marks.js";
 import { companyMonogram } from "../app/monogram.js";
 import { icon } from "../app/icons.js";
-import { bar, ring } from "../app/ring.js";
+import { ring } from "../app/ring.js";
 import { matchSkills } from "../app/skills.js";
 import { mountMindMap } from "../map/index.js";
 import { personCard } from "./card.js";
@@ -14,6 +14,25 @@ const importEditor = async () => (await import("../editor/index.js")).mountEdito
 
 const LIFETIME = 14;
 const MOST_PEOPLE = 3;
+
+const barStep = (value, total) =>
+  total > 0 ? Math.round((Math.min(Math.max(value, 0), total) / total) * 20) : 0;
+
+function metricBar(label, iconName, value, total, { tone = "accent" } = {}) {
+  return h(
+    "div",
+    { class: "bar-row" },
+    h("span", { class: "bar-name with-icon" }, icon(iconName), label),
+    h(
+      "span",
+      { class: `bar tone-${tone}`, "data-step": String(barStep(value, total)), "aria-hidden": "true" },
+      h("span", {}),
+    ),
+    h("span", { class: "bar-value" }, `${value} of ${total}`),
+  );
+}
+
+const OVERLAP_ICON = { strong: "have", good: "yes", warn: "caution" };
 
 function saveToggle(listing, marks, onMark) {
   const control = h("button", { type: "button", class: "quiet small" });
@@ -60,7 +79,7 @@ function tally(listing, people, match) {
             size: "lg",
             tone: level.tone,
           }),
-          h("strong", {}, level.label),
+          h("strong", { class: "with-icon" }, icon(OVERLAP_ICON[level.tone]), level.label),
           h("span", { class: "muted" }, "of skills named"),
         )
       : ring(listing.days_left, LIFETIME, { label: daysLeft(listing.days_left), size: "lg" }),
@@ -68,12 +87,12 @@ function tally(listing, people, match) {
       "div",
       { class: "bars" },
       known
-        ? bar("Skills you have", match.have.length, match.named, { tone: level.tone })
+        ? metricBar("Skills you have", "have", match.have.length, match.named, { tone: level.tone })
         : null,
-      bar("People found", Math.min(people.length, MOST_PEOPLE), MOST_PEOPLE, {
+      metricBar("People found", "people", Math.min(people.length, MOST_PEOPLE), MOST_PEOPLE, {
         tone: people.length >= MOST_PEOPLE ? "strong" : people.length ? "good" : "warn",
       }),
-      bar("Days left here", listing.days_left, LIFETIME, {
+      metricBar("Days left here", "time", listing.days_left, LIFETIME, {
         tone: listing.days_left <= 3 ? "warn" : "strong",
       }),
     ),
@@ -119,14 +138,14 @@ function skillsPanel(match, facts) {
     return h(
       "section",
       { class: "panel skills", "aria-label": "Skills" },
-      h("h2", {}, "Skills in this posting"),
+      h("h2", { class: "with-icon" }, icon("have"), "Skills in this posting"),
       h(
         "p",
         { class: "muted with-icon" },
         icon("info"),
         "Add your skills on Your facts to see which ones this posting names.",
       ),
-      h("a", { href: "#/facts" }, "Your facts"),
+      h("a", { href: "#/facts", class: "with-icon" }, icon("facts"), "Your facts"),
     );
   }
   if (match.named === 0) return null;
@@ -139,25 +158,26 @@ function skillsPanel(match, facts) {
   return h(
     "section",
     { class: "panel skills", "aria-label": "Skills" },
-    h("h2", {}, "Skills in this posting"),
+    h("h2", { class: "with-icon" }, icon("have"), "Skills in this posting"),
     h(
       "p",
-      { class: "muted" },
-      `${match.have.length} of ${match.named} skills the posting names are in your facts.`,
+      { class: "muted with-icon" },
+      icon("info"),
+      `${match.have.length} of ${match.named} skills named in the posting are in your facts.`,
     ),
-    match.have.length ? h("h3", {}, "In your facts") : null,
+    match.have.length ? h("h3", { class: "with-icon" }, icon("have"), "Matched in your facts") : null,
     match.have.length ? chips(match.have, "good", "have") : null,
-    match.missing.length ? h("h3", {}, "Not in your facts") : null,
+    match.missing.length ? h("h3", { class: "with-icon" }, icon("lack"), "Missing from your facts") : null,
     match.missing.length ? chips(match.missing, "warn", "lack") : null,
-    match.missing.length
-      ? h(
-          "p",
-          { class: "hint" },
-          "If you have used one of these, add it on ",
-          h("a", { href: "#/facts" }, "Your facts"),
-          ". Medici only uses what you enter.",
-        )
-      : null,
+    h(
+      "p",
+      { class: "hint" },
+      match.missing.length
+        ? "If you have used one of these, add it on "
+        : "Keep Your facts up to date on ",
+      h("a", { href: "#/facts", class: "with-icon" }, icon("facts"), "Your facts"),
+      match.missing.length ? ". Medici only uses what you enter." : ".",
+    ),
   );
 }
 
@@ -183,12 +203,18 @@ function stageBar(listing, marks, onMark) {
       "div",
       {},
       h("strong", { class: "with-icon" }, icon("applied"), "Ready when you are"),
-      h("p", { class: "muted" }, "Copy the drafts and apply on the company's site. Medici never applies for you."),
+      h(
+        "p",
+        { class: "muted with-icon" },
+        icon("lock"),
+        "Copy the drafts and apply on the company's site. Medici never applies for you.",
+      ),
     ),
+    h("div", { class: "actions" }, saveToggle(listing, marks, onMark)),
     h(
       "div",
       { class: "field stage" },
-      h("label", { for: `stage-${listing.id}` }, "Your application"),
+      h("label", { for: `stage-${listing.id}`, class: "with-icon" }, icon("board"), "Your application"),
       select,
       said,
     ),
@@ -380,7 +406,12 @@ export function mountListing(
           h(
             "div",
             { class: "section-head" },
-            h("div", {}, h("p", { class: "eyebrow" }, "People to reach"), h("h2", {}, "People to contact")),
+            h(
+              "div",
+              {},
+              h("p", { class: "eyebrow with-icon" }, icon("recruiter"), "People to reach"),
+              h("h2", { class: "with-icon" }, icon("people"), "People to contact"),
+            ),
             find,
           ),
           news,

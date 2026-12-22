@@ -22,7 +22,16 @@ test("shows the company, then the recruiter and the team, in full", () => {
   const words = text(root);
   assert.match(words, /Brightloom Analytics Suspected recruiter Marisol Fennimore Talent partner/);
   assert.match(words, /Team member Ines Okonjo-Hale Data engineer/);
-  assert.equal(all(root, "svg").length, 0);
+  assert.ok(all(root, "svg").length >= 3);
+});
+
+test("legend and branches use icons beside their words", () => {
+  mountMindMap(root, {
+    listing: { company: "Brightloom Analytics" },
+    people: [{ id: 1, name: "Marisol Fennimore", label: "recruiter" }],
+  });
+  assert.ok(all(root, "svg").length >= 2);
+  assert.match(text(root), /From the people found above/);
 });
 
 test("a role with only team members has no recruiter branch", () => {

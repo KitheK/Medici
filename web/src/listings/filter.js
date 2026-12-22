@@ -63,6 +63,28 @@ export const isNew = (listing, now) => now - newest(listing) < 2 * DAY;
 
 export const ORDERS = { newest: "Newest first", ending: "Ending soon" };
 
+/** Plain phrases for filters that are on, for the active-filter summary. */
+export function activeFilterParts(
+  { query = "", place = "", source = "", found = false, within = 0, order = "newest" },
+) {
+  const parts = [];
+  const trimmed = query.trim();
+  if (trimmed) parts.push(`search “${trimmed}”`);
+  if (place) parts.push(place);
+  if (source) parts.push(SOURCES[source] ?? source);
+  if (found) parts.push("with contacts found");
+  if (within > 0) {
+    const withinLabels = { 1: "a day", 3: "3 days", 7: "a week" };
+    parts.push(`posted within ${withinLabels[within] ?? `${within} days`}`);
+  }
+  if (order === "ending") parts.push(ORDERS.ending.toLowerCase());
+  return parts;
+}
+
+export function filtersAreNarrowed(filters) {
+  return activeFilterParts(filters).length > 0;
+}
+
 export function filterListings(
   listings,
   { query = "", place = "", source = "", found = false, within = 0, order = "newest" },
