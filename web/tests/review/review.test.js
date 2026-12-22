@@ -1,0 +1,235 @@
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+
+import { mountListing } from "../../src/review/review.js";
+import { detail, fakeApi, listing, NOW, person, Problem } from "../support/data.js";
+import { all, button, click, installDom, settle, text } from "../support/dom.js";
+
+let root;
+let copied;
+beforeEach(() => {
+  const document = installDom();
+  root = document.createElement("div");
+  document.body.append(root);
+  copied = [];
+});
+const editors = [];
+const loadEditor = async () => (element, options) => {
+  editors.push(options);
+  return { flush: async () => {}, destroy() {} };
+};
+const mount = (api, extra = {}) =>
+  mountListing(root, {
+    api,
+    id: 1,
+    now: () => NOW,
+    poll: async () => {},
+    copy: async (value) => copied.push(value),
+    loadEditor,
+    ...extra,
+  });
+const cards = () => all(root, "article");
+const team = person({
+  id: 12,
+  name: "Ines Okonjo-Hale",
+  role_text: "Engineering manager",
+  label: "team",
+  confidence: "low",
+  excerpt: "Ines Okonjo-Hale leads the platform team",
+  company_confirmed: false,
+  email: null,
+  email_alternate: null,
+  email_sources: [],
+  no_guess_reason: "the name is not a plain first and last name",
+});
+
+test("finding contacts shows one card per person, recruiter first", async () => {
+  const { api } = fakeApi({
+    listing: detail(),
+    research: detail({ people: [person(), team] }),
+  });
+  mount(api);
+  await settle();
+  assert.match(text(root), /13 days left/);
+  await click(root, "Find contacts");
+  assert.equal(cards().length, 2);
+  const [first, second] = cards().map(text);
+  assert.match(first, /Suspected recruiter/);
+  assert.match(first, /Marisol Fennimore/);
+  assert.match(first, /Early talent recruiter/);
+  assert.match(first, /Shown because/);
+  assert.match(first, /High confidence/);
+  assert.match(first, /marisol\.fennimore@brightloom\.example\.test/);
+  assert.match(first, /unverified/);
+  assert.match(first, /Second option/);
+  assert.match(first, /Confirmed on the company's site/);
+  assert.match(second, /Not confirmed by the company/);
+  assert.match(second, /Low confidence/);
+  assert.match(second, /No email guess: the name is not a plain first and last name/);
+  assert.equal(text(all(cards()[0], "blockquote")[0]), person().excerpt);
+  const source = button(cards()[0], "Source: brightloom.example.test");
+  assert.equal(source.getAttribute("href"), "https://brightloom.example.test/team");
+});
+
+test("copy copies exactly the address", async () => {
+  const { api } = fakeApi({ listing: detail({ people: [person()] }) });
+  mount(api);
+  await settle();
+  await click(root, "Copy marisol.fennimore@brightloom.example.test");
+  assert.deepEqual(copied, ["marisol.fennimore@brightloom.example.test"]);
+  assert.match(text(root), /Copied/);
+});
+
+test("an address can be marked as worked and stays labelled unverified", async () => {
+  const { api, calls } = fakeApi({
+    listing: detail({ people: [person()] }),
+    markGuess: { person: person({ guess_status: "confirmed" }) },
+  });
+  mount(api);
+  await settle();
+  await click(root, "This address worked");
+  assert.deepEqual(calls.at(-1), ["markGuess", 11, "confirmed"]);
+  assert.match(text(cards()[0]), /You marked this address as working/);
+  assert.match(text(cards()[0]), /unverified/);
+  assert.equal(all(root, (el) => text(el) === "This address worked").length, 0);
+});
+
+test("a wrong address gives way to the second option", async () => {
+  const { api } = fakeApi({
+    listing: detail({ people: [person()] }),
+    markGuess: {
+      person: person({ email: "mfennimore@brightloom.example.test", email_alternate: null }),
+    },
+  });
+  mount(api);
+  await settle();
+  await click(root, "Wrong address");
+  const shown = text(cards()[0]);
+  assert.match(shown, /mfennimore@/);
+  assert.doesNotMatch(shown, /marisol\.fennimore@/);
+  assert.match(shown, /Try this one next/);
+});
+
+test("says when the format sources disagree, and only then", async () => {
+  const { api } = fakeApi({
+    listing: detail({
+      people: [
+        person({ email_sources_agree: false }),
+        person({ id: 12, label: "team" }),
+        person({ id: 13, label: "team", email_sources_agree: null }),
+      ],
+    }),
+  });
+  mount(api);
+  await settle();
+  assert.deepEqual(
+    cards().map((card) => /sources disagree/.test(text(card))),
+    [true, false, false],
+  );
+});
+
+test("says how many sources a format guess rests on", async () => {
+  const one = ["https://formats.example.test/a"];
+  const { api } = fakeApi({
+    listing: detail({ people: [person({ email_sources: one }), person({ id: 12, label: "team" })] }),
+  });
+  mount(api);
+  await settle();
+  assert.match(text(cards()[0]), /Address format from one source: formats\.example\.test/);
+  assert.match(text(cards()[1]), /from 2 sources: formats\.example\.test and directory/);
+});
+
+test("removing a person asks first, then removes them", async () => {
+  const { api, calls } = fakeApi({
+    listing: detail({ people: [person(), team] }),
+    optOut: { removed: true },
+  });
+  mount(api);
+  await settle();
+  await click(cards()[0], "Remove this person");
+  assert.equal(calls.length, 1);
+  assert.match(text(cards()[0]), /will not come back/);
+  await click(cards()[0], "Yes, remove");
+  assert.deepEqual(calls[1], ["optOut", 11]);
+  assert.equal(cards().length, 1);
+  assert.doesNotMatch(text(root), /Marisol Fennimore/);
+});
+
+test("a failed action says so beside the person and changes nothing", async () => {
+  const { api } = fakeApi({
+    listing: detail({ people: [person()] }),
+    markGuess: new Problem("Medici is not running."),
+  });
+  mount(api);
+  await settle();
+  await click(root, "This address worked");
+  assert.match(text(cards()[0]), /Medici is not running/);
+  assert.equal(button(root, "This address worked").disabled, false);
+});
+
+test("a search that finds nobody says so", async () => {
+  const { api } = fakeApi({ listing: detail(), research: detail() });
+  mount(api);
+  await settle();
+  await click(root, "Find contacts");
+  assert.match(text(root), /Nobody found/);
+  button(root, "Look again");
+});
+
+test("a failed search keeps the button and says why", async () => {
+  const { api } = fakeApi({
+    listing: detail(),
+    research: new Problem("Finding contacts is not available yet."),
+  });
+  mount(api);
+  await settle();
+  await click(root, "Find contacts");
+  assert.match(text(root), /Finding contacts is not available yet/);
+  assert.equal(button(root, "Find contacts").disabled, false);
+});
+
+test("a search still running after a reload is picked up", async () => {
+  let asked = 0;
+  const { api } = fakeApi({
+    listing: () => {
+      asked += 1;
+      return asked < 3 ? detail({ researching: true }) : detail({ people: [person()] });
+    },
+  });
+  mount(api);
+  await settle();
+  await settle();
+  assert.equal(cards().length, 1);
+});
+
+test("a listing that is gone says so and leads back", async () => {
+  const { api } = fakeApi({ listing: new Problem("This listing has been removed.") });
+  mount(api);
+  await settle();
+  assert.match(text(root), /This listing has been removed/);
+  assert.equal(button(root, "All listings").getAttribute("href"), "#/");
+});
+
+test("the editor is mounted for the recruiter, or for the person chosen", async () => {
+  editors.length = 0;
+  const { api } = fakeApi({ listing: detail({ people: [person(), team] }) });
+  mount(api);
+  await settle();
+  assert.deepEqual(editors.at(-1), { listingId: 1, personId: 11, api });
+  await click(root, "Write to Ines Okonjo-Hale");
+  assert.equal(editors.at(-1).personId, 12);
+});
+
+test("server text is shown as text", async () => {
+  const nasty = "<img src=x onerror=alert(1)>";
+  const { api } = fakeApi({
+    listing: detail({
+      listing: listing({ title: nasty, description: nasty }),
+      people: [person({ name: nasty, excerpt: nasty })],
+    }),
+  });
+  mount(api);
+  await settle();
+  assert.equal(all(root, "img").length, 0);
+  assert.ok(text(root).includes(nasty));
+});
