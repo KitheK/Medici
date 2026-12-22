@@ -12,6 +12,7 @@ OTHER = "sam.keep@example.test"
 def _person(name: str, identifier: str) -> OutputPerson:
     return OutputPerson(
         name=name,
+        company="Example Robotics",
         role_label="team",
         source_url="https://example.test/team",
         excerpt=f"{name} builds things.",
