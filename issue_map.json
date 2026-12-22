@@ -1254,8 +1254,8 @@
         "/career/ and /press/ are crawled within the 10-attempt budget",
         "A person found only by search is never shown as high confidence"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {

@@ -9,8 +9,8 @@ from medici.crawl.paths import is_crawlable_path
 
 @pytest.mark.parametrize(
     "path",
-    ["", "/", "/team/", "/Team", "/about-us", "/careers/fleet-intern.html", "/blog/", "/en/team/",
-     "/en-gb/about", "/team.html"],
+    ["", "/", "/team/", "/Team", "/about-us", "/careers/fleet-intern.html", "/blog/",
+     "/career/", "/press/", "/en/team/", "/en-gb/about", "/team.html"],
 )
 def test_homepage_and_allowlisted_sections_are_crawlable(path):
     assert is_crawlable_path(path)
