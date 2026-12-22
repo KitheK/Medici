@@ -39,12 +39,18 @@ test("writes are JSON to the agreed addresses", async () => {
 });
 
 test("a refusal carries the server's message, code and fields", async () => {
-  const error = { code: "invalid", message: "A few details are missing.", fields: { url: "Enter" } };
+  const error = {
+    code: "invalid",
+    message: "A few details are missing.",
+    fields: { url: "Enter" },
+    problems: ["one reason"],
+  };
   const { api } = recorder(reply(422, { error }));
   await assert.rejects(api.addListing({}), (problem) => {
     assert.equal(problem.message, error.message);
     assert.equal(problem.code, "invalid");
     assert.deepEqual(problem.fields, error.fields);
+    assert.deepEqual(problem.problems, ["one reason"]);
     return true;
   });
 });

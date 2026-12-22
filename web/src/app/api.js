@@ -1,12 +1,13 @@
 // The only file that talks to the Medici server.
 
 export class ApiProblem extends Error {
-  constructor(message, { code = "failed", status = 0, fields = {} } = {}) {
+  constructor(message, { code = "failed", status = 0, fields = {}, problems = [] } = {}) {
     super(message);
     this.name = "ApiProblem";
     this.code = code;
     this.status = status;
     this.fields = fields;
+    this.problems = problems;
   }
 }
 
@@ -37,6 +38,7 @@ export function createApi(request = (path, options) => fetch(path, options)) {
       code: error.code,
       status: answer.status,
       fields: error.fields,
+      problems: error.problems,
     });
   }
   const get = async (path) => (await ask("GET", path)).json();
