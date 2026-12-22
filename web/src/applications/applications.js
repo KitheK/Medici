@@ -131,7 +131,7 @@ export function mountApplications(element, { api, marks = createMarks(), onChang
   let alive = true;
   let listings = [];
   let filter = "all";
-  const board = h("div", { class: "board" });
+  const board = h("div", { class: "board board-columns" });
   const summary = h("p", { class: "lead" });
   const entries = [["all", "All stages"], ...COLUMNS.map(([key, name]) => [key, name])];
   const filterSelect = h(

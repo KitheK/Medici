@@ -85,7 +85,7 @@ function welcome(element) {
 
       const sortNewest = (a, b) =>
         Date.parse(b.posted_at ?? b.added_at) - Date.parse(a.posted_at ?? a.added_at) || b.id - a.id;
-      const spotlight = [...listings].sort(sortNewest).slice(0, 3).map((item) =>
+      const spotlight = [...listings].sort(sortNewest).slice(0, 4).map((item) =>
         spotlightListingCard(item, now, {
           marks,
           onMark: (kind, id) => {
@@ -98,7 +98,7 @@ function welcome(element) {
       element.replaceChildren(
         h(
           "section",
-          { class: "home command-center" },
+          { class: "home command-center home-grid" },
           h("header", { class: "home-hero" }, h("p", { class: "eyebrow" }, "Workspace")),
           h("h1", { tabindex: "-1" }, "Plan outreach for each role"),
           h(

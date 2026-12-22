@@ -450,7 +450,7 @@ export function mountListing(
       head,
       h(
         "div",
-        { class: "lanes" },
+        { class: "lanes role-layout" },
         h(
           "section",
           { class: "lane lane-people", "aria-label": "People to contact" },

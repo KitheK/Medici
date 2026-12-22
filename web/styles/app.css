@@ -52,8 +52,9 @@
   --radius: 10px;
   --card-radius: 14px;
   --top: 4rem;
-  --shell-max: 88rem;
-  --rail-width: clamp(19rem, 23vw, 22.5rem);
+  --shell-fluid: min(96vw, 132rem);
+  --shell-max: var(--shell-fluid);
+  --rail-width: clamp(18.5rem, 21vw, 26rem);
   font-family: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: clamp(0.875rem, 0.82rem + 0.22vw, 0.9375rem);
   line-height: 1.5;
@@ -146,10 +147,10 @@ main:focus,
   backdrop-filter: blur(10px);
 }
 .shell-inner {
-  width: 100%;
-  max-width: var(--shell-max);
+  width: var(--shell-fluid);
+  max-width: none;
   margin-inline: auto;
-  padding-inline: clamp(1rem, 2.5vw, 1.75rem);
+  padding-inline: clamp(1rem, 2.8vw, 2.25rem);
 }
 .top-inner {
   display: flex;
@@ -252,9 +253,9 @@ main {
 }
 .screen {
   display: grid;
-  gap: clamp(1.1rem, 2vw, 1.5rem);
+  gap: clamp(1.1rem, 2.2vw, 1.85rem);
   width: 100%;
-  max-width: min(82rem, 100%);
+  max-width: none;
   min-width: 0;
 }
 .screen:has(.stage-bar) {
@@ -735,11 +736,16 @@ summary {
 .bookmark-btn.is-on .icon {
   color: var(--accent);
 }
+.icon.is-saved .ico-base,
 .icon.is-saved .ico-fill {
-  fill-opacity: 0.42;
+  fill-opacity: 0.38;
 }
+.icon.is-saved.is-filled .ico-base,
 .icon.is-saved.is-filled .ico-fill {
-  fill-opacity: 0.9;
+  fill-opacity: 0.92;
+}
+.icon.is-saved.is-filled .ico-detail {
+  fill-opacity: 0.7;
 }
 .bookmark-btn.bookmark-pop {
   animation: bookmark-pop 0.38s ease;
@@ -790,14 +796,43 @@ summary {
 .home.command-center {
   grid-template-columns: 1fr;
 }
+.home-grid {
+  container-type: inline-size;
+  container-name: home;
+}
 .home-hero {
   display: grid;
-  gap: 0.35rem;
+  gap: clamp(0.3rem, 0.8vw, 0.45rem);
 }
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.65rem, 1.4vw, 1rem);
+  transition: gap 0.2s ease;
+}
+@container home (min-width: 42rem) {
+  .stat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container home (min-width: 82rem) {
+  .stat-grid {
+    gap: 1.15rem;
+  }
+  .stat-card {
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 1rem;
+    row-gap: 0.15rem;
+    align-items: center;
+    padding: 1.15rem 1.25rem;
+  }
+  .stat-card .stat-icon {
+    grid-row: 1 / span 2;
+  }
+  .stat-card strong {
+    justify-self: start;
+  }
 }
 .stat-card {
   display: grid;
@@ -852,12 +887,47 @@ summary {
 }
 .spotlight {
   display: grid;
-  gap: 0.85rem;
+  gap: clamp(0.75rem, 1.5vw, 1rem);
+  container-type: inline-size;
+  container-name: spotlight;
 }
 .spotlight-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: clamp(0.65rem, 1.5vw, 0.9rem);
+  grid-template-columns: 1fr;
+  gap: clamp(0.65rem, 1.5vw, 1rem);
+  container-type: inline-size;
+  container-name: spotlight-grid;
+  transition: gap 0.2s ease;
+}
+@container spotlight (min-width: 26rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container spotlight (min-width: 48rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container spotlight (min-width: 78rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container spotlight-grid (min-width: 26rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container spotlight-grid (min-width: 48rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container spotlight-grid (min-width: 78rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .spotlight-card {
   display: grid;
@@ -904,8 +974,10 @@ summary {
 }
 .workflow-step {
   display: grid;
-  gap: 0.25rem;
-  padding: 0.85rem 0.95rem;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.8rem;
+  row-gap: 0.2rem;
+  padding: 0.9rem 1rem;
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
   background: color-mix(in oklab, var(--surface) 92%, var(--sunken));
@@ -916,9 +988,30 @@ summary {
     transform 0.12s ease,
     box-shadow 0.15s ease;
 }
+.workflow-step > .icon {
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  padding: 0.65rem;
+  box-sizing: content-box;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--accent) 14%, var(--line));
+  background: radial-gradient(
+    120% 100% at 25% 15%,
+    color-mix(in oklab, var(--accent) 12%, var(--surface)),
+    var(--accent-soft)
+  );
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
+  transition: transform 0.15s ease;
+}
 .workflow-step:hover {
   border-color: color-mix(in oklab, var(--accent) 26%, var(--line));
   box-shadow: var(--shadow);
+  transform: translateY(-1px);
+}
+.workflow-step:hover > .icon {
+  transform: scale(1.04);
 }
 .workflow-step strong {
   font-size: 0.92rem;
@@ -966,11 +1059,23 @@ summary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 10px;
-  background: var(--accent-soft);
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, currentColor 14%, var(--line));
+  background: radial-gradient(
+    125% 110% at 22% 18%,
+    color-mix(in oklab, currentColor 10%, var(--surface)),
+    var(--accent-soft)
+  );
   color: var(--accent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 1px 2px rgb(18 21 32 / 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.stat-action:hover .stat-icon {
+  transform: scale(1.04);
 }
 .stat-icon.tone-good,
 .icon-chip.tone-good {
@@ -989,8 +1094,8 @@ summary {
 }
 .stat-icon .icon,
 .icon-chip .icon {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 .badge-pill {
   display: inline-flex;
@@ -1097,6 +1202,28 @@ summary {
   border-radius: 18px;
   background: var(--surface);
   box-shadow: var(--shadow);
+  container-type: inline-size;
+  container-name: listing-hero;
+}
+@container listing-hero (min-width: 40rem) {
+  .listing-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .listing-title {
+    grid-column: 1;
+  }
+  .tally {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
+@container listing-hero (min-width: 70rem) {
+  .listing-head {
+    grid-template-columns: minmax(0, 1.15fr) auto;
+    gap: 2rem 2.5rem;
+    padding: clamp(1.25rem, 2.8vw, 2rem);
+  }
 }
 .listing-title {
   display: flex;
@@ -1122,11 +1249,25 @@ summary {
   display: grid;
   gap: clamp(1.25rem, 2.5vw, 2rem);
   align-items: start;
+  grid-template-columns: 1fr;
 }
-@container (min-width: 52rem) {
-  .lanes {
+.lanes.role-layout {
+  container-type: inline-size;
+  container-name: role;
+}
+@container role (min-width: 52rem) {
+  .lanes.role-layout {
     grid-template-columns: minmax(16rem, 0.95fr) minmax(0, 1.25fr);
     gap: clamp(1.25rem, 2vw, 1.85rem);
+  }
+}
+@container role (min-width: 85rem) {
+  .lanes.role-layout {
+    grid-template-columns: minmax(18rem, 1fr) minmax(0, 1.4fr);
+    gap: clamp(1.75rem, 2.8vw, 2.5rem);
+  }
+  .lane-people .cards {
+    grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
   }
 }
 .lane {
@@ -1718,11 +1859,6 @@ blockquote::after {
   align-items: center;
   gap: 1.1rem;
 }
-@container (min-width: 52rem) {
-  .lanes {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
-  }
-}
 .panel {
   display: grid;
   gap: 0.6rem;
@@ -1833,9 +1969,28 @@ blockquote::after {
 
 .board {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 0.9rem;
+  grid-template-columns: 1fr;
+  gap: clamp(0.75rem, 1.5vw, 1rem);
   align-items: start;
+}
+.board.board-columns {
+  container-type: inline-size;
+  container-name: board;
+}
+@container board (min-width: 30rem) {
+  .board-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container board (min-width: 52rem) {
+  .board-columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container board (min-width: 78rem) {
+  .board-columns {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 .column {
   display: grid;
@@ -1916,13 +2071,51 @@ blockquote::after {
   vertical-align: -0.15em;
   transition: transform 0.15s ease, fill 0.15s ease;
 }
+.icon .ico-base,
 .icon .ico-fill {
   fill: currentColor;
-  fill-opacity: 0.14;
+  fill-opacity: 0.22;
   stroke: none;
+}
+.icon .ico-tone {
+  fill: currentColor;
+  fill-opacity: 0.44;
+  stroke: none;
+}
+.icon .ico-detail {
+  fill: currentColor;
+  fill-opacity: 0.58;
+  stroke: none;
+}
+.icon.icon-new .ico-base,
+.icon.icon-zap .ico-base {
+  fill: var(--warn);
+  fill-opacity: 0.3;
+}
+.icon.icon-new .ico-tone,
+.icon.icon-zap .ico-tone {
+  fill: var(--warn);
+  fill-opacity: 0.55;
+}
+.icon.icon-ending .ico-base,
+.icon.icon-ending .ico-tone {
+  fill: var(--warn);
+}
+.icon.icon-ending .ico-base {
+  fill-opacity: 0.26;
+}
+.icon.icon-ending .ico-tone {
+  fill-opacity: 0.5;
 }
 .icon.is-filled {
   fill: currentColor;
+}
+.with-icon:hover > .icon,
+.stat-action:hover .stat-icon .icon,
+.bookmark-btn:hover .icon,
+nav a:hover .icon,
+.stage-seg:hover .icon {
+  transform: scale(1.05);
 }
 .with-icon,
 .tag,
