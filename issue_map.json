@@ -479,8 +479,8 @@
         "$ pytest tests/cli -q",
         "One command prints a card with a source link for a fixture posting"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
@@ -508,8 +508,8 @@
         "Changing settings switches the model with no change to the parser, extractor or resume code",
         "An unapproved provider, missing key or missing model name raises before any request is sent"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Approved providers come from data map decision 11: Anthropic, plus a local model for synthetic tests. Never fall back to another provider after a failure."
     },
     {
@@ -568,8 +568,8 @@
         "$ pytest tests/crawl -q",
         "Follows allowlisted paths up to 10 pages per job, then stops"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
@@ -579,7 +579,8 @@
       "depends_on": [
         "E3-1",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
@@ -594,8 +595,8 @@
         "$ pytest tests/scoring -q",
         "At most 1 recruiter and 2 team members; cap test passes on a page with 10 contacts"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
@@ -606,7 +607,8 @@
         "E3-2",
         "H0-4",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
@@ -682,8 +684,8 @@
         "Saving uses the same clean-up as opting out, so mailto: and trailing / forms match",
         "Every contact has an owner and a company"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Implements data map decisions 1, 6 and 7."
     },
     {
@@ -693,7 +695,8 @@
       "depends_on": [
         "E3-1",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
@@ -849,8 +852,8 @@
         "$ pytest tests/resume -q",
         "No network, no shell escape, time limit; a one-page PDF on 20 inputs"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open."
     },
     {
@@ -860,6 +863,7 @@
       "depends_on": [
         "E5-2",
         "E5-4",
+        "E1-2",
         "H0-2",
         "H0-3"
       ],
@@ -892,7 +896,8 @@
         "E3-2",
         "E3-4",
         "H0-2",
-        "H0-3"
+        "H0-3",
+        "E1-2"
       ],
       "owner": "claude-code",
       "labels": [
@@ -966,13 +971,13 @@
     },
     {
       "id": "E7-1",
-      "title": "API endpoints",
+      "title": "Local app server and API",
       "epic": "E7",
       "depends_on": [
-        "E3-2",
-        "E4-2",
-        "E5-5",
-        "E6-1",
+        "E10-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
         "H0-2",
         "H0-3"
       ],
@@ -986,7 +991,8 @@
       ],
       "acceptance": [
         "$ pytest tests/api -q",
-        "Review payload contract tests pass"
+        "Payload contract tests pass for listings, people, drafts, facts and refresh",
+        "Listens on 127.0.0.1 only and refuses requests from other sites"
       ],
       "status": "todo",
       "passes": false,
@@ -994,29 +1000,33 @@
     },
     {
       "id": "E7-2",
-      "title": "Review screen and source panel",
+      "title": "Listings and contact screens",
       "epic": "E7",
       "depends_on": [
         "E7-1",
         "H0-2",
         "H0-3"
       ],
-      "owner": "cursor",
+      "owner": "claude-code",
       "labels": [
         "size:M"
       ],
       "files_allowed": [
+        "web/index.html",
+        "web/styles/**",
+        "web/src/app/**",
+        "web/src/listings/**",
         "web/src/review/**",
-        "web/tests/review/**",
+        "web/tests/**",
         "web/package.json",
         "web/package-lock.json",
-        "web/tsconfig.json",
-        "web/*.config.*",
         "web/AGENTS.md"
       ],
       "acceptance": [
         "$ npm test --prefix web",
-        "Each contact shows source and confidence; no send button exists"
+        "Listings can be searched and filtered, and a job can still be pasted in",
+        "Each contact shows source, confidence and whether the company confirms them; no send button exists",
+        "A guess can be marked as worked or wrong"
       ],
       "status": "todo",
       "passes": false,
@@ -1206,6 +1216,387 @@
       "acceptance": [
         "$ pytest tests/batch -q",
         "Tokens, cost and failures shown per batch"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E3-6",
+      "title": "Wider job-title matching, redirects and more site sections",
+      "epic": "E3",
+      "depends_on": [
+        "E3-1",
+        "E3-2",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/scoring/**",
+        "tests/scoring/**",
+        "src/medici/crawl/**",
+        "tests/crawl/**",
+        "src/medici/fetch/**",
+        "tests/fetch/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/scoring tests/crawl tests/fetch -q",
+        "A Development posting matches developers and the technology lead",
+        "A robots.txt redirect inside the allowed hosts is followed; one that leaves them blocks the site",
+        "/career/ and /press/ are crawled within the 10-attempt budget",
+        "A person found only by search is never shown as high confidence"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E4-3",
+      "title": "Email guess from publicly reported formats",
+      "epic": "E4",
+      "depends_on": [
+        "E4-2",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/email/**",
+        "tests/email/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/email -q",
+        "Company-published examples always win; reported formats are used only when those give no guess",
+        "Source disagreement and a second option are returned; every guess is labelled unverified",
+        "No mailbox is ever contacted"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E10-1",
+      "title": "Listing store: 14-day life, limits and linked research",
+      "epic": "E10",
+      "depends_on": [
+        "E2-5",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:L"
+      ],
+      "files_allowed": [
+        "src/medici/listings/**",
+        "tests/listings/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/listings -q",
+        "A listing is removed 14 days after it was added, with its people, guesses and drafts, and the same posting does not come back",
+        "At most 200 live listings come from the job-board source",
+        "A confirmed guess survives a new research run and is deleted with its listing",
+        "forget_person removes a person from every listing"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E10-2",
+      "title": "Read Canadian roles from the two listing repositories",
+      "epic": "E10",
+      "depends_on": [
+        "E2-3",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/sources/lists/**",
+        "tests/sources/lists/**",
+        "tests/fixtures/sources/lists/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/sources/lists -q",
+        "Keeps only open Canadian roles posted in the last 14 days; US-only roles such as Ontario, CA are dropped",
+        "The same role in both lists has one listing key"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E10-3",
+      "title": "Job-board aggregator for Canadian roles",
+      "epic": "E10",
+      "depends_on": [
+        "E2-3",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/sources/boards/**",
+        "tests/sources/boards/**",
+        "tests/fixtures/sources/boards/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/sources/boards -q",
+        "Reads Greenhouse, Lever and Ashby public job feeds for companies found in the listing links",
+        "Returns at most 200 Canadian student and entry-level roles, newest first",
+        "One failing company does not stop the run; at most 1 request per second per host"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E10-4",
+      "title": "Refresh command and daily schedule",
+      "epic": "E10",
+      "depends_on": [
+        "E10-1",
+        "E10-2",
+        "E10-3",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/refresh/**",
+        "tests/refresh/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/refresh -q",
+        "One command removes expired listings, then adds new ones; two runs at once cannot overlap",
+        "A run missed while the computer was off is made up at the next start",
+        "A failed source is reported and the others still load"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E11-1",
+      "title": "Find recruiters and team members by web search",
+      "epic": "E11",
+      "depends_on": [
+        "E2-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:L"
+      ],
+      "files_allowed": [
+        "src/medici/discovery/**",
+        "tests/discovery/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/discovery -q",
+        "Every person has a source URL and exact cited text naming them; anything else is dropped",
+        "People who may have left are marked and not suggested",
+        "Search count per listing is capped; LinkedIn pages are never fetched",
+        "Also returns reported email formats with their sources"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E11-2",
+      "title": "Research one listing: join every people stage",
+      "epic": "E11",
+      "depends_on": [
+        "E3-6",
+        "E4-3",
+        "E10-1",
+        "E11-1",
+        "E3-5",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:L"
+      ],
+      "files_allowed": [
+        "src/medici/research/**",
+        "tests/research/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/research -q",
+        "The invented Clarius-style case gives one recruiter, two team members and an unverified email guess each",
+        "Opted-out people never appear and never reach the store"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E12-1",
+      "title": "Draft outreach email",
+      "epic": "E12",
+      "depends_on": [
+        "E2-1",
+        "E5-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/drafts/**",
+        "tests/drafts/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/drafts -q",
+        "Subject and body use only the posting, the chosen person's role and the user's own facts",
+        "An invented employer, school, tool or number is rejected"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E12-2",
+      "title": "Editable resume: checks and PDF from edited content",
+      "epic": "E12",
+      "depends_on": [
+        "E5-2",
+        "E5-3",
+        "E5-4",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/resume/edit/**",
+        "tests/resume/edit/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/resume/edit -q",
+        "Edited content round-trips and compiles to one page",
+        "A detail missing from the user's facts gives a warning naming it, never a silent change"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E12-3",
+      "title": "Browser editor for the email and resume",
+      "epic": "E12",
+      "depends_on": [
+        "E7-2",
+        "E12-1",
+        "E12-2",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "web/src/editor/**",
+        "web/tests/editor/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "Email and resume can be edited, saved, reloaded and exported; edits survive a refresh of the page",
+        "Copy and download only; no send button exists"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "E12-4",
+      "title": "Opt-outs reach listings",
+      "epic": "E12",
+      "depends_on": [
+        "E10-1",
+        "E3-5",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:S"
+      ],
+      "files_allowed": [
+        "src/medici/optout/**",
+        "tests/optout/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/optout -q",
+        "Opting a person out removes them from every live listing at once"
       ],
       "status": "todo",
       "passes": false,

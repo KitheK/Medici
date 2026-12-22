@@ -16,6 +16,8 @@ def test_save_contact_rejects_suppressed_identifier(db_conn, frozen_now, suppres
             db_conn,
             name="Jordan Sandbox",
             role_text="team",
+            owner_id="owner-a",
+            company="Example Robotics",
             source_url="https://about.example.test/team",
             excerpt="Jordan Sandbox builds tools.",
             saved=False,
@@ -23,7 +25,7 @@ def test_save_contact_rejects_suppressed_identifier(db_conn, frozen_now, suppres
             identifier=IDENTIFIER,
             suppression_key=suppression_key,
         )
-    assert contacts.list_contacts(db_conn, now=frozen_now) == []
+    assert contacts.list_contacts(db_conn, owner_id="owner-a", now=frozen_now) == []
 
 
 def test_save_contact_requires_identifier_for_suppression_check(
@@ -35,6 +37,8 @@ def test_save_contact_requires_identifier_for_suppression_check(
             db_conn,
             name="Jordan Sandbox",
             role_text="team",
+            owner_id="owner-a",
+            company="Example Robotics",
             source_url="https://about.example.test/team",
             excerpt="Jordan Sandbox builds tools.",
             saved=False,

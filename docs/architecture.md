@@ -29,6 +29,12 @@ store (E2-5) · optout (E3-4) · network (E6-x) · logging (E3-3) · batch (E9-x
 | Resume engine | `src/medici/resume/*`, `templates` | E5-1 to E5-4 | Claude Code |
 | Saved network | `src/medici/network` | E6-1 to E6-3 | Claude Code |
 | API | `src/medici/api` | E7-1 | Claude Code |
-| Web | `web/src/*` | E5-5, E7-2, E7-3, E8-2 | Cursor |
+| Web | `web/src/*` | E7-2, E12-3 | Claude Code |
+| Web, later | `web/src/*` | E5-5, E7-3, E8-2 | Cursor |
+| Listings store | `src/medici/listings` | E10-1 | Claude Code |
+| Listing sources | `src/medici/sources/lists`, `src/medici/sources/boards` | E10-2, E10-3 | Claude Code |
+| Refresh and schedule | `src/medici/refresh` | E10-4 | Claude Code |
+| People search | `src/medici/discovery`, `src/medici/research` | E11-1, E11-2 | Claude Code |
+| Drafts | `src/medici/drafts`, `src/medici/resume/edit`, `web/src/editor` | E12-1 to E12-3 | Claude Code |
 | Batch and agent | `src/medici/batch`, `src/medici/agent` | E9-1 to E9-3 | Claude Code |
 | Decisions, data map, legal | `docs/` | E0-1, E0-2, E1-1, E1-2, E8-3 | You |

@@ -8,7 +8,7 @@ The contract between the Python core and the web review screen.
 
 ## Produce
 
-- `app.py`: FastAPI app.
+- `app.py`: standard-library HTTP server on 127.0.0.1 that also serves `web/`. `python -m medici.api` starts it.
 - `schemas.py`: review payload models (contacts with source and confidence, email guess with label, resume diff).
 - Contract tests that pin the payload shape.
 

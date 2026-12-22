@@ -10,6 +10,7 @@ IDENTIFIER = "pat.opt@example.test"
 def _person(identifier: str) -> OutputPerson:
     return OutputPerson(
         name="Pat Opt",
+        company="Example Robotics",
         role_label="team",
         source_url="https://example.test/team",
         excerpt="Pat Opt pat.opt@example.test",
