@@ -2,31 +2,309 @@
 
 import { daysLeft, postedOrAdded } from "../app/dates.js";
 import { failed, h, link, loading, wait } from "../app/dom.js";
+import { createMarks, STAGES } from "../app/marks.js";
+import { companyMonogram } from "../app/monogram.js";
+import { icon } from "../app/icons.js";
+import { ring } from "../app/ring.js";
+import { matchSkills } from "../app/skills.js";
+import { mountMindMap } from "../map/index.js";
 import { personCard } from "./card.js";
 
 const importEditor = async () => (await import("../editor/index.js")).mountEditor;
 
-function listingHead(listing, now) {
+const LIFETIME = 14;
+const MOST_PEOPLE = 3;
+
+const barStep = (value, total) =>
+  total > 0 ? Math.round((Math.min(Math.max(value, 0), total) / total) * 20) : 0;
+
+function metricBar(label, iconName, value, total, { tone = "accent" } = {}) {
+  return h(
+    "div",
+    { class: "bar-row" },
+    h("span", { class: "bar-name with-icon" }, icon(iconName), label),
+    h(
+      "span",
+      { class: `bar tone-${tone}`, "data-step": String(barStep(value, total)), "aria-hidden": "true" },
+      h("span", {}),
+    ),
+    h("span", { class: "bar-value" }, `${value} of ${total}`),
+  );
+}
+
+const OVERLAP_ICON = { strong: "have", good: "yes", warn: "caution" };
+
+/**
+ * A Save button. The page has two (in the header and beside the stage), so every button for the
+ * listing is kept in `savers` by where it sits, and a click redraws them all.
+ */
+function saveToggle(listing, marks, onMark, savers, where) {
+  const control = h("button", { type: "button", class: "quiet small bookmark-btn" });
+  const draw = () => {
+    const on = marks.has("saved", listing.id);
+    control.classList.toggle("is-on", on);
+    control.replaceChildren(icon("saved", { filled: on }), on ? "Saved" : "Save");
+    control.setAttribute("aria-pressed", on ? "true" : "false");
+    control.setAttribute("aria-label", on ? `Saved — ${listing.title}` : `Save ${listing.title}`);
+  };
+  control.addEventListener("click", () => {
+    marks.toggle("saved", listing.id);
+    onMark?.("saved", listing.id);
+    for (const redraw of savers.values()) redraw();
+    control.classList.remove("bookmark-pop");
+    void control.offsetWidth;
+    control.classList.add("bookmark-pop");
+  });
+  savers.set(where, draw);
+  draw();
+  return control;
+}
+
+/**
+ * How much of what the posting names is in your facts, in three plain words. It describes the
+ * overlap of words, not your chances.
+ */
+export function overlap(have, named) {
+  if (named === 0) return null;
+  const share = have / named;
+  if (share >= 2 / 3) return { tone: "strong", label: "Strong overlap" };
+  if (share >= 1 / 3) return { tone: "good", label: "Some overlap" };
+  return { tone: "warn", label: "Little overlap" };
+}
+
+/** Counted facts about this role. Each says what it counts; none is a prediction. */
+function tally(listing, people, match) {
+  const known = match && match.named > 0;
+  const level = known ? overlap(match.have.length, match.named) : null;
+  return h(
+    "div",
+    { class: "tally" },
+    known
+      ? h(
+          "div",
+          { class: `verdict tone-${level.tone}` },
+          ring(match.have.length, match.named, {
+            text: `${match.have.length}/${match.named}`,
+            label: `${match.have.length} of ${match.named} skills in the posting are in your facts`,
+            size: "lg",
+            tone: level.tone,
+          }),
+          h("strong", { class: "with-icon" }, icon(OVERLAP_ICON[level.tone]), level.label),
+          h("span", { class: "muted" }, "of skills named"),
+        )
+      : ring(listing.days_left, LIFETIME, { label: daysLeft(listing.days_left), size: "lg" }),
+    h(
+      "div",
+      { class: "bars" },
+      known
+        ? metricBar("Skills you have", "have", match.have.length, match.named, { tone: level.tone })
+        : null,
+      metricBar("People found", "people", Math.min(people.length, MOST_PEOPLE), MOST_PEOPLE, {
+        tone: people.length >= MOST_PEOPLE ? "strong" : people.length ? "good" : "warn",
+      }),
+      metricBar("Days left here", "time", listing.days_left, LIFETIME, {
+        tone: listing.days_left <= 3 ? "warn" : "strong",
+      }),
+    ),
+  );
+}
+
+function listingHead(listing, now, { marks, onMark, people, match, savers }) {
   return h(
     "header",
     { class: "listing-head" },
-    h("h1", { tabindex: "-1" }, listing.title),
-    h("p", { class: "lead" }, [listing.company, ...listing.locations].join(" · ")),
+    h(
+      "div",
+      { class: "listing-title" },
+      companyMonogram(listing.company, { size: "md" }),
+      h(
+        "div",
+        {},
+        h("p", { class: "eyebrow" }, listing.company),
+        h("h1", { tabindex: "-1" }, listing.title),
+        h(
+          "p",
+          { class: "facts-line" },
+          h("span", {}, icon("place"), listing.locations.join(" \u00b7 ") || "Place not given"),
+          h("span", {}, icon("posted"), postedOrAdded(listing, now)),
+          h(
+            "span",
+            { class: listing.days_left <= 3 ? "urgent tag-live-warn" : "" },
+            icon(listing.days_left <= 3 ? "ending" : "time"),
+            daysLeft(listing.days_left),
+          ),
+          link(listing.url, ["Original posting", icon("external")]),
+        ),
+        h("div", { class: "actions" }, saveToggle(listing, marks, onMark, savers, "head")),
+      ),
+    ),
+    tally(listing, people, match),
+  );
+}
+
+/** Skills named in the posting: the ones in your facts, then the ones that are not. */
+const FACTS_FAILED = Symbol("facts could not be read");
+
+function skillsPanel(match, facts) {
+  if (facts === FACTS_FAILED) {
+    return h(
+      "section",
+      { class: "panel skills", "aria-label": "Skills" },
+      h("h2", { class: "with-icon" }, icon("have"), "Skills in this posting"),
+      h(
+        "p",
+        { class: "muted with-icon", role: "status" },
+        icon("caution"),
+        "Medici could not read Your facts, so it cannot compare skills. Open this role again to retry.",
+      ),
+    );
+  }
+  if (!facts) {
+    return h(
+      "section",
+      { class: "panel skills", "aria-label": "Skills" },
+      h("h2", { class: "with-icon" }, icon("have"), "Skills in this posting"),
+      h(
+        "p",
+        { class: "muted with-icon" },
+        icon("info"),
+        "Add your skills on Your facts to see which ones this posting names.",
+      ),
+      h("a", { href: "#/facts", class: "with-icon" }, icon("facts"), "Your facts"),
+    );
+  }
+  if (match.named === 0) return null;
+  const chips = (skills, tone, mark) =>
+    h(
+      "ul",
+      { class: "chips" },
+      ...skills.map((skill) => h("li", { class: `tag ${tone}` }, icon(mark), skill)),
+    );
+  return h(
+    "section",
+    { class: "panel skills", "aria-label": "Skills" },
+    h("h2", { class: "with-icon" }, icon("have"), "Skills in this posting"),
     h(
       "p",
-      { class: "facts-line" },
-      h("span", {}, postedOrAdded(listing, now)),
-      h("span", { class: listing.days_left <= 2 ? "urgent" : "" }, daysLeft(listing.days_left)),
-      link(listing.url, "Original posting"),
+      { class: "muted with-icon" },
+      icon("info"),
+      `${match.have.length} of ${match.named} skills named in the posting are in your facts.`,
     ),
-    listing.description
-      ? h(
-          "details",
-          {},
-          h("summary", {}, "Job description"),
-          h("p", { class: "prose" }, listing.description),
-        )
-      : null,
+    match.have.length ? h("h3", { class: "with-icon" }, icon("have"), "Matched in your facts") : null,
+    match.have.length ? chips(match.have, "good", "have") : null,
+    match.missing.length ? h("h3", { class: "with-icon" }, icon("lack"), "Missing from your facts") : null,
+    match.missing.length ? chips(match.missing, "warn", "lack") : null,
+    h(
+      "p",
+      { class: "hint" },
+      match.missing.length
+        ? "If you have used one of these, add it on "
+        : "Keep Your facts up to date on ",
+      h("a", { href: "#/facts", class: "with-icon" }, icon("facts"), "Your facts"),
+      match.missing.length ? ". Medici only uses what you enter." : ".",
+    ),
+  );
+}
+
+const STAGE_SEGMENTS = [
+  ["", "Not applied", "lack"],
+  ...STAGES.map(([key, name]) => [key, name, key]),
+];
+
+/** The bar along the bottom: where your application stands. Medici never applies for you. */
+function stageBar(listing, marks, onMark, savers) {
+  const said = h("p", { class: "status", role: "status" });
+  const picker = h("div", { class: "stage-segments", role: "radiogroup", "aria-labelledby": `stage-label-${listing.id}` });
+  const labelId = `stage-label-${listing.id}`;
+
+  function pick(value, { focus = false } = {}) {
+    marks.setStage(listing.id, value || null);
+    onMark?.("stage", listing.id);
+    said.textContent = value ? "Saved on this computer." : "";
+    draw();
+    if (focus) picker.childNodes[STAGE_SEGMENTS.findIndex(([key]) => key === value)]?.focus();
+  }
+
+  // One radio group: Tab reaches the chosen stage, the arrow keys (and Home, End) move the choice.
+  const KEYS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+  function onKey(event) {
+    const current = STAGE_SEGMENTS.findIndex(([key]) => key === (marks.stageOf?.(listing.id) ?? ""));
+    const last = STAGE_SEGMENTS.length - 1;
+    let next = null;
+    if (event.key in KEYS) next = (current + KEYS[event.key] + STAGE_SEGMENTS.length) % STAGE_SEGMENTS.length;
+    if (event.key === "Home") next = 0;
+    if (event.key === "End") next = last;
+    if (next === null) return;
+    event.preventDefault();
+    pick(STAGE_SEGMENTS[next][0], { focus: true });
+  }
+  picker.addEventListener("keydown", onKey);
+
+  function draw() {
+    const current = marks.stageOf?.(listing.id) ?? "";
+    picker.replaceChildren(
+      ...STAGE_SEGMENTS.map(([value, name, iconName]) => {
+        const on = current === value;
+        return h(
+          "button",
+          {
+            type: "button",
+            role: "radio",
+            class: on ? "stage-seg is-on" : "stage-seg",
+            "aria-checked": on ? "true" : "false",
+            tabindex: on ? "0" : "-1",
+            onclick: () => pick(value, { focus: true }),
+          },
+          icon(iconName),
+          name,
+        );
+      }),
+    );
+  }
+
+  draw();
+
+  return h(
+    "div",
+    { class: "stage-bar" },
+    h(
+      "div",
+      {},
+      h("strong", { class: "with-icon" }, icon("applied"), "Ready when you are"),
+      h(
+        "p",
+        { class: "muted with-icon" },
+        icon("lock"),
+        "Copy the drafts and apply on the company's site. Medici never applies for you.",
+      ),
+    ),
+    h("div", { class: "actions" }, saveToggle(listing, marks, onMark, savers, "bar")),
+    h(
+      "div",
+      { class: "stage-picker" },
+      h("p", { id: labelId, class: "stage-picker-label with-icon" }, icon("board"), "Your application"),
+      picker,
+      said,
+    ),
+  );
+}
+
+function descriptionPanel(listing) {
+  if (!listing.description) return null;
+  const preview = listing.description.split("\n").find((line) => line.trim()) ?? "";
+  const clipped = preview.length > 110 ? `${preview.slice(0, 107)}…` : preview;
+  return h(
+    "details",
+    { class: "panel description description-card" },
+    h(
+      "summary",
+      { class: "description-summary" },
+      icon("chevronDown"),
+      icon("resume"),
+      h("span", { class: "summary-text" }, "Job description"),
+      h("span", { class: "description-preview muted" }, clipped),
+    ),
+    h("p", { class: "prose" }, listing.description),
   );
 }
 
@@ -39,6 +317,9 @@ export function mountListing(
     poll = () => wait(3000),
     copy = (text) => navigator.clipboard.writeText(text),
     loadEditor = importEditor,
+    marks = createMarks(),
+    onMark,
+    loadFacts = async () => null,
   },
 ) {
   let alive = true;
@@ -46,7 +327,18 @@ export function mountListing(
   let editor = null;
   let mountEditor = null;
 
-  const back = h("p", { class: "back" }, h("a", { href: "#/" }, "All listings"));
+  const back = h("p", { class: "back" }, h("a", { href: "#/" }, icon("back"), "All listings"));
+  let listing = null;
+  let facts = null;
+  let match = { have: [], missing: [], named: 0 };
+  const head = h("div", { class: "head-slot" });
+  const savers = new Map();
+  const map = h("details", { class: "map", hidden: true });
+
+  function drawHead() {
+    if (!listing) return;
+    head.replaceChildren(listingHead(listing, now(), { marks, onMark, people, match, savers }));
+  }
   const news = h("div", { role: "status" });
   const cards = h("div", { class: "cards" });
   const find = h("button", { type: "button", onclick: research });
@@ -54,8 +346,12 @@ export function mountListing(
 
   function findButton({ busy = false, searched = people.length > 0 } = {}) {
     find.disabled = busy;
-    find.textContent = busy ? "Looking…" : searched ? "Look again" : "Find contacts";
-    find.setAttribute("class", people.length ? "quiet" : "main");
+    find.replaceChildren(
+      icon(searched ? "refresh" : "search"),
+      busy ? "Looking…" : searched ? "Look again" : "Find contacts",
+    );
+    const kind = people.length ? "quiet" : "main";
+    find.setAttribute("class", busy ? `${kind} is-spinning` : kind);
   }
 
   function drawPeople(noteFor = null, note = "") {
@@ -64,7 +360,17 @@ export function mountListing(
       personCard(person, actionsFor(person), { note: person.id === noteFor ? note : "" }),
     ]);
     cards.replaceChildren(...made.map(([, card]) => card.el));
+    drawMap();
+    drawHead();
     made.find(([personId]) => personId === noteFor)?.[1].focus();
+  }
+
+  function drawMap() {
+    map.hidden = people.length === 0;
+    if (map.hidden || !listing) return;
+    const graph = h("div", {});
+    map.replaceChildren(h("summary", {}, icon("map"), "Map of who is who"), graph);
+    mountMindMap(graph, { listing, people });
   }
 
   function actionsFor(person) {
@@ -170,16 +476,46 @@ export function mountListing(
       return;
     }
     mountEditor ??= await loadEditor().catch(() => null);
+    facts = await loadFacts().catch(() => FACTS_FAILED);
     if (!alive) return;
     people = data.people;
+    listing = data.listing;
+    match = matchSkills(listing.description, facts === FACTS_FAILED ? {} : (facts ?? {}));
     findButton();
+    drawHead();
     element.replaceChildren(
       back,
-      listingHead(data.listing, now()),
-      h("div", { class: "section-head" }, h("h2", {}, "People to contact"), find),
-      news,
-      cards,
-      drafts,
+      head,
+      h(
+        "div",
+        { class: "lanes role-layout" },
+        h(
+          "section",
+          { class: "lane lane-people", "aria-label": "People to contact" },
+          h(
+            "div",
+            { class: "section-head" },
+            h(
+              "div",
+              { class: "section-titles" },
+              h("p", { class: "eyebrow with-icon" }, icon("recruiter"), "People to reach"),
+              h("h2", { class: "with-icon" }, icon("people"), "People to contact"),
+            ),
+            find,
+          ),
+          news,
+          cards,
+          map,
+        ),
+        h(
+          "div",
+          { class: "lane" },
+          skillsPanel(match, facts),
+          drafts,
+          descriptionPanel(listing),
+        ),
+      ),
+      stageBar(listing, marks, onMark, savers),
     );
     drawPeople();
     await openEditor(people[0]?.id ?? null);

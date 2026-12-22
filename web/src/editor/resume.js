@@ -1,6 +1,7 @@
 // The resume: sections, entries and bullets to add, edit, reorder and remove, beside its PDF.
 
 import { h, loading } from "../app/dom.js";
+import { icon } from "../app/icons.js";
 import { problemNotice, quietField, saveStatus, warningBox } from "./parts.js";
 import { createSaver, later } from "./saver.js";
 
@@ -56,8 +57,18 @@ const move = (list, from, to) => {
   return true;
 };
 
-function smallButton(label, name, onclick) {
-  return h("button", { type: "button", class: "quiet small", "aria-label": name, onclick }, label);
+function smallButton(label, name, onclick, shape = null) {
+  return h(
+    "button",
+    {
+      type: "button",
+      class: shape ? "quiet small with-icon" : "quiet small",
+      "aria-label": name,
+      onclick,
+    },
+    ...(shape ? [icon(shape)] : []),
+    label,
+  );
 }
 
 /** The editor keeps the content; every change saves it whole, the way the server stores it. */
@@ -71,19 +82,43 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
   let alive = true;
   let previewUrl = null;
   let previewTimer = null;
+  let previewOpen = true;
 
   const frame = h("iframe", { title: "Resume preview", class: "pdf", hidden: true });
   const previewNote = h("div", { class: "preview-note", role: "status" });
-  const downloadStatus = h("p", { class: "status", role: "status" });
-  const download = h("button", { type: "button", class: "quiet", onclick: downloadPdf }, "Download PDF");
+  const downloadStatus = h("p", { class: "status", role: "status", "aria-live": "polite" });
+  const download = h(
+    "button",
+    { type: "button", class: "quiet with-icon", onclick: downloadPdf },
+    icon("download"),
+    "Download PDF",
+  );
+  const togglePreview = h("button", { type: "button", class: "quiet small with-icon", onclick: flipPreview });
   const preview = h(
     "aside",
     { class: "preview", "aria-label": "PDF preview" },
+    h("div", { class: "actions" }, togglePreview),
     previewNote,
     frame,
     h("div", { class: "actions" }, download),
     downloadStatus,
   );
+
+  function syncPreviewVisibility() {
+    frame.hidden = !previewOpen;
+    download.hidden = !previewOpen;
+    download.parentNode.hidden = !previewOpen;
+    preview.classList?.toggle?.("is-collapsed", !previewOpen);
+    togglePreview.replaceChildren(
+      icon("resume"),
+      previewOpen ? "Hide preview" : "Show preview",
+    );
+  }
+
+  function flipPreview() {
+    previewOpen = !previewOpen;
+    syncPreviewVisibility();
+  }
   const status = saveStatus(() => saver.retry());
   const general = warningBox();
   const form = h("div", { class: "resume-form" });
@@ -125,7 +160,8 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
       link.remove();
       setTimeout(() => revokeUrl(url), 60_000);
     } catch (problem) {
-      downloadStatus.textContent = problem.message;
+      downloadStatus.className = "status tone-warn with-icon";
+      downloadStatus.replaceChildren(icon("caution"), problem.message);
     } finally {
       download.disabled = false;
     }
@@ -154,6 +190,7 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
   // --- the form --------------------------------------------------------------------------
 
   function changed() {
+    status.dirty();
     saver.change(structuredClone(content));
   }
 
@@ -202,11 +239,16 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
       "div",
       { class: "bullets" },
       rows,
-      smallButton("Add a bullet", `Add a bullet to ${place}`, () => {
-        entry.bullets.push("");
-        rebuild();
-        findByName(form, `${place}, Bullet ${entry.bullets.length}`)?.focus();
-      }),
+      smallButton(
+        "Add a bullet",
+        `Add a bullet to ${place}`,
+        () => {
+          entry.bullets.push("");
+          rebuild();
+          findByName(form, `${place}, Bullet ${entry.bullets.length}`)?.focus();
+        },
+        "plus",
+      ),
     );
   }
 
@@ -260,12 +302,13 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
         "button",
         {
           type: "button",
-          class: "quiet small",
+          class: "quiet small with-icon",
           onclick: () => {
             content[spec.key].push(blank(spec));
             rebuild(`Remove ${spec.one} ${content[spec.key].length}`);
           },
         },
+        icon("plus"),
         spec.add,
       ),
     );
@@ -295,13 +338,14 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
         "button",
         {
           type: "button",
-          class: "quiet small",
+          class: "quiet small with-icon",
           onclick: () => {
             content.skills.push("");
             rebuild();
             findByName(form, `Skill ${content.skills.length}`)?.focus();
           },
         },
+        icon("plus"),
         "Add a skill",
       ),
     );
@@ -338,6 +382,7 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
       heading,
       h("div", { class: "resume-layout" }, h("div", {}, general.el, form, status.el), preview),
     );
+    syncPreviewVisibility();
     refreshPreview();
   }
 
@@ -354,7 +399,17 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
     el.replaceChildren(
       ...[heading, notice].filter(Boolean),
       h("p", { class: "muted" }, "A one-page resume built only from your own facts."),
-      h("div", { class: "actions" }, h("button", { type: "button", class: "main", onclick: () => create() }, "Draft a resume"), download),
+      h(
+        "div",
+        { class: "actions" },
+        h(
+          "button",
+          { type: "button", class: "main with-icon", onclick: () => create() },
+          icon("resume"),
+          "Draft a resume",
+        ),
+        download,
+      ),
     );
   }
 

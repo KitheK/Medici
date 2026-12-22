@@ -1,20 +1,27 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
+import { createMarks } from "../../src/app/marks.js";
 import { mountListings } from "../../src/listings/listings.js";
 import { mountPaste } from "../../src/listings/paste.js";
 import { fakeApi, listing, NOW, Problem, refresh } from "../support/data.js";
 import { all, button, click, field, fire, installDom, settle, text, type } from "../support/dom.js";
 
 let root;
+let listingsHandle = null;
 beforeEach(() => {
+  listingsHandle?.destroy?.();
+  listingsHandle = null;
   const document = installDom();
   root = document.createElement("div");
   document.body.append(root);
 });
 const poll = async () => {};
-const mount = (api, extra = {}) =>
-  mountListings(root, { api, filters: {}, now: () => NOW, poll, ...extra });
+const mount = (api, extra = {}) => {
+  listingsHandle?.destroy?.();
+  listingsHandle = mountListings(root, { api, filters: {}, now: () => NOW, poll, ...extra });
+  return listingsHandle;
+};
 const rows = () => all(root, "li").map((row) => text(row));
 
 test("each row links to its page and the original, and says when it goes", async () => {
@@ -55,7 +62,8 @@ test("searching and filtering narrow the list, and can be cleared", async () => 
   source.value = "simplify";
   await fire(source, "change");
   assert.equal(rows().length, 0);
-  assert.match(text(root), /No roles match/);
+  assert.match(text(root), /No roles match these filters/);
+  assert.match(text(root), /Active filters:/);
   await click(root, "Clear search and filters");
   assert.equal(rows().length, 2);
   const found = field(root, "Found contacts");
@@ -158,4 +166,68 @@ test("a refused job keeps the text and marks what is missing", async () => {
   assert.match(text(root), /Enter the link/);
   assert.equal(field(root, "Link to the posting").getAttribute("aria-invalid"), "true");
   assert.equal(field(root, "Company").value, "Larkspur Robotics");
+});
+
+function memoryMarks(start = {}) {
+  const data = { ...start };
+  return createMarks({ getItem: (key) => data[key] ?? null, setItem: (key, value) => (data[key] = value) });
+}
+
+test("roles can be saved, shown on their own, and forgotten when they leave", async () => {
+  const { api } = fakeApi({
+    listings: {
+      listings: [listing(), listing({ id: 2, title: "Web co-op" })],
+      refresh: refresh(),
+    },
+  });
+  const marks = memoryMarks({ "medici-saved": "[7]" });
+  mount(api, { marks });
+  await settle();
+  assert.equal(marks.has("saved", 7), false);
+  await click(root, "Save Web co-op");
+  await settle();
+  assert.equal(button(root, "Saved — Web co-op").getAttribute("aria-pressed"), "true");
+  await click(root, "Saved (1)");
+  assert.equal(rows().length, 1);
+  assert.match(rows()[0], /Web co-op/);
+  await click(root, "All (2)");
+  assert.equal(rows().length, 2);
+});
+
+test("saved-only view with nothing saved suggests browsing all roles", async () => {
+  const { api } = fakeApi({
+    listings: { listings: [listing()], refresh: refresh() },
+  });
+  mount(api, { marks: memoryMarks() });
+  await settle();
+  await click(root, "Saved (0)");
+  assert.match(text(root), /No saved roles yet/);
+  await click(root, "Browse all roles");
+  assert.equal(rows().length, 1);
+});
+
+test("clear filters from the summary drops active filters", async () => {
+  const { api } = fakeApi({
+    listings: { listings: [listing(), listing({ id: 2 })], refresh: refresh() },
+  });
+  const filters = { query: "missing" };
+  mount(api, { filters });
+  await settle();
+  assert.match(text(root), /Active filters:/);
+  await click(root, "Clear filters");
+  assert.equal(rows().length, 2);
+});
+
+test("the open role is marked in the list, with its applied mark", async () => {
+  const { api } = fakeApi({
+    listings: { listings: [listing(), listing({ id: 2, title: "Web co-op" })], refresh: refresh() },
+  });
+  const marks = memoryMarks({ "medici-applied": "[2]" });
+  const list = mount(api, { marks });
+  await settle();
+  list.select(2);
+  assert.equal(button(root, "Web co-op").getAttribute("aria-current"), "page");
+  assert.equal(button(root, "Data engineering intern").getAttribute("aria-current"), null);
+  assert.match(rows().find((row) => row.includes("Web co-op")), /Applied/);
+  assert.doesNotMatch(rows().find((row) => row.includes("Data engineering")), /Applied/);
 });

@@ -33,6 +33,7 @@ CSP = "; ".join(
         "script-src 'self'",
         "style-src 'self'",
         "img-src 'self'",
+        "font-src 'self'",
         "connect-src 'self'",
         "frame-src blob:",
         "form-action 'none'",
@@ -54,6 +55,8 @@ PAGE_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
     ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
+    ".png": "image/png",
 }
 _SEGMENT = re.compile(r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*")
 _WRITES = {"POST", "PUT"}
@@ -65,7 +68,7 @@ def page_file(root: Path, path: str) -> Path | None:
         segments = ["index.html"]
     else:
         segments = unquote(path).split("/")[1:]
-        if segments[0] not in {"src", "styles"}:
+        if segments[0] not in {"src", "styles", "assets"}:
             return None
     if not all(_SEGMENT.fullmatch(segment) for segment in segments):
         return None

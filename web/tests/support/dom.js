@@ -55,6 +55,38 @@ class Text extends Node {
   }
 }
 
+function classTokens(el) {
+  return (el.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
+}
+
+function setClassTokens(el, tokens) {
+  if (tokens.length === 0) el.removeAttribute("class");
+  else el.setAttribute("class", tokens.join(" "));
+}
+
+class ClassList {
+  constructor(el) {
+    this.el = el;
+  }
+
+  toggle(name, force) {
+    const tokens = classTokens(this.el);
+    const has = tokens.includes(name);
+    const on = force === undefined ? !has : Boolean(force);
+    const next = on ? (has ? tokens : [...tokens, name]) : tokens.filter((part) => part !== name);
+    setClassTokens(this.el, next);
+    return on;
+  }
+
+  add(name) {
+    this.toggle(name, true);
+  }
+
+  remove(name) {
+    this.toggle(name, false);
+  }
+}
+
 class Element extends Node {
   constructor(document, tag) {
     super(document);
@@ -66,6 +98,15 @@ class Element extends Node {
     this.checked = false;
     this.disabled = false;
     this.hidden = false;
+    this.classList = new ClassList(this);
+  }
+
+  get className() {
+    return this.getAttribute("class") ?? "";
+  }
+
+  set className(value) {
+    setClassTokens(this, String(value).split(/\s+/).filter(Boolean));
   }
 
   setAttribute(name, value) {
@@ -89,12 +130,17 @@ class Element extends Node {
   }
 
   scrollIntoView() {}
+
+  get offsetWidth() {
+    return 1;
+  }
 }
 
 export function installDom() {
   const document = {
     title: "",
     createElement: (tag) => new Element(document, tag),
+    createElementNS: (namespace, tag) => Object.assign(new Element(document, tag), { namespace }),
     createTextNode: (data) => new Text(document, data),
   };
   document.documentElement = new Element(document, "html");

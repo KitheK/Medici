@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
-import { mountListing } from "../../src/review/review.js";
+import { createMarks } from "../../src/app/marks.js";
+import { mountListing, overlap } from "../../src/review/review.js";
 import { detail, fakeApi, listing, NOW, person, Problem } from "../support/data.js";
-import { all, button, click, installDom, settle, text } from "../support/dom.js";
+import { all, button, click, field, fire, installDom, settle, text } from "../support/dom.js";
 
 let root;
 let copied;
@@ -77,7 +78,11 @@ test("copy copies exactly the address", async () => {
   await settle();
   await click(root, "Copy marisol.fennimore@brightloom.example.test");
   assert.deepEqual(copied, ["marisol.fennimore@brightloom.example.test"]);
-  assert.match(text(root), /Copied/);
+  assert.match(text(cards()[0]), /Copied/);
+  assert.ok(all(cards()[0], "svg").length > 0);
+  // The status line says it too, so a screen reader announces it.
+  const said = all(cards()[0], (el) => el.getAttribute("role") === "status").map(text);
+  assert.ok(said.includes("Copied."));
 });
 
 test("an address can be marked as worked and stays labelled unverified", async () => {
@@ -232,4 +237,99 @@ test("server text is shown as text", async () => {
   await settle();
   assert.equal(all(root, "img").length, 0);
   assert.ok(text(root).includes(nasty));
+});
+
+function memoryMarks() {
+  const data = {};
+  return createMarks({ getItem: (key) => data[key] ?? null, setItem: (key, value) => (data[key] = value) });
+}
+
+test("the skills panel counts the posting's skills against your facts, and links to them", async () => {
+  const { api } = fakeApi({
+    listing: detail({
+      listing: { ...listing(), description: "You will use Python, SQL and Docker every day." },
+    }),
+  });
+  mount(api, { loadFacts: async () => ({ tools: ["Python", "SQL"] }), marks: memoryMarks() });
+  await settle();
+  const words = text(root);
+  assert.match(words, /2 of 3 skills named in the posting are in your facts/);
+  assert.match(words, /Matched in your facts Python SQL Missing from your facts Docker/);
+  assert.equal(button(root, "Your facts").getAttribute("href"), "#/facts");
+  assert.doesNotMatch(words, /%/);
+});
+
+test("without your facts, the panel asks for them instead of guessing", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  mount(api, { marks: memoryMarks() });
+  await settle();
+  assert.match(text(root), /Add your skills on Your facts/);
+});
+
+test("the stage bar can save the role beside the stage picker", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  const marks = memoryMarks();
+  mount(api, { marks });
+  await settle();
+  const saves = all(root, (el) => el.tagName === "BUTTON" && text(el) === "Save");
+  assert.equal(saves.length, 2);
+  await fire(saves.at(-1), "click");
+  assert.equal(marks.has("saved", 1), true);
+});
+
+test("the application stage is set from the bar, and Medici says it never applies", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  const marks = memoryMarks();
+  const seen = [];
+  mount(api, { marks, onMark: (kind) => seen.push(kind) });
+  await settle();
+  assert.match(text(root), /Medici never applies for you/);
+  const interviewing = all(
+    root,
+    (el) => el.tagName === "BUTTON" && el.getAttribute("role") === "radio" && text(el).includes("Interviewing"),
+  )[0];
+  await fire(interviewing, "click");
+  assert.equal(marks.stageOf(1), "interviewing");
+  assert.deepEqual(seen, ["stage"]);
+});
+
+test("the overlap tier says how many named skills you have, in three plain words", () => {
+  assert.deepEqual(overlap(3, 4), { tone: "strong", label: "Strong overlap" });
+  assert.deepEqual(overlap(1, 3), { tone: "good", label: "Some overlap" });
+  assert.deepEqual(overlap(1, 5), { tone: "warn", label: "Little overlap" });
+  assert.equal(overlap(0, 0), null);
+});
+
+test("both Save buttons on a role page change together", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  const marks = memoryMarks();
+  mount(api, { marks });
+  await settle();
+  const saves = () => all(root, (el) => el.tagName === "BUTTON" && /\bbookmark-btn\b/.test(el.getAttribute("class") ?? ""));
+  assert.equal(saves().length, 2);
+  await fire(saves()[0], "click");
+  assert.deepEqual(saves().map(text), ["Saved", "Saved"]);
+  await fire(saves()[1], "click");
+  assert.deepEqual(saves().map(text), ["Save", "Save"]);
+  assert.equal(marks.has("saved", 1), false);
+});
+
+test("the stage buttons are one radio group: Tab reaches the chosen one, arrows move it", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  const marks = memoryMarks();
+  mount(api, { marks });
+  await settle();
+  const radios = () => all(root, (el) => el.getAttribute("role") === "radio");
+  const group = all(root, (el) => el.getAttribute("role") === "radiogroup")[0];
+  assert.deepEqual(radios().map((el) => el.getAttribute("tabindex")), ["0", "-1", "-1", "-1", "-1"]);
+  await fire(group, "keydown", { key: "ArrowRight" });
+  assert.equal(marks.stageOf(1), "applied");
+  assert.equal(document.activeElement, radios()[1]);
+  assert.equal(radios()[1].getAttribute("tabindex"), "0");
+  await fire(group, "keydown", { key: "End" });
+  assert.equal(marks.stageOf(1), "closed");
+  await fire(group, "keydown", { key: "ArrowRight" });
+  assert.equal(marks.stageOf(1), null);
+  await fire(group, "keydown", { key: "ArrowLeft" });
+  assert.equal(marks.stageOf(1), "closed");
 });
