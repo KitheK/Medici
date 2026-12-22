@@ -23,7 +23,7 @@ EPICS = {
     "E1": "Feasibility spike", "E2": "Walking skeleton", "E3": "People lane", "E4": "Email step",
     "E5": "Resume engine", "E6": "Saved network", "E7": "Review screen",
     "E8": "Launch checks", "E9": "Batch runner", "E10": "Job listings",
-    "E11": "People search", "E12": "Drafts and editor",
+    "E11": "People search", "E12": "Drafts and editor", "E13": "Production",
 }
 GUIDED_ROOTS = ("src/medici/", "web/src/", "templates/", "migrations/")
 MARKER = "<!-- medici-issue-id: {id} -->"
