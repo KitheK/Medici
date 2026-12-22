@@ -4,6 +4,7 @@ import { dayAndTime, daysLeft, postedOrAdded } from "../app/dates.js";
 import { failed, field, h, link, loading, plural, wait } from "../app/dom.js";
 import { companyMonogram } from "../app/monogram.js";
 import { createMarks, STAGES } from "../app/marks.js";
+import { icon } from "../app/icons.js";
 import { ring } from "../app/ring.js";
 import { filterListings, isNew, ORDERS, placesIn, SOURCES } from "./filter.js";
 
@@ -25,7 +26,7 @@ function listingRow(listing, now, { selected, marks, onMark }) {
       title: saved ? "Saved" : "Save",
       onclick: () => onMark("saved", id),
     },
-    saved ? "\u2605" : "\u2606",
+    icon("star", { filled: saved }),
   );
   const stage = marks.stageOf?.(id) ?? (marks.has("applied", id) ? "applied" : null);
   const left = listing.days_left;
@@ -40,7 +41,7 @@ function listingRow(listing, now, { selected, marks, onMark }) {
       ring(left, LIFETIME, {
         text: String(left),
         label: daysLeft(left),
-        tone: left <= 2 ? "warn" : "accent",
+        tone: left <= 3 ? "warn" : "accent",
       }),
     ),
     h(
@@ -48,21 +49,27 @@ function listingRow(listing, now, { selected, marks, onMark }) {
       {},
       h("a", { href: `#/listing/${id}`, "aria-current": selected ? "page" : null }, title),
     ),
-    h("p", { class: "muted" }, locations.join(" \u00b7 ") || "Place not given"),
+    h("p", { class: "muted with-icon" }, icon("place"), locations.join(" \u00b7 ") || "Place not given"),
+    h(
+      "p",
+      { class: "job-tags" },
+      isNew(listing, now) ? h("span", { class: "tag accent" }, icon("new"), "New") : null,
+      contacts ? h("span", { class: "tag good" }, icon("people"), plural(contacts, "contact")) : null,
+      stage ? h("span", { class: "tag stage" }, icon(stage), STAGE_NAMES[stage]) : null,
+    ),
     h(
       "p",
       { class: "job-meta" },
-      isNew(listing, now) ? h("span", { class: "tag accent" }, "New") : null,
-      contacts ? h("span", { class: "tag good" }, plural(contacts, "contact")) : null,
-      stage ? h("span", { class: "tag stage" }, STAGE_NAMES[stage]) : null,
-      h("span", {}, postedOrAdded(listing, now)),
-      h("span", { class: left <= 2 ? "urgent" : "" }, daysLeft(left)),
-      h("span", {}, SOURCES[source] ?? source),
+      h("span", {}, icon("posted"), postedOrAdded(listing, now)),
+      h("span", { class: left <= 3 ? "urgent" : "" }, icon("time"), daysLeft(left)),
+      h("span", {}, icon("source"), SOURCES[source] ?? source),
     ),
     h(
       "div",
       { class: "job-foot" },
-      link(listing.url, "Original posting", { "aria-label": `Original posting for ${title}` }),
+      link(listing.url, ["Original posting", icon("external")], {
+        "aria-label": `Original posting for ${title}`,
+      }),
       star,
     ),
   );
@@ -88,10 +95,12 @@ export function mountListings(
   const lastRun = h("p", { class: "muted" });
   const since = h("p", { class: "since", hidden: true });
   const news = h("div", { role: "status" });
+  const refreshLabel = h("span", {}, "Refresh now");
   const refreshButton = h(
     "button",
     { type: "button", class: "quiet", onclick: refreshNow },
-    "Refresh now",
+    icon("refresh"),
+    refreshLabel,
   );
   const body = h("div", {});
   const count = h("p", { class: "muted count", role: "status" });
@@ -120,7 +129,7 @@ export function mountListings(
         "div",
         { class: "actions" },
         refreshButton,
-        h("a", { class: "button main", href: "#/add" }, "Paste a job"),
+        h("a", { class: "button main", href: "#/add" }, icon("plus"), "Paste a job"),
       ),
     ),
     news,
@@ -131,7 +140,7 @@ export function mountListings(
 
   function refreshing(running) {
     refreshButton.disabled = running;
-    refreshButton.textContent = running ? "Refreshing…" : "Refresh now";
+    refreshLabel.textContent = running ? "Refreshing…" : "Refresh now";
   }
 
   function showRefresh(state) {
@@ -242,7 +251,7 @@ export function mountListings(
       h(
         "details",
         { class: "more", open: narrowed || null },
-        h("summary", {}, "Filters"),
+        h("summary", {}, icon("filters"), "Filters"),
         h(
           "div",
           { class: "more-body" },

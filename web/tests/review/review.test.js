@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
 import { createMarks } from "../../src/app/marks.js";
-import { mountListing } from "../../src/review/review.js";
+import { mountListing, overlap } from "../../src/review/review.js";
 import { detail, fakeApi, listing, NOW, person, Problem } from "../support/data.js";
 import { all, button, click, field, fire, installDom, settle, text } from "../support/dom.js";
 
@@ -274,4 +274,11 @@ test("the application stage is set from the bar, and Medici says it never applie
   await fire(stage, "change");
   assert.equal(marks.stageOf(1), "interviewing");
   assert.deepEqual(seen, ["stage"]);
+});
+
+test("the overlap tier says how many named skills you have, in three plain words", () => {
+  assert.deepEqual(overlap(3, 4), { tone: "strong", label: "Strong overlap" });
+  assert.deepEqual(overlap(1, 3), { tone: "good", label: "Some overlap" });
+  assert.deepEqual(overlap(1, 5), { tone: "warn", label: "Little overlap" });
+  assert.equal(overlap(0, 0), null);
 });

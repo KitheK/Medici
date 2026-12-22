@@ -1,6 +1,7 @@
 // Pieces the email and resume editors share.
 
 import { field, h } from "../app/dom.js";
+import { icon } from "../app/icons.js";
 
 /** The save line: "Saved", "Saving…", or what went wrong with a way to try again. */
 export function saveStatus(retry) {
@@ -67,5 +68,6 @@ export const copyButton = (label, read, copy, status) =>
         }
       },
     },
+    icon("copy"),
     label,
   );

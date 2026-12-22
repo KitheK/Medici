@@ -1,8 +1,11 @@
 // One person: who they are, the address to try, and the evidence for both.
 
 import { h, link, siteOf } from "../app/dom.js";
+import { icon } from "../app/icons.js";
 
 const CONFIDENCE = { high: "High confidence", medium: "Medium confidence", low: "Low confidence" };
+// The same three colours everywhere: dark for strong, teal for some, vermilion for take care.
+const CONFIDENCE_TONE = { high: "strong", medium: "good", low: "warn" };
 const WHY = {
   recruiter: "Shown because their role suggests they recruit for jobs like this one.",
   team: "Shown because their role looks close to this job's team.",
@@ -42,7 +45,18 @@ function evidence(person) {
   return h(
     "div",
     { class: "evidence" },
-    h("p", {}, WHY[person.label], " ", h("strong", {}, CONFIDENCE[person.confidence]), "."),
+    h(
+      "p",
+      {},
+      WHY[person.label],
+      " ",
+      h(
+        "span",
+        { class: `tag ${CONFIDENCE_TONE[person.confidence] ?? ""}` },
+        icon(person.confidence === "low" ? "caution" : "yes"),
+        CONFIDENCE[person.confidence],
+      ),
+    ),
     h("blockquote", {}, person.excerpt),
     h(
       "p",
@@ -50,9 +64,10 @@ function evidence(person) {
       h(
         "span",
         { class: confirmed ? "tag good" : "tag warn" },
+        icon(confirmed ? "yes" : "caution"),
         confirmed ? "Confirmed on the company's site" : "Not confirmed by the company",
       ),
-      link(person.source_url, `Source: ${siteOf(person.source_url)}`),
+      link(person.source_url, [icon("link"), `Source: ${siteOf(person.source_url)}`]),
     ),
     formatSources(person),
   );
@@ -62,8 +77,13 @@ function evidence(person) {
 export function personCard(person, actions, { note = "" } = {}) {
   const status = h("p", { class: "status", role: "status", tabindex: "-1" }, note);
 
-  function action(label, does, { style = "quiet", name, done = "" } = {}) {
-    const control = h("button", { type: "button", class: style, "aria-label": name }, label);
+  function action(label, does, { style = "quiet", name, done = "", mark = null } = {}) {
+    const control = h(
+      "button",
+      { type: "button", class: style, "aria-label": name },
+      mark ? icon(mark) : null,
+      label,
+    );
     control.addEventListener("click", async () => {
       control.disabled = true;
       try {
@@ -83,31 +103,36 @@ export function personCard(person, actions, { note = "" } = {}) {
       style,
       name: `Copy ${address}`,
       done: "Copied.",
+      mark: "copy",
     });
 
   function guess() {
     if (!person.email) {
       const why = (person.no_guess_reason ?? "there is too little to go on").replace(/\.$/, "");
-      return h("p", { class: "no-guess" }, `No email guess: ${why}.`);
+      return h("p", { class: "no-guess with-icon" }, icon("info"), `No email guess: ${why}.`);
     }
     const worked = person.guess_status === "confirmed";
     const second = worked ? null : person.email_alternate;
     return h(
       "div",
       { class: "email" },
-      h("p", { class: "address" }, breakable(person.email)),
+      h("p", { class: "address with-icon" }, icon("email"), h("span", {}, breakable(person.email))),
       h(
         "p",
         { class: "address-note" },
-        h("span", { class: "tag" }, person.email_label),
-        worked ? h("span", { class: "tag good" }, "You marked this address as working") : null,
+        h("span", { class: "tag warn" }, icon("caution"), person.email_label),
+        worked
+          ? h("span", { class: "tag good" }, icon("yes"), "You marked this address as working")
+          : null,
       ),
       h(
         "div",
         { class: "actions" },
         copy(person.email, "main"),
-        worked ? null : action("This address worked", () => actions.mark("confirmed")),
-        action("Wrong address", () => actions.mark("wrong")),
+        worked
+          ? null
+          : action("This address worked", () => actions.mark("confirmed"), { mark: "yes" }),
+        action("Wrong address", () => actions.mark("wrong"), { mark: "no" }),
       ),
       second
         ? h(
@@ -115,7 +140,7 @@ export function personCard(person, actions, { note = "" } = {}) {
             { class: "second" },
             h("span", {}, "Second option"),
             h("span", { class: "second-address" }, breakable(second)),
-            h("span", { class: "tag" }, person.email_label),
+            h("span", { class: "tag warn" }, icon("caution"), person.email_label),
             copy(second, "quiet small"),
           )
         : null,
@@ -124,7 +149,12 @@ export function personCard(person, actions, { note = "" } = {}) {
 
   function removal() {
     const box = h("div", { class: "removal" });
-    const ask = h("button", { type: "button", class: "quiet small" }, "Remove this person");
+    const ask = h(
+      "button",
+      { type: "button", class: "quiet small" },
+      icon("remove"),
+      "Remove this person",
+    );
     const keep = h("button", { type: "button", class: "quiet small" }, "Keep");
     ask.addEventListener("click", () => {
       box.replaceChildren(
@@ -136,7 +166,7 @@ export function personCard(person, actions, { note = "" } = {}) {
         h(
           "div",
           { class: "actions" },
-          action("Yes, remove", actions.remove, { style: "danger small" }),
+          action("Yes, remove", actions.remove, { style: "danger small", mark: "remove" }),
           keep,
         ),
       );
@@ -154,7 +184,12 @@ export function personCard(person, actions, { note = "" } = {}) {
   const el = h(
     "article",
     { class: recruiter ? "card first" : "card" },
-    h("p", { class: "kind" }, recruiter ? "Suspected recruiter" : "Team member"),
+    h(
+      "p",
+      { class: "kind" },
+      icon(recruiter ? "recruiter" : "people"),
+      recruiter ? "Suspected recruiter" : "Team member",
+    ),
     h("h3", {}, person.name),
     h("p", { class: "role" }, person.role_text),
     guess(),
@@ -171,6 +206,7 @@ export function personCard(person, actions, { note = "" } = {}) {
           "aria-label": `Write to ${person.name}`,
           onclick: actions.write,
         },
+        icon("write"),
         "Write an email",
       ),
       removal(),

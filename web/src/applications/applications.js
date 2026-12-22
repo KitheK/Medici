@@ -4,9 +4,11 @@
 import { daysLeft } from "../app/dates.js";
 import { failed, h, loading, plural } from "../app/dom.js";
 import { createMarks, STAGES } from "../app/marks.js";
+import { icon } from "../app/icons.js";
 import { companyMonogram } from "../app/monogram.js";
 
 const COLUMNS = [["saved", "Saved"], ...STAGES];
+const MARKS = { saved: "star", applied: "applied", interviewing: "interviewing", offer: "offer", closed: "closed" };
 
 function card(listing, marks, redraw) {
   const select = h(
@@ -30,7 +32,12 @@ function card(listing, marks, redraw) {
       h("p", { class: "company" }, listing.company),
     ),
     h("h3", {}, h("a", { href: `#/listing/${listing.id}` }, listing.title)),
-    h("p", { class: listing.days_left <= 2 ? "urgent" : "muted" }, daysLeft(listing.days_left)),
+    h(
+      "p",
+      { class: listing.days_left <= 3 ? "urgent with-icon" : "muted with-icon" },
+      icon("time"),
+      daysLeft(listing.days_left),
+    ),
     select,
   );
 }
@@ -58,7 +65,12 @@ export function mountApplications(element, { api, marks = createMarks(), onChang
         return h(
           "section",
           { class: "column", "aria-label": name },
-          h("h2", {}, name, h("span", { class: "tag" }, String(ids.length))),
+          h(
+            "h2",
+            { class: `stage-${key}` },
+            h("span", { class: "with-icon" }, icon(MARKS[key]), name),
+            h("span", { class: "tag" }, String(ids.length)),
+          ),
           ids.length
             ? h("ul", { class: "app-cards" }, ...ids.map((id) => card(live.get(id), marks, redraw)))
             : h("p", { class: "muted" }, "None"),

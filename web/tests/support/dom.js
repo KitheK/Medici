@@ -95,6 +95,7 @@ export function installDom() {
   const document = {
     title: "",
     createElement: (tag) => new Element(document, tag),
+    createElementNS: (namespace, tag) => Object.assign(new Element(document, tag), { namespace }),
     createTextNode: (data) => new Text(document, data),
   };
   document.documentElement = new Element(document, "html");

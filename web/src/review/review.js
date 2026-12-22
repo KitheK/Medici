@@ -4,6 +4,7 @@ import { daysLeft, postedOrAdded } from "../app/dates.js";
 import { failed, h, link, loading, wait } from "../app/dom.js";
 import { createMarks, STAGES } from "../app/marks.js";
 import { companyMonogram } from "../app/monogram.js";
+import { icon } from "../app/icons.js";
 import { bar, ring } from "../app/ring.js";
 import { matchSkills } from "../app/skills.js";
 import { mountMindMap } from "../map/index.js";
@@ -18,7 +19,7 @@ function saveToggle(listing, marks, onMark) {
   const control = h("button", { type: "button", class: "quiet small" });
   const draw = () => {
     const on = marks.has("saved", listing.id);
-    control.textContent = on ? "Saved" : "Save";
+    control.replaceChildren(icon("star", { filled: on }), on ? "Saved" : "Save");
     control.setAttribute("aria-pressed", on ? "true" : "false");
   };
   control.addEventListener("click", () => {
@@ -30,27 +31,50 @@ function saveToggle(listing, marks, onMark) {
   return control;
 }
 
+/**
+ * How much of what the posting names is in your facts, in three plain words. It describes the
+ * overlap of words, not your chances.
+ */
+export function overlap(have, named) {
+  if (named === 0) return null;
+  const share = have / named;
+  if (share >= 2 / 3) return { tone: "strong", label: "Strong overlap" };
+  if (share >= 1 / 3) return { tone: "good", label: "Some overlap" };
+  return { tone: "warn", label: "Little overlap" };
+}
+
 /** Counted facts about this role. Each says what it counts; none is a prediction. */
 function tally(listing, people, match) {
   const known = match && match.named > 0;
+  const level = known ? overlap(match.have.length, match.named) : null;
   return h(
     "div",
     { class: "tally" },
     known
-      ? ring(match.have.length, match.named, {
-          text: `${match.have.length}/${match.named}`,
-          label: `${match.have.length} of ${match.named} skills in the posting are in your facts`,
-          size: "lg",
-          tone: "good",
-        })
+      ? h(
+          "div",
+          { class: `verdict tone-${level.tone}` },
+          ring(match.have.length, match.named, {
+            text: `${match.have.length}/${match.named}`,
+            label: `${match.have.length} of ${match.named} skills in the posting are in your facts`,
+            size: "lg",
+            tone: level.tone,
+          }),
+          h("strong", {}, level.label),
+          h("span", { class: "muted" }, "of skills named"),
+        )
       : ring(listing.days_left, LIFETIME, { label: daysLeft(listing.days_left), size: "lg" }),
     h(
       "div",
       { class: "bars" },
-      known ? bar("Skills you have", match.have.length, match.named, { tone: "good" }) : null,
-      bar("People found", Math.min(people.length, MOST_PEOPLE), MOST_PEOPLE),
+      known
+        ? bar("Skills you have", match.have.length, match.named, { tone: level.tone })
+        : null,
+      bar("People found", Math.min(people.length, MOST_PEOPLE), MOST_PEOPLE, {
+        tone: people.length >= MOST_PEOPLE ? "strong" : people.length ? "good" : "warn",
+      }),
       bar("Days left here", listing.days_left, LIFETIME, {
-        tone: listing.days_left <= 2 ? "warn" : "accent",
+        tone: listing.days_left <= 3 ? "warn" : "strong",
       }),
     ),
   );
@@ -72,10 +96,15 @@ function listingHead(listing, now, { marks, onMark, people, match }) {
         h(
           "p",
           { class: "facts-line" },
-          h("span", {}, listing.locations.join(" \u00b7 ") || "Place not given"),
-          h("span", {}, postedOrAdded(listing, now)),
-          h("span", { class: listing.days_left <= 2 ? "urgent" : "" }, daysLeft(listing.days_left)),
-          link(listing.url, "Original posting"),
+          h("span", {}, icon("place"), listing.locations.join(" \u00b7 ") || "Place not given"),
+          h("span", {}, icon("posted"), postedOrAdded(listing, now)),
+          h(
+            "span",
+            { class: listing.days_left <= 3 ? "urgent" : "" },
+            icon("time"),
+            daysLeft(listing.days_left),
+          ),
+          link(listing.url, ["Original posting", icon("external")]),
         ),
         h("div", { class: "actions" }, saveToggle(listing, marks, onMark)),
       ),
@@ -91,13 +120,22 @@ function skillsPanel(match, facts) {
       "section",
       { class: "panel skills", "aria-label": "Skills" },
       h("h2", {}, "Skills in this posting"),
-      h("p", { class: "muted" }, "Add your skills on Your facts to see which ones this posting names."),
+      h(
+        "p",
+        { class: "muted with-icon" },
+        icon("info"),
+        "Add your skills on Your facts to see which ones this posting names.",
+      ),
       h("a", { href: "#/facts" }, "Your facts"),
     );
   }
   if (match.named === 0) return null;
-  const chips = (skills, tone) =>
-    h("ul", { class: "chips" }, ...skills.map((skill) => h("li", { class: `tag ${tone}` }, skill)));
+  const chips = (skills, tone, mark) =>
+    h(
+      "ul",
+      { class: "chips" },
+      ...skills.map((skill) => h("li", { class: `tag ${tone}` }, icon(mark), skill)),
+    );
   return h(
     "section",
     { class: "panel skills", "aria-label": "Skills" },
@@ -108,9 +146,9 @@ function skillsPanel(match, facts) {
       `${match.have.length} of ${match.named} skills the posting names are in your facts.`,
     ),
     match.have.length ? h("h3", {}, "In your facts") : null,
-    match.have.length ? chips(match.have, "good") : null,
+    match.have.length ? chips(match.have, "good", "have") : null,
     match.missing.length ? h("h3", {}, "Not in your facts") : null,
-    match.missing.length ? chips(match.missing, "warn") : null,
+    match.missing.length ? chips(match.missing, "warn", "lack") : null,
     match.missing.length
       ? h(
           "p",
@@ -144,7 +182,7 @@ function stageBar(listing, marks, onMark) {
     h(
       "div",
       {},
-      h("strong", {}, "Ready when you are"),
+      h("strong", { class: "with-icon" }, icon("applied"), "Ready when you are"),
       h("p", { class: "muted" }, "Copy the drafts and apply on the company's site. Medici never applies for you."),
     ),
     h(
@@ -176,7 +214,7 @@ export function mountListing(
   let editor = null;
   let mountEditor = null;
 
-  const back = h("p", { class: "back" }, h("a", { href: "#/" }, "All listings"));
+  const back = h("p", { class: "back" }, h("a", { href: "#/" }, icon("back"), "All listings"));
   let listing = null;
   let facts = null;
   let match = { have: [], missing: [], named: 0 };
@@ -194,7 +232,10 @@ export function mountListing(
 
   function findButton({ busy = false, searched = people.length > 0 } = {}) {
     find.disabled = busy;
-    find.textContent = busy ? "Looking…" : searched ? "Look again" : "Find contacts";
+    find.replaceChildren(
+      icon(searched ? "refresh" : "search"),
+      busy ? "Looking…" : searched ? "Look again" : "Find contacts",
+    );
     find.setAttribute("class", people.length ? "quiet" : "main");
   }
 
@@ -213,7 +254,7 @@ export function mountListing(
     map.hidden = people.length === 0;
     if (map.hidden || !listing) return;
     const graph = h("div", {});
-    map.replaceChildren(h("summary", {}, "Map of who is who"), graph);
+    map.replaceChildren(h("summary", {}, icon("map"), "Map of who is who"), graph);
     mountMindMap(graph, { listing, people });
   }
 
@@ -355,7 +396,7 @@ export function mountListing(
             ? h(
                 "details",
                 { class: "panel description" },
-                h("summary", {}, "Job description"),
+                h("summary", {}, icon("resume"), "Job description"),
                 h("p", { class: "prose" }, listing.description),
               )
             : null,

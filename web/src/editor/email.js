@@ -1,6 +1,7 @@
 // The draft email: subject and body, saved as typed. Copy only; Medici never sends anything.
 
 import { field, h, loading } from "../app/dom.js";
+import { icon } from "../app/icons.js";
 import { copyButton, problemNotice, saveStatus, warningBox } from "./parts.js";
 import { createSaver } from "./saver.js";
 
@@ -23,6 +24,7 @@ export function emailEditor({ listingId, personId, people, draft, api, copy, del
     const start = h(
       "button",
       { type: "button", class: "main", onclick: () => create(false) },
+      icon("write"),
       `Draft an email to ${chosen}`,
     );
     el.replaceChildren(...[heading, notice, start].filter(Boolean));

@@ -11,13 +11,13 @@
   --control: #c3c9d4;
   --text: #121520;
   --muted: #586071;
-  --accent: #1d4ed8;
+  --accent: #1e2d4f;
   --on-accent: #ffffff;
-  --accent-soft: #eaf0ff;
+  --accent-soft: #e7ebf3;
   --good: #0f766e;
   --good-soft: #e3f5f1;
-  --warn: #b4410c;
-  --warn-soft: #fdf0e6;
+  --warn: #c2410c;
+  --warn-soft: #fff1e6;
   --bad: #b42318;
   --bad-soft: #fdecea;
   --shadow: 0 1px 2px rgb(18 21 32 / 0.04), 0 8px 24px rgb(18 21 32 / 0.05);
@@ -34,12 +34,12 @@
   --control: #474f5e;
   --text: #f1f3f7;
   --muted: #a3abb9;
-  --accent: #82a6ff;
-  --on-accent: #0b1020;
-  --accent-soft: #1a2647;
+  --accent: #b7c3dc;
+  --on-accent: #0e1117;
+  --accent-soft: #232c3f;
   --good: #4fd1bd;
   --good-soft: #10302c;
-  --warn: #fb9a5c;
+  --warn: #fb923c;
   --warn-soft: #3a2214;
   --bad: #ff9b8f;
   --bad-soft: #3d1c19;
@@ -1357,4 +1357,110 @@ blockquote::after {
   .stage-bar {
     position: static;
   }
+}
+
+/* Icons sit beside words, at the size of the text */
+
+.icon {
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.17em;
+}
+.icon.is-filled {
+  fill: currentColor;
+}
+.with-icon,
+.tag,
+summary,
+nav a,
+.local-chip,
+.kind,
+.back a,
+.outside {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.tag {
+  gap: 0.3em;
+}
+.tag .icon {
+  width: 0.95em;
+  height: 0.95em;
+}
+.outside:has(.icon)::after,
+.back a:has(.icon)::before {
+  content: none;
+}
+.job-meta span,
+.facts-line > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.job-meta .icon,
+.facts-line .icon {
+  color: var(--muted);
+}
+.job-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.job-tags:empty {
+  display: none;
+}
+.star .icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.address.with-icon {
+  align-items: flex-start;
+}
+.address .icon {
+  margin-top: 0.3em;
+  color: var(--muted);
+}
+.kind .icon {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+/* Three colours with one meaning each: dark navy strong, teal some or confirmed, vermilion
+   take care. */
+
+.tone-strong {
+  --fill: var(--accent);
+}
+.tag.strong {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.verdict {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  text-align: center;
+}
+.verdict strong {
+  font-size: 0.8125rem;
+  color: var(--fill);
+}
+.verdict .muted {
+  font-size: 0.72rem;
+}
+.column h2 .icon {
+  color: var(--muted);
+}
+.stage-offer .icon {
+  color: var(--good);
+}
+.stage-closed .icon {
+  color: var(--muted);
 }

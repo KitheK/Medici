@@ -1,6 +1,7 @@
 // The resume: sections, entries and bullets to add, edit, reorder and remove, beside its PDF.
 
 import { h, loading } from "../app/dom.js";
+import { icon } from "../app/icons.js";
 import { problemNotice, quietField, saveStatus, warningBox } from "./parts.js";
 import { createSaver, later } from "./saver.js";
 
@@ -75,7 +76,7 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
   const frame = h("iframe", { title: "Resume preview", class: "pdf", hidden: true });
   const previewNote = h("div", { class: "preview-note", role: "status" });
   const downloadStatus = h("p", { class: "status", role: "status" });
-  const download = h("button", { type: "button", class: "quiet", onclick: downloadPdf }, "Download PDF");
+  const download = h("button", { type: "button", class: "quiet", onclick: downloadPdf }, icon("download"), "Download PDF");
   const preview = h(
     "aside",
     { class: "preview", "aria-label": "PDF preview" },
@@ -354,7 +355,7 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
     el.replaceChildren(
       ...[heading, notice].filter(Boolean),
       h("p", { class: "muted" }, "A one-page resume built only from your own facts."),
-      h("div", { class: "actions" }, h("button", { type: "button", class: "main", onclick: () => create() }, "Draft a resume"), download),
+      h("div", { class: "actions" }, h("button", { type: "button", class: "main", onclick: () => create() }, icon("resume"), "Draft a resume"), download),
     );
   }
 

@@ -8,6 +8,7 @@ import { mountListing } from "../review/review.js";
 import { createApi } from "./api.js";
 import { brand } from "./brand.js";
 import { h } from "./dom.js";
+import { icon } from "./icons.js";
 import { mountFacts } from "./facts.js";
 import { createMarks } from "./marks.js";
 import { applyTheme, loadTheme, saveTheme } from "./theme.js";
@@ -22,11 +23,17 @@ const go = (hash) => {
 
 document.getElementById("brand").replaceWith(brand());
 
+const NAV_ICONS = { "#/": "roles", "#/applications": "board", "#/facts": "facts", "#/privacy": "privacy" };
+for (const tab of document.querySelectorAll("nav a")) {
+  tab.prepend(icon(NAV_ICONS[tab.getAttribute("href")]));
+}
+document.querySelector(".local-chip")?.prepend(icon("lock"));
+
 let theme = loadTheme();
 const themeButton = document.getElementById("theme");
 function showTheme() {
   applyTheme(theme);
-  themeButton.textContent = theme === "dark" ? "Light" : "Dark";
+  themeButton.replaceChildren(icon(theme === "dark" ? "sun" : "moon"), theme === "dark" ? "Light" : "Dark");
   themeButton.setAttribute("aria-label", theme === "dark" ? "Use light colours" : "Use dark colours");
 }
 themeButton.addEventListener("click", () => {
@@ -39,7 +46,7 @@ showTheme();
 const rail = mountListings(document.getElementById("rail"), { api, filters, marks });
 const applicationsLink = document.getElementById("applications-link");
 function marked() {
-  applicationsLink.textContent = `Applications (${marks.count("applied")})`;
+  applicationsLink.replaceChildren(icon("board"), `Applications (${marks.count("applied")})`);
   rail.redraw();
 }
 marked();
@@ -61,27 +68,27 @@ function welcome(element) {
         h(
           "li",
           {},
-          h("strong", {}, "Find the people"),
+          h("strong", { class: "with-icon" }, icon("people"), "Find the people"),
           h("span", {}, "A likely recruiter and two team members, each with where they were found."),
         ),
         h(
           "li",
           {},
-          h("strong", {}, "Check the addresses"),
+          h("strong", { class: "with-icon" }, icon("email"), "Check the addresses"),
           h("span", {}, "Every email is a guess until you mark it as working."),
         ),
         h(
           "li",
           {},
-          h("strong", {}, "Write the drafts"),
+          h("strong", { class: "with-icon" }, icon("write"), "Write the drafts"),
           h("span", {}, "An email and a one-page resume, built only from your facts. You copy them; Medici sends nothing."),
         ),
       ),
       h(
         "p",
         { class: "actions" },
-        h("a", { class: "button main", href: "#/facts" }, "Add your facts"),
-        h("a", { class: "button", href: "#/add" }, "Paste a job"),
+        h("a", { class: "button main", href: "#/facts" }, icon("facts"), "Add your facts"),
+        h("a", { class: "button", href: "#/add" }, icon("plus"), "Paste a job"),
       ),
     ),
   );
