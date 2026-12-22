@@ -3,22 +3,63 @@
 import { field, h } from "../app/dom.js";
 import { icon } from "../app/icons.js";
 
-/** The save line: "Saved", "Saving…", or what went wrong with a way to try again. */
+/** The save line: "Saved", "Saving…", unsaved changes, or what went wrong with a way to try again. */
 export function saveStatus(retry) {
-  const line = h("p", { class: "save-state", role: "status" });
-  const again = h("button", { type: "button", class: "quiet small", onclick: retry }, "Try saving again");
+  const line = h("p", { class: "save-state with-icon", role: "status" });
+  const again = h(
+    "button",
+    { type: "button", class: "quiet small with-icon", onclick: retry },
+    icon("refresh"),
+    "Try saving again",
+  );
   const el = h("div", { class: "save-line" }, line, again);
   again.hidden = true;
+
+  function setLine(classes, ...children) {
+    line.className = classes;
+    line.replaceChildren(...children);
+  }
+
   return {
     el,
+    dirty() {
+      again.hidden = true;
+      setLine("save-state tone-strong with-icon", icon("write"), "Unsaved changes");
+    },
     show(state, detail) {
       again.hidden = state !== "failed";
-      line.classList?.toggle?.("problem", state === "failed");
-      if (state === "saving") line.textContent = "Saving…";
-      if (state === "saved") line.textContent = "Saved";
-      if (state === "failed") {
-        line.textContent = `Not saved. ${detail.message} Your text is still here.`;
+      if (state === "saving") {
+        setLine("save-state with-icon", icon("refresh"), "Saving…");
+      } else if (state === "saved") {
+        setLine("save-state tone-good with-icon", icon("yes"), "Saved");
+      } else if (state === "failed") {
+        setLine(
+          "save-state tone-warn with-icon",
+          icon("caution"),
+          `Not saved. ${detail.message} Your text is still here.`,
+        );
       }
+    },
+  };
+}
+
+/** Copy feedback with icon and tone when it worked. */
+export function copyFeedback(el) {
+  return {
+    copied() {
+      el.className = "status tone-good with-icon";
+      el.replaceChildren(icon("yes"), "Copied.");
+    },
+    failed() {
+      el.className = "status tone-warn with-icon";
+      el.replaceChildren(
+        icon("caution"),
+        "Your browser did not allow copying. Select the text instead.",
+      );
+    },
+    clear() {
+      el.className = "status";
+      el.replaceChildren();
     },
   };
 }
@@ -47,27 +88,29 @@ export function problemNotice(problem) {
   return h(
     "div",
     { class: "notice problem", role: "alert" },
-    h("p", {}, problem.message),
+    h("p", { class: "with-icon" }, icon("caution"), problem.message),
     problem.problems?.length ? h("ul", {}, problem.problems.map((item) => h("li", {}, item))) : null,
     problem.code === "facts_needed" ? h("p", {}, h("a", { href: "#/facts" }, "Add your facts")) : null,
   );
 }
 
-export const copyButton = (label, read, copy, status) =>
-  h(
+export const copyButton = (label, read, copy, status) => {
+  const feedback = typeof status.copied === "function" ? status : copyFeedback(status);
+  return h(
     "button",
     {
       type: "button",
-      class: "quiet",
+      class: "quiet with-icon",
       onclick: async () => {
         try {
           await copy(read());
-          status.textContent = "Copied.";
+          feedback.copied();
         } catch {
-          status.textContent = "Your browser did not allow copying. Select the text instead.";
+          feedback.failed();
         }
       },
     },
     icon("copy"),
     label,
   );
+};

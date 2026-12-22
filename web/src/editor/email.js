@@ -51,10 +51,16 @@ export function emailEditor({ listingId, personId, people, draft, api, copy, del
     const ask = () => {
       const yes = h(
         "button",
-        { type: "button", class: "danger small", onclick: () => create(true) },
+        { type: "button", class: "danger small with-icon", onclick: () => create(true) },
+        icon("yes"),
         "Yes, replace it",
       );
-      const keep = h("button", { type: "button", class: "quiet small", onclick: offer }, "Keep this one");
+      const keep = h(
+        "button",
+        { type: "button", class: "quiet small with-icon", onclick: offer },
+        icon("no"),
+        "Keep this one",
+      );
       box.replaceChildren(
         h("p", {}, `A new draft to ${chosen} takes the place of this one and your edits to it.`),
         h("div", { class: "actions" }, yes, keep),
@@ -62,7 +68,12 @@ export function emailEditor({ listingId, personId, people, draft, api, copy, del
       keep.focus();
     };
     const offer = () => {
-      const swap = h("button", { type: "button", class: "quiet small", onclick: ask }, `Write to ${chosen} instead`);
+      const swap = h(
+        "button",
+        { type: "button", class: "quiet small with-icon", onclick: ask },
+        icon("write"),
+        `Write to ${chosen} instead`,
+      );
       box.replaceChildren(h("p", {}, `This email is to ${to}.`), swap);
     };
     offer();
@@ -86,6 +97,7 @@ export function emailEditor({ listingId, personId, people, draft, api, copy, del
     });
     const changed = (key, input) => () => {
       content[key] = input.value;
+      status.dirty();
       saver.change({ ...content });
     };
     const subject = field({ label: "Subject", value: content.subject });
@@ -94,7 +106,7 @@ export function emailEditor({ listingId, personId, people, draft, api, copy, del
     body.input.addEventListener("input", changed("body", body.input));
     body.row.append(warnings.el);
     fill(current.warnings ?? []);
-    const copied = h("p", { class: "status", role: "status" });
+    const copied = h("p", { class: "status", role: "status", "aria-live": "polite" });
     el.replaceChildren(
       ...[heading, notice].filter(Boolean),
       addressee(content),

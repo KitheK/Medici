@@ -151,8 +151,29 @@ test("copy gives the subject or the email, and nothing can send it", async () =>
   await click(root, "Copy subject");
   await click(root, "Copy email");
   assert.deepEqual(copied, [EMAIL.subject, EMAIL.body]);
+  assert.match(text(root), /Copied\./);
   assert.equal(all(root, (el) => /send/i.test(text(el)) && el.tagName === "BUTTON").length, 0);
   assert.equal(all(root, (el) => /^mailto:/i.test(el.getAttribute("href") ?? "")).length, 0);
+});
+
+test("typing shows unsaved changes before the save finishes", async () => {
+  const { api } = server();
+  mount(api, { delay: 60_000 });
+  await settle();
+  await type(field(root, "Subject"), "—");
+  assert.match(text(root), /Unsaved changes/);
+});
+
+test("resume preview can be hidden and shown again", async () => {
+  const { api } = server();
+  mount(api);
+  await settle();
+  const frame = all(root, "iframe")[0];
+  assert.equal(frame.hidden, false);
+  await click(root, "Hide preview");
+  assert.equal(frame.hidden, true);
+  await click(root, "Show preview");
+  assert.equal(frame.hidden, false);
 });
 
 test("an email can be drafted for the chosen person", async () => {
