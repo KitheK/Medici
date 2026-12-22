@@ -1416,8 +1416,8 @@
         "Keeps only open Canadian roles posted in the last 14 days; US-only roles such as Ontario, CA are dropped",
         "The same role in both lists has one listing key"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
