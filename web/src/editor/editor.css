@@ -217,3 +217,57 @@
     padding: 0.65rem;
   }
 }
+/* --- Changed bullets, side by side (web/src/resume/approval.js) --------------------------- */
+
+.approval-list {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.approval-row {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+}
+
+.approval-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+
+@media (max-width: 640px) {
+  .approval-pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+.approval-side {
+  border-left: 3px solid var(--line);
+  padding-left: 0.75rem;
+}
+
+.approval-side.is-draft {
+  border-left-color: var(--accent);
+}
+
+.approval-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 0 0.25rem;
+}
+
+.approval-state {
+  margin: 0 0 0 0.5rem;
+  align-self: center;
+}
+
+.approval-count {
+  color: var(--muted);
+}

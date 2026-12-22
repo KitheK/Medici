@@ -885,15 +885,17 @@
         "web/package-lock.json",
         "web/tsconfig.json",
         "web/*.config.*",
-        "web/AGENTS.md"
+        "web/AGENTS.md",
+        "web/src/editor/**",
+        "web/tests/editor/**"
       ],
       "acceptance": [
         "$ npm test --prefix web",
         "Changed bullets shown side by side; user accepts or rejects each"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
-      "notes": ""
+      "notes": "Files widened 2026-12-23: the screen has to sit between a new draft and the resume editor, so web/src/editor/resume.js sends each new draft through it. Done by Claude Code at the owner's request, so Cursor reviews it."
     },
     {
       "id": "E5-6",
