@@ -19,6 +19,7 @@ from medici.model.client import ModelError
 from medici.posting.models import Posting
 from medici.resume.schema.facts import UserFacts
 from medici.resume.schema.validate import ValidationError
+from medici.store.identity import has_words
 
 ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/api/listings", "list_listings"),
@@ -426,7 +427,8 @@ def _opt_out_fields(body: Any) -> tuple[str, str, str | None]:
     wrong = [
         field
         for field, value in (("name", name), ("company", company))
-        if not isinstance(value, str) or not value.strip()
+        # Words, not just characters: punctuation alone names nobody.
+        if not isinstance(value, str) or not has_words(value)
     ]
     if email is not None and not (isinstance(email, str) and _ADDRESS.fullmatch(email.strip())):
         wrong.append("email")

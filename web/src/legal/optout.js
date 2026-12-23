@@ -48,7 +48,7 @@ export function mountOptOut(element, { api }) {
       for (const { input } of Object.values(fields)) input.value = "";
       // The confirmation never repeats who it was.
       status.textContent =
-        "Recorded. Medici will not suggest this person again, and has removed them from every listing.";
+        "Recorded. Medici will not suggest this person again, and removed any matching entries from your listings.";
     } catch (problem) {
       const wrong = Object.keys(fields).filter((name) => problem.fields?.[name]);
       // A field's own message says it; the status line would only repeat it.

@@ -44,6 +44,8 @@ def test_the_email_is_optional(client, researched):
         ({"company": COMPANY}, "name"),
         ({"name": "   ", "company": COMPANY}, "name"),
         ({"name": 7, "company": COMPANY}, "name"),
+        ({"name": "!!!", "company": COMPANY}, "name"),
+        ({"name": NAME, "company": "-- ."}, "company"),
         ({"name": NAME}, "company"),
         ({"name": NAME, "company": " "}, "company"),
         ({"name": NAME, "company": COMPANY, "email": "not an address"}, "email"),
