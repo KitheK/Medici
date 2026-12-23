@@ -965,8 +965,8 @@
         "$ pytest tests/network -q",
         "Nothing saves without a click; delete and export work"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
