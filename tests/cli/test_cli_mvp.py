@@ -356,3 +356,30 @@ def test_by_default_the_resume_goes_where_git_ignores_it(tmp_path, capsys, stand
         ["git", "check-ignore", "-q", "data/resumes/resume.pdf"], cwd=repo, check=False
     )
     assert ignored.returncode == 0  # .gitignore keeps /data/ out of the repository
+
+
+def test_a_real_run_may_read_the_postings_own_domain_and_no_other():
+    """``Fetcher()`` alone allows only test hosts, so a real posting would never be read."""
+    from types import SimpleNamespace
+
+    from medici.cli import __main__ as cli_main
+    from medici.fetch import NotAllowed
+
+    made = []
+
+    class Recording(cli_main.Fetcher):
+        def __init__(self, **kwargs):
+            made.append(kwargs)
+            super().__init__(**kwargs)
+
+    args = SimpleNamespace(facts=None, out=Path("."), database=None)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(cli_main, "Fetcher", Recording)
+        patch.setattr(cli_main.AnthropicModelClient, "from_env", staticmethod(lambda: None))
+        patch.setattr(cli_main, "opt_out_database", lambda path: Path(":memory:"))
+        patch.setenv(SUPPRESSION_KEY_ENV, KEY)
+        with cli_main.default_stages(args) as stages:
+            fetcher = stages.fetcher_for("careers.realcompany.example")
+    assert made[-1] == {"company_hosts": frozenset({"careers.realcompany.example"})}
+    with pytest.raises(NotAllowed):
+        fetcher.get("https://elsewhere.example/team/")

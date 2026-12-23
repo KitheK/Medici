@@ -81,6 +81,8 @@ def default_stages(args: argparse.Namespace) -> Iterator[Stages]:
         yield Stages(
             client=client,
             fetcher=Fetcher(),
+            # The posting names the company's domain; only that site may be read.
+            fetcher_for=lambda domain: Fetcher(company_hosts=frozenset({domain})),
             choose_people=choose_people,
             is_person_suppressed=partial(is_person_suppressed, conn, key=key),
             guess_email=partial(guess_email, mx_lookup=lookup_mx),

@@ -53,6 +53,9 @@ class Stages:
     is_person_suppressed: Callable[[PersonKey], bool] | None = None
     # medici.email guess_email with mx_lookup already bound: (name, domain, pages)
     guess_email: Callable[[str, str, Sequence[Page]], Any] | None = None
+    # A fetcher allowed to read the posting's own domain, once it is known (as in
+    # ``medici.research.run``). None: use ``fetcher`` as given.
+    fetcher_for: Callable[[str], Fetcher] | None = None
     # writes the resume PDF and returns the path to show, or "not made (why)"
     make_resume: Callable[[Posting], str] | None = None
 
@@ -71,7 +74,8 @@ class _SkipRecorder:
 
 
 def _read_pages(domain: str, stages: Stages) -> Sequence[Page]:
-    fetcher = _SkipRecorder(stages.fetcher)
+    base = stages.fetcher_for(domain) if stages.fetcher_for is not None else stages.fetcher
+    fetcher = _SkipRecorder(base)
     try:
         pages = stages.crawl(stages.start_url_for(domain), fetcher)
     except NotAllowed:
