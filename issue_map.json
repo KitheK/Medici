@@ -1184,7 +1184,14 @@
         "web/package-lock.json",
         "web/tsconfig.json",
         "web/*.config.*",
-        "web/AGENTS.md"
+        "web/AGENTS.md",
+        "web/src/review/review.js",
+        "web/src/app/main.js",
+        "web/src/app/api.js",
+        "src/medici/api/service.py",
+        "src/medici/api/stages.py",
+        "src/medici/api/demo.py",
+        "tests/api/test_opt_out_request.py"
       ],
       "acceptance": [
         "$ npm test --prefix web",
@@ -1192,7 +1199,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": ""
+      "notes": "Scope widened before the code PR: the review screen (web/src/review/review.js) carries the footer links the acceptance asks for; web/src/app/main.js routes #/opt-out; an opt-out by email, profile link or name plus company needs POST /api/opt-out, which serves medici.optout.routes (parse_opt_out_body, handle_opt_out) through service.py, stages.py and the demo stages, tested in tests/api/test_opt_out_request.py; web/src/app/api.js gains its client call. Notice wording stays a draft until E0-2."
     },
     {
       "id": "E8-3",
