@@ -122,6 +122,23 @@ def test_prose_that_starts_with_a_command_word_is_not_run(tmp_path):
     assert len(im.command_checks(prose)) == 1
 
 
+def test_other_programs_are_found_the_way_the_shell_finds_them(monkeypatch):
+    # On Windows npm is npm.cmd, which subprocess does not find by the bare name "npm".
+    found = {"npm": r"C:\node\npm.CMD"}
+    monkeypatch.setattr(im.shutil, "which", found.get)
+    checks = im.command_checks(issue("E5-5", acceptance=["$ npm test --prefix web"]))
+    assert checks == [[r"C:\node\npm.CMD", "test", "--prefix", "web"]]
+
+
+def test_a_program_that_is_not_installed_is_refused_plainly(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(im.shutil, "which", lambda _name: None)
+    p = write(tmp_path, mapof(issue("E5-5", acceptance=["$ npm test --prefix web"])))
+    before = p.read_text()
+    assert im.complete(p, "E5-5") == 1
+    assert "npm is not installed or not on PATH" in capsys.readouterr().out
+    assert p.read_text() == before
+
+
 def test_complete_refuses_issue_with_no_command_check(tmp_path):
     p = write(tmp_path, mapof(issue("E2-1", acceptance=["looks fine to me"])))
     assert im.complete(p, "E2-1") == 2
