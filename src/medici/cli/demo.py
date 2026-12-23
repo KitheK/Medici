@@ -25,7 +25,8 @@ from medici.store.suppression import suppression_key_from_env
 
 BANNER = (
     "DEMO: invented people, a local test site and a fake model. Nothing here is real.\n"
-    "The test site runs only during this command, so its source links stop working afterwards."
+    "The test site runs only during this command, so its source links stop working afterwards.\n"
+    "Its opt-out list is empty unless you pass --database."
 )
 
 _FIXTURES = Path(__file__).resolve().parents[3] / "fixtures"

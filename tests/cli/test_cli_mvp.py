@@ -21,6 +21,9 @@ from medici.resume.compile.compiler import CompileError, count_pages, find_engin
 from medici.store.db import connect, init_schema
 from medici.store.suppression import SUPPRESSION_KEY_ENV
 
+# These start the fixture site on this computer, so they run with the integration tests too.
+pytestmark = pytest.mark.integration
+
 POSTINGS = Path(__file__).resolve().parents[2] / "fixtures" / "postings"
 POSTING = POSTINGS / "02_reliability_engineer.txt"
 KEY = "test-only-suppression-key-32-bytes-min!!"
@@ -113,6 +116,7 @@ def test_an_opt_out_by_address_alone_is_honoured_too(tmp_path, capsys, monkeypat
     guessed = re.search(r"^\d+\. (.+?) \(.*?Email: (\S+@\S+) \(unverified", before, re.M | re.S)
     assert guessed, before
     name, address = guessed.groups()
+    assert "Address format from: https://brightloom.example.test/team/" in before
 
     database = tmp_path / "medici.db"
     conn = connect(str(database))
@@ -201,15 +205,13 @@ def test_an_address_the_page_shows_is_checked_even_without_a_guess(
     assert _people(after)
 
 
-def test_an_opted_out_name_is_masked_in_anyone_elses_excerpt():
-    from medici.cli.review import OPTED_OUT_MASK, Stages, run_review
+def _review_of(excerpts: dict[str, str], opted_out):
+    """run_review on one page holding these excerpts, with ``opted_out(PersonKey)`` as the list."""
+    from medici.cli.review import Stages, run_review
     from medici.fetch import Page
     from medici.model import FakeModelClient
 
-    page = (
-        "Tobias Wrenfield Senior Engineer, mentored by Marisol Quenby "
-        "(marisol.quenby@brightloom.example.test). Marisol Quenby Technical Recruiter"
-    )
+    page = " ".join(excerpts.values())
     replies = [
         {
             "company": "Brightloom Robotics",
@@ -220,17 +222,8 @@ def test_an_opted_out_name_is_masked_in_anyone_elses_excerpt():
         },
         {
             "contacts": [
-                {
-                    "name": "Tobias Wrenfield",
-                    "role_text": "Senior Engineer",
-                    "excerpt": "Tobias Wrenfield Senior Engineer, mentored by Marisol Quenby "
-                    "(marisol.quenby@brightloom.example.test)",
-                },
-                {
-                    "name": "Marisol Quenby",
-                    "role_text": "Technical Recruiter",
-                    "excerpt": "Marisol Quenby Technical Recruiter",
-                },
+                {"name": name, "role_text": "Engineer", "excerpt": excerpt}
+                for name, excerpt in excerpts.items()
             ]
         },
     ]
@@ -239,18 +232,37 @@ def test_an_opted_out_name_is_masked_in_anyone_elses_excerpt():
         def get(self, url):
             return Page(page, url, 0.0)
 
-    review = run_review(
-        "Engineer at Brightloom Robotics, brightloom.example.test",
-        Stages(
-            client=FakeModelClient(replies),
-            fetcher=OnePage(),
-            is_person_suppressed=lambda who: who.name == "Marisol Quenby",
-        ),
+    stages = Stages(
+        client=FakeModelClient(replies), fetcher=OnePage(), is_person_suppressed=opted_out
     )
+    return run_review("Engineer at Brightloom Robotics, brightloom.example.test", stages)
+
+
+MARISOL_ADDRESS = "marisol.quenby@brightloom.example.test"
+EXCERPTS = {
+    "Marisol Quenby": f"Marisol Quenby Technical Recruiter, {MARISOL_ADDRESS}.",
+    "Tobias Wrenfield": "Tobias Wrenfield Senior Engineer, mentored by Marisol Quenby.",
+    "Dov Harkness": "Dov Harkness Engineering Manager; ask Quenby about hiring.",
+    "Pilar Oakhaven": f"Pilar Oakhaven Designer; intros via {MARISOL_ADDRESS}.",
+    "Ines Calderbrook": "Ines Calderbrook Software Engineer, Fleet Software.",
+}
+
+
+@pytest.mark.parametrize(
+    "opted_out",
+    [
+        lambda who: who.name == "Marisol Quenby",  # by name and company
+        lambda who: (who.email or "").lower() == MARISOL_ADDRESS,  # by address alone
+    ],
+    ids=["by-name", "by-address"],
+)
+def test_nobody_whose_excerpt_names_an_opted_out_person_is_shown(opted_out):
+    """Excerpts stay exact, so a person quoting the opted-out one, by full name, surname or
+    address, is dropped rather than shown with words cut out."""
+    review = _review_of(EXCERPTS, opted_out)
+    assert [p.contact.name for p in review.people] == ["Ines Calderbrook"]
     shown = repr(review.people)
-    assert [p.contact.name for p in review.people] == ["Tobias Wrenfield"]
-    assert "Marisol" not in shown and "marisol.quenby@" not in shown
-    assert OPTED_OUT_MASK in review.people[0].contact.excerpt
+    assert "Quenby" not in shown and "marisol" not in shown.lower()
 
 
 def test_a_database_that_does_not_exist_is_refused_not_created(tmp_path, capsys, monkeypatch):
