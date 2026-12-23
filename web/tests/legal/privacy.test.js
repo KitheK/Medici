@@ -17,6 +17,7 @@ test("the notice states the real rules: 14 days, removal everywhere, nothing sen
   assert.match(words, /deleted 14 days after Medici adds it/);
   assert.match(words, /removed from every listing/);
   assert.match(words, /never sends an email, a message or a connection request/);
+  // The 30 and 180 day rules belong to a contacts store the app does not use yet.
   assert.doesNotMatch(words, /30 days|180 days/);
 });
 
@@ -25,4 +26,31 @@ test("privacy sections pair icons with their headings", () => {
   assert.ok(all(root, "svg").length >= 5);
   assert.match(text(root), /What is kept, and for how long/);
   assert.match(text(root), /What Medici never does/);
+});
+
+test("the notice says plainly that it is a draft awaiting legal review", () => {
+  mountPrivacy(root);
+  assert.match(text(root), /Draft — awaiting legal review \(E0-2\)/);
+});
+
+test("the notice says what leaves this computer", () => {
+  mountPrivacy(root);
+  const words = text(root);
+  assert.match(words, /public web pages/);
+  assert.match(words, /robots\.txt/);
+  assert.match(words, /Anthropic/);
+  assert.match(words, /never contacts a mail server/);
+});
+
+test("the notice says the opt-out list keeps keyed hashes, never the addresses", () => {
+  mountPrivacy(root);
+  const words = text(root);
+  assert.match(words, /keyed hash/);
+  assert.match(words, /not the name, company or email itself/);
+});
+
+test("the notice links to the opt-out page", () => {
+  mountPrivacy(root);
+  const links = all(root, (el) => el.tagName === "A").map((a) => a.getAttribute("href"));
+  assert.ok(links.includes("#/opt-out"));
 });

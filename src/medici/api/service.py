@@ -19,6 +19,7 @@ from medici.model.client import ModelError
 from medici.posting.models import Posting
 from medici.resume.schema.facts import UserFacts
 from medici.resume.schema.validate import ValidationError
+from medici.store.identity import has_words
 
 ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/api/listings", "list_listings"),
@@ -32,6 +33,7 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/api/listings/{id}/resume.pdf", "resume_pdf"),
     ("POST", "/api/people/{id}/guess", "mark_guess"),
     ("POST", "/api/people/{id}/opt-out", "opt_out"),
+    ("POST", "/api/opt-out", "opt_out_request"),
     ("GET", "/api/facts", "get_facts"),
     ("PUT", "/api/facts", "save_facts"),
     ("GET", "/api/refresh", "refresh_state"),
@@ -278,6 +280,15 @@ class Service:
             self._stages.opt_out(conn, person, listing.raw.company)
         return Answer(200, {"removed": True})
 
+    def _opt_out_request(self, body: Any) -> Answer:
+        """Someone asked not to be contacted. The answer never repeats who it was."""
+        if self._stages.opt_out_request is None:
+            raise not_available("Recording an opt-out")
+        name, company, email = _opt_out_fields(body)
+        with self._stages.connect() as conn:
+            self._stages.opt_out_request(conn, name, company, email)
+        return Answer(200, {"recorded": True})
+
     # --- drafts ----------------------------------------------------------------------------
 
     def _create_email(self, listing_id: int, body: Any) -> Answer:
@@ -392,6 +403,39 @@ class Service:
 def _sentence(error: Exception) -> str:
     text = str(error).strip() or "The PDF could not be made."
     return text[0].upper() + text[1:] + ("" if text.endswith(".") else ".")
+
+
+# A whole address and nothing else: a profile link is refused, because research never checks one.
+_ADDRESS = re.compile(r"[^@\s/:]+@[^@\s/:]+\.[^@\s/:]+")
+_OPT_OUT_MESSAGES = {
+    "name": "Enter their name.",
+    "company": "Enter the company, as the role lists it.",
+    "email": "Enter an email address, or leave this empty.",
+}
+
+
+def _opt_out_fields(body: Any) -> tuple[str, str, str | None]:
+    """Name, company and optional email of an opt-out. Messages never quote what was sent.
+
+    Name and company are what research checks before it suggests anyone, so both are required.
+    """
+    if not isinstance(body, dict):
+        raise ApiError(422, "invalid", "Send the opt-out as an object.")
+    name, company, email = body.get("name"), body.get("company"), body.get("email")
+    if isinstance(email, str) and not email.strip():
+        email = None
+    wrong = [
+        field
+        for field, value in (("name", name), ("company", company))
+        # Words, not just characters: punctuation alone names nobody.
+        if not isinstance(value, str) or not has_words(value)
+    ]
+    if email is not None and not (isinstance(email, str) and _ADDRESS.fullmatch(email.strip())):
+        wrong.append("email")
+    if wrong:
+        message = _OPT_OUT_MESSAGES[wrong[0]]
+        raise ApiError(422, "invalid", message, {f: _OPT_OUT_MESSAGES[f] for f in wrong})
+    return name.strip(), company.strip(), email.strip() if email else None
 
 
 def _posting(listing: Any) -> Posting:
