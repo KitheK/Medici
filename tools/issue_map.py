@@ -13,6 +13,7 @@ import argparse
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -129,6 +130,10 @@ def command_checks(issue: dict) -> list[list[str]]:
                 argv = [sys.executable, "-m", "pytest", *argv[1:]]
             elif argv[0] in {"python", "python3"}:
                 argv[0] = sys.executable
+            else:
+                # Found as the shell would find it: on Windows npm is npm.cmd, which
+                # subprocess does not find by the bare name.
+                argv[0] = shutil.which(argv[0]) or argv[0]
             cmds.append(argv)
     return cmds
 
@@ -151,6 +156,9 @@ def complete(path: Path, issue_id: str, cwd: Path | None = None) -> int:
         print(f"refused: {issue_id} has no command-style acceptance check to run")
         return 2
     for argv in cmds:
+        if not (Path(argv[0]).is_file() or shutil.which(argv[0])):
+            print(f"refused: {argv[0]} is not installed or not on PATH; passes stays false")
+            return 1
         print("running:", " ".join(argv))
         if subprocess.run(argv, cwd=cwd or Path(path).parent).returncode != 0:
             print(f"refused: acceptance check failed for {issue_id}; passes stays false")
