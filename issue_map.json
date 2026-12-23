@@ -1255,8 +1255,8 @@
         "$ pytest tests/batch -q",
         "100 fixture postings processed at 1 request per second per host; stops at the cap"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
