@@ -177,6 +177,8 @@ def main(
             stream.reconfigure(errors="replace")  # an old Windows console cannot print every name
     try:
         text = _read_posting(args.posting_file)
+        if args.demo and args.facts is not None:
+            raise ReviewError("--demo uses invented facts, so it cannot take --facts.")
         if args.demo:
             print(BANNER + "\n", flush=True)
             with demo_stages(text, out_dir=args.out, database=args.database) as stages:

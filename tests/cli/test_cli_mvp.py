@@ -459,3 +459,13 @@ def test_accents_and_soft_hyphens_do_not_hide_a_name(written):
         lambda who: (who.name or "") == "José Ortega",
     )
     assert [p.contact.name for p in review.people] == ["Ines Calderbrook"]
+
+
+def test_the_demo_refuses_your_own_facts_rather_than_ignoring_them(tmp_path, capsys):
+    from medici.cli.__main__ import main
+
+    facts = tmp_path / "mine.json"
+    facts.write_text("{}", encoding="utf-8")
+    posting = POSTINGS / "02_reliability_engineer.txt"
+    assert main(["review", "--demo", "--facts", str(facts), str(posting)]) == 1
+    assert "cannot take --facts" in capsys.readouterr().err
