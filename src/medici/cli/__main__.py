@@ -11,6 +11,7 @@ import argparse
 import ipaddress
 import json
 import os
+import re
 import sys
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -74,6 +75,11 @@ def company_fetcher(domain: str) -> Fetcher:
     except ValueError:
         pass
     else:
+        raise ReviewError(
+            "The posting names an IP address, not a company domain, so it is not read."
+        )
+    last = host.rsplit(".", 1)[-1]
+    if last.isdigit() or re.fullmatch(r"0x[0-9a-f]+", last):  # 127.1, 0x7f.1: an address
         raise ReviewError(
             "The posting names an IP address, not a company domain, so it is not read."
         )

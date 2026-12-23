@@ -7,6 +7,7 @@ finished stage is plugged in by passing it, not by editing the pipeline.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from http.client import HTTPException
@@ -114,6 +115,17 @@ def _opt_out_check(posting: Posting, stages: Stages) -> Callable[[Contact], bool
     return is_suppressed
 
 
+def _fold(text: str) -> str:
+    """For matching names: no case, no accents, no invisible characters such as soft hyphens."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    kept = "".join(
+        ch
+        for ch in decomposed
+        if not unicodedata.combining(ch) and not unicodedata.category(ch).startswith("C")
+    )
+    return kept.casefold()
+
+
 def _names_someone_opted_out(
     person: CardPerson, opted_out: Sequence[Contact], posting: Posting, stages: Stages
 ) -> bool:
@@ -121,10 +133,10 @@ def _names_someone_opted_out(
     by surname, or by an address that is theirs or is on the opt-out list. Excerpts stay exact,
     so such a person is dropped rather than shown with words cut out."""
     text = f"{person.contact.excerpt} {person.contact.role_text}"
-    folded = text.casefold()
+    folded = _fold(text)
     for contact in opted_out:
-        words = re.findall(r"\w+", contact.name.casefold())
-        for needle in {contact.name.casefold().strip(), *(words[-1:] if len(words) > 1 else [])}:
+        words = re.findall(r"\w+", _fold(contact.name))
+        for needle in {_fold(contact.name).strip(), *(words[-1:] if len(words) > 1 else [])}:
             if len(needle) >= 3 and re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", folded):
                 return True
     theirs = {
@@ -136,6 +148,22 @@ def _names_someone_opted_out(
             return True
         if check is not None and check(PersonKey(company=company, email=address)):
             return True
+    if check is None:
+        return False
+    # Someone the model did not list may still be named here: ask about every run of two or
+    # three capitalised words, as a name would be written.
+    own = _fold(person.contact.name)
+    shown = unicodedata.normalize("NFC", text.replace("\u00ad", ""))
+    for sentence in re.split(r"[^\w\s'-]+", shown):
+        words = sentence.split()
+        for start in range(len(words)):
+            for size in (2, 3):
+                run = words[start : start + size]
+                if len(run) < size or not all(w[:1].isupper() for w in run):
+                    continue
+                name = " ".join(run)
+                if _fold(name) != own and check(PersonKey(name=name, company=company)):
+                    return True
     return False
 
 

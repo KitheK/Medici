@@ -393,6 +393,9 @@ def test_a_real_run_may_read_the_postings_own_domain_and_no_other():
     "domain",
     [
         "127.0.0.1",
+        "127.1",
+        "0x7f.1",
+        "10.0.0.1.",
         "169.254.169.254",
         "[::1]",
         "localhost",
@@ -427,5 +430,32 @@ def test_an_address_with_accents_is_checked_too():
             "Ines Calderbrook": "Ines Calderbrook Software Engineer, Fleet Software.",
         },
         lambda who: (who.email or "") == "josé.ortega@brightloom.example.test",
+    )
+    assert [p.contact.name for p in review.people] == ["Ines Calderbrook"]
+
+
+def test_a_name_the_model_did_not_list_is_still_caught():
+    """Only Tobias is extracted; his excerpt names Marisol, who opted out by name."""
+    review = _review_of(
+        {
+            "Tobias Wrenfield": "Tobias Wrenfield Senior Engineer, mentored by Marisol Quenby.",
+            "Ines Calderbrook": "Ines Calderbrook Software Engineer, Fleet Software.",
+        },
+        lambda who: who.name == "Marisol Quenby",
+    )
+    assert [p.contact.name for p in review.people] == ["Ines Calderbrook"]
+
+
+@pytest.mark.parametrize(
+    "written", ["Jose Ortega", "Jos\u00e9 Ortega", "Jose\u0301 Ortega", "Jo\u00adse Ortega"]
+)
+def test_accents_and_soft_hyphens_do_not_hide_a_name(written):
+    review = _review_of(
+        {
+            "José Ortega": "José Ortega Recruiter.",
+            "Tobias Wrenfield": f"Tobias Wrenfield Engineer, works with {written}.",
+            "Ines Calderbrook": "Ines Calderbrook Software Engineer, Fleet Software.",
+        },
+        lambda who: (who.name or "") == "José Ortega",
     )
     assert [p.contact.name for p in review.people] == ["Ines Calderbrook"]
