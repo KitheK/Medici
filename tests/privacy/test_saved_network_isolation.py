@@ -26,7 +26,13 @@ from medici.network.save import (
     list_saved,
     save_on_click,
 )
-from medici.network.verify import CHECKS_TABLE, is_stale, list_stale, reverify_saved
+from medici.network.verify import (
+    CHECKS_TABLE,
+    is_stale,
+    list_stale,
+    reverify_saved,
+    stale_since,
+)
 from medici.optout.service import PersonKey, opt_out, opt_out_person
 from medici.store.contacts import SuppressedContactError, get_contact
 from medici.store.db import connect, init_schema
@@ -209,6 +215,17 @@ def test_a_stale_mark_belongs_to_one_user_only(conn):
     assert not is_stale(conn, owner_id=A, contact_id=theirs.id), "A must not read B's mark"
 
 
+def test_user_b_never_reads_user_a_stale_mark(conn):
+    mine = _save(conn, MARISOL, A)
+
+    reverify_saved(conn, _GoneFetcher(), owner_id=A, now=NOW + timedelta(days=1))
+
+    assert stale_since(conn, owner_id=A, contact_id=mine.id) == NOW + timedelta(days=1)
+    assert stale_since(conn, owner_id=B, contact_id=mine.id) is None
+    assert not is_stale(conn, owner_id=B, contact_id=mine.id)
+    assert list_stale(conn, owner_id=B, now=NOW) == []
+
+
 # --- A suppression hit clears both lists --------------------------------------------------------
 
 
@@ -266,9 +283,29 @@ def test_a_recheck_cannot_bring_back_an_opted_out_person(conn):
     later = NOW + timedelta(days=7)
 
     for owner in (A, B):
-        report = reverify_saved(conn, _Fetcher(), owner_id=owner, now=later)
+        fetcher = _Fetcher()
+        report = reverify_saved(conn, fetcher, owner_id=owner, now=later)
         assert report.verified == ()
+        assert fetcher.calls == [], "nothing is left to re-check"
         assert list_saved(conn, owner_id=owner, now=later) == []
+
+
+def test_an_opt_out_during_a_recheck_is_not_undone_by_it(conn):
+    mine = _save(conn, MARISOL, A)
+    theirs = _save(conn, MARISOL, B)
+
+    class _OptOutMidway(_Fetcher):
+        def get(self, url: str) -> Page:
+            opt_out(conn, MARISOL_EMAIL, key=KEY)
+            return super().get(url)
+
+    later = NOW + timedelta(days=7)
+    reverify_saved(conn, _OptOutMidway(), owner_id=A, now=later)
+
+    assert get_contact(conn, mine.id, owner_id=A) is None
+    assert get_contact(conn, theirs.id, owner_id=B) is None
+    assert list_saved(conn, owner_id=A, now=later) == list_saved(conn, owner_id=B, now=later) == []
+    assert conn.execute(f"SELECT COUNT(*) FROM {CHECKS_TABLE}").fetchone()[0] == 0
 
 
 def test_an_opt_out_clears_both_users_stale_lists(conn):
