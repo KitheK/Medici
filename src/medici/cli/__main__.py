@@ -1,29 +1,79 @@
-"""``python -m medici.cli review <posting-file>``: print a review card. Nothing is ever sent."""
+"""``python -m medici.cli review <posting-file>``: print a review card and make a resume PDF.
+
+One command joins every stage: read the posting, read the company's page, rank at most three
+people, check the opt-out list (before and after the address guess), guess each address, and
+write a one-page resume from the user's facts. Nothing is ever sent.
+"""
 
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
 from medici.cli.card import format_card
 from medici.cli.demo import BANNER, demo_stages
+from medici.cli.resume import resume_maker
 from medici.cli.review import ReviewError, Stages, run_review
+from medici.email.label import guess_email
+from medici.email.mx import lookup_mx
 from medici.fetch import Fetcher
 from medici.model import ModelError
 from medici.model.anthropic_client import AnthropicModelClient
+from medici.optout.service import is_person_suppressed
+from medici.resume.schema.facts import UserFacts
+from medici.scoring.score import choose_people
+from medici.store.db import connect, init_schema
+from medici.store.suppression import suppression_key_from_env
+
+# The app's database, where its opt-out list lives (as in ``medici.api.__main__``).
+DATABASE_ENV = "MEDICI_DB"
+DEFAULT_DATABASE = Path("data") / "medici.db"
+NO_FACTS = "not made (pass --facts with your facts file to make one)"
 
 
-def default_stages() -> Stages:
-    """Stages for a normal run. They never fall back to fixtures or the fake model."""
+def _read_facts(path: Path) -> UserFacts:
+    try:
+        return UserFacts.from_dict(json.loads(path.read_text(encoding="utf-8-sig")))
+    except (OSError, ValueError, TypeError, KeyError):
+        raise ReviewError("The facts file could not be read as Medici facts JSON.") from None
+
+
+@contextmanager
+def default_stages(args: argparse.Namespace) -> Iterator[Stages]:
+    """Stages for a normal run. They never fall back to fixtures or the fake model, and never
+    show anyone without checking the opt-out list."""
     try:
         client = AnthropicModelClient.from_env()
     except ModelError:
         raise ReviewError(
             "No model is set up. Set ANTHROPIC_API_KEY, or add --demo to see an invented example."
         ) from None
-    return Stages(client=client, fetcher=Fetcher())
+    try:
+        key = suppression_key_from_env()
+    except RuntimeError as error:
+        raise ReviewError(f"{error}, to check the opt-out list. Nobody was shown.") from None
+    facts = _read_facts(args.facts) if args.facts else None
+    database = args.database or Path(os.environ.get(DATABASE_ENV) or DEFAULT_DATABASE)
+    database.parent.mkdir(parents=True, exist_ok=True)
+    conn = connect(str(database))
+    try:
+        init_schema(conn)
+        yield Stages(
+            client=client,
+            fetcher=Fetcher(),
+            choose_people=choose_people,
+            is_person_suppressed=partial(is_person_suppressed, conn, key=key),
+            guess_email=partial(guess_email, mx_lookup=lookup_mx),
+            make_resume=resume_maker(facts, client, args.out) if facts else lambda _p: NO_FACTS,
+        )
+    finally:
+        conn.close()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -31,6 +81,17 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     review = commands.add_parser("review", help="print a review card for one job posting")
     review.add_argument("posting_file", type=Path, help="text file holding the job posting")
+    review.add_argument(
+        "--facts", type=Path, help="your facts JSON, for the resume (the app's Your facts page)"
+    )
+    review.add_argument(
+        "--out", type=Path, default=Path("."), help="folder for the resume PDF (default: here)"
+    )
+    review.add_argument(
+        "--database",
+        type=Path,
+        help=f"database holding the opt-out list (default: ${DATABASE_ENV} or {DEFAULT_DATABASE})",
+    )
     review.add_argument(
         "--demo",
         action="store_true",
@@ -50,7 +111,7 @@ def _read_posting(path: Path) -> str:
 
 
 def main(
-    argv: Sequence[str] | None = None, *, make_stages: Callable[[], Stages] = default_stages
+    argv: Sequence[str] | None = None, *, make_stages: Callable[[], Stages] | None = None
 ) -> int:
     args = build_parser().parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
@@ -60,10 +121,13 @@ def main(
         text = _read_posting(args.posting_file)
         if args.demo:
             print(BANNER + "\n", flush=True)
-            with demo_stages(text) as stages:
+            with demo_stages(text, out_dir=args.out, database=args.database) as stages:
                 card = format_card(run_review(text, stages))
-        else:
+        elif make_stages is not None:
             card = format_card(run_review(text, make_stages()))
+        else:
+            with default_stages(args) as stages:
+                card = format_card(run_review(text, stages))
     except ReviewError as err:
         print(f"medici: {err}", file=sys.stderr)
         return 1

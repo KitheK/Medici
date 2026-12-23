@@ -17,6 +17,7 @@ from medici.fetch import Fetcher, NotAllowed, Page, Skipped
 from medici.fetch.fetcher import ResponseTooLarge, TooManyRedirects
 from medici.model import ModelClient, ModelError, TransportError
 from medici.posting import Posting, parse_posting
+from medici.store.identity import PersonKey
 
 MAX_PEOPLE = 3
 MAX_PER_LABEL = {"recruiter": 1, "team": 2}
@@ -45,9 +46,12 @@ class Stages:
     # medici.scoring.score.choose_people; items have .contact, .label and .confidence
     choose_people: Callable[..., Sequence[Any]] | None = None
     is_suppressed: Callable[[Contact], bool] | None = None
+    # medici.optout.service.is_person_suppressed on the user's database, key bound. Asked with
+    # the name and the posting's company, and again with the guessed address.
+    is_person_suppressed: Callable[[PersonKey], bool] | None = None
     # medici.email guess_email with mx_lookup already bound: (name, domain, pages)
     guess_email: Callable[[str, str, Sequence[Page]], Any] | None = None
-    # writes the resume PDF and returns the path to show
+    # writes the resume PDF and returns the path to show, or "not made (why)"
     make_resume: Callable[[Posting], str] | None = None
 
 
@@ -83,8 +87,25 @@ def _read_pages(domain: str, stages: Stages) -> Sequence[Page]:
     raise ReviewError("No company page could be read.")
 
 
-def _choose(posting: Posting, contacts: list[Contact], stages: Stages) -> list[CardPerson]:
-    is_suppressed = stages.is_suppressed or (lambda contact: False)
+def _opt_out_check(posting: Posting, stages: Stages) -> Callable[[Contact], bool]:
+    company = posting.company or ""
+
+    def is_suppressed(contact: Contact) -> bool:
+        if stages.is_suppressed is not None and stages.is_suppressed(contact):
+            return True
+        if stages.is_person_suppressed is None:
+            return False
+        return stages.is_person_suppressed(PersonKey(name=contact.name, company=company))
+
+    return is_suppressed
+
+
+def _choose(
+    posting: Posting,
+    contacts: list[Contact],
+    stages: Stages,
+    is_suppressed: Callable[[Contact], bool],
+) -> list[CardPerson]:
     if stages.choose_people is None:
         people = [CardPerson(c) for c in contacts]
     else:
@@ -106,6 +127,15 @@ def _choose(posting: Posting, contacts: list[Contact], stages: Stages) -> list[C
     return kept
 
 
+def _address_opted_out(person: CardPerson, posting: Posting, stages: Stages) -> bool:
+    """Checked again with the guessed address: someone may have opted out by email alone."""
+    address = getattr(person.email, "address", None)
+    if not address or stages.is_person_suppressed is None:
+        return False
+    who = PersonKey(name=person.contact.name, company=posting.company or "", email=address)
+    return stages.is_person_suppressed(who)
+
+
 def run_review(text: str, stages: Stages) -> Review:
     """Run every stage, or raise ``ReviewError`` with a message for the user."""
     try:
@@ -122,9 +152,7 @@ def run_review(text: str, stages: Stages) -> Review:
     except ModelError:
         raise ReviewError("The model did not return a usable answer. Try again.") from None
 
-    people = _choose(posting, contacts, stages)
-    if not people:
-        raise ReviewError("No contacts found that can be shown with a source.")
+    people = _choose(posting, contacts, stages, _opt_out_check(posting, stages))
     if stages.guess_email is not None:
         people = [
             CardPerson(
@@ -135,10 +163,13 @@ def run_review(text: str, stages: Stages) -> Review:
             )
             for p in people
         ]
+        people = [p for p in people if not _address_opted_out(p, posting, stages)]
+    if not people:
+        raise ReviewError("No contacts found that can be shown with a source.")
     return Review(
         posting=posting,
         people=tuple(people),
         ranked=stages.choose_people is not None,
-        optouts_checked=stages.is_suppressed is not None,
+        optouts_checked=stages.is_suppressed is not None or stages.is_person_suppressed is not None,
         resume_path=stages.make_resume(posting) if stages.make_resume is not None else None,
     )
