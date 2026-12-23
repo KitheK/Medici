@@ -1,11 +1,15 @@
 """A money cap on model and web search use, enforced before each call.
 
-Every call is checked against what it could cost at most, before it is made, so the cap is never
-passed. After the call it is charged what it is estimated to have cost. A call that fails is
-charged its worst case: it may have been billed.
+Every call is checked, before it is made, against an estimate of what it could cost at most, and
+refused if that would pass the cap. After the call it is charged an estimate of what it cost. A
+call that fails is charged its estimated worst case: it may have been billed.
 
-The model and search clients do not report the tokens they used, so tokens are estimated from
-characters, on the high side. Costs are estimates too, at list prices.
+The cap holds against these estimates, not against the bill. The model and search clients do not
+report the tokens they use, so tokens are estimated from characters, and some billed tokens are
+not seen at all: thinking, a first attempt the client retried, and search results resent when a
+search pauses and continues. Text that packs more tokens per character (CJK, for one) is
+underestimated, and prices are those for prompts up to 100,000 tokens. Until the clients report
+real usage (``src/medici/model``), set the cap with room to spare.
 
 A ``Budget`` belongs to whoever pays. It is a plain object: keep one per person and start it from
 what that person has already spent (``spent=``) to cap their use over a month.
@@ -31,11 +35,13 @@ MODEL_ATTEMPTS = 2
 SEARCH_MAX_TOKENS = 16_000
 # Newer tokenizers count about one token for every three characters of English, or fewer.
 CHARS_PER_TOKEN = 3
+# The web search client's system prompt and tool definition, sent with every search.
+SEARCH_OVERHEAD_TOKENS = 200
 _MILLION = Decimal(1_000_000)
 
 
 def estimate_tokens(text: str) -> int:
-    """Tokens ``text`` is likely to take, rounded up. An estimate on the high side."""
+    """Tokens ``text`` is likely to take, rounded up. High for English, low for CJK text."""
     return math.ceil(len(text) / CHARS_PER_TOKEN)
 
 
@@ -158,7 +164,7 @@ class MeteredSearch:
 
     def search(self, prompt: str, *, max_searches: int) -> SearchAnswer:
         prices = self._budget.prices
-        sent = estimate_tokens(prompt)
+        sent = SEARCH_OVERHEAD_TOKENS + estimate_tokens(prompt)
 
         def tokens_in(searches: int) -> int:
             return sent + searches * prices.search_input_tokens

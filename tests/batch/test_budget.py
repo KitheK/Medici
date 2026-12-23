@@ -131,7 +131,7 @@ def test_a_failed_search_is_charged_its_worst_case():
     assert budget.spent.searches == 2
 
 
-def test_the_cap_is_never_passed():
+def test_the_estimated_spend_never_passes_the_cap():
     budget = Budget("0.12", prices=PRICES)
     client = MeteredClient(FakeModelClient([{"ok": True}] * 1000), budget)
     calls = 0

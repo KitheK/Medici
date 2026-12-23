@@ -10,7 +10,7 @@ import pytest
 from batch_fixture import HOSTS, NOW, PEOPLE, OneSearch, Rig, database
 
 from medici.batch.budget import Budget
-from medici.batch.runner import OptOutCheckFailed, run_batch
+from medici.batch.runner import FetcherPool, OptOutCheckFailed, run_batch
 from medici.fetch.ratelimit import DEFAULT_INTERVAL
 from medici.listings.store import list_people
 from medici.logging.safe import EMAIL
@@ -247,3 +247,31 @@ def test_a_batch_logs_no_names_or_addresses(batch, caplog, capsys):
     for name in PEOPLE:
         assert name not in text and name.split()[-1] not in text
     assert f"listing={ids[0]}" in text  # ids are logged
+
+
+def test_batches_given_one_pool_keep_the_limit_between_them(batch):
+    conn, ids = batch
+    rig = Rig()
+    pool = FetcherPool(rig.make_fetcher)
+    for part in (ids[:10], ids[10:20]):
+        run_batch(
+            conn,
+            part,
+            now=NOW,
+            budget=Budget(PLENTY),
+            make_tools=rig.make_tools,
+            pool=pool,
+            clock=rig.clock,
+        )
+    assert len(rig.fetchers) == len(HOSTS)  # the second batch made no new fetcher
+    for times in rig.transport.times().values():
+        assert min(_gaps(times)) >= SECOND
+
+
+def test_a_domain_written_differently_is_still_one_host():
+    rig = Rig()
+    pool = FetcherPool(rig.make_fetcher)
+    one = pool.for_domain(HOSTS[0])
+    assert pool.for_domain(HOSTS[0].upper() + ".") is one
+    assert pool.for_domain(f" {HOSTS[0]} ") is one
+    assert rig.fetchers == [frozenset({HOSTS[0]})]

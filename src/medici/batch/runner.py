@@ -3,12 +3,14 @@
 Each listing runs through ``research_listing``, with the same opt-out checks and privacy rules as
 a single run. The batch adds three things:
 
-- One fetcher per company domain, kept for the whole batch. A fetcher only reaches the hosts it
-  is given, and its rate limiter spaces requests to each host one second apart, so listings at
-  the same company share that one limit.
-- A budget: every model call and web search is checked against the cap before it is made. When
-  the next call might pass the cap the listing in progress stops before anything is saved for
-  it, and the listings after it are skipped.
+- One fetcher per company domain, from a ``FetcherPool``. A fetcher only reaches the hosts it is
+  given, and its rate limiter spaces requests to each host one second apart, so listings at the
+  same company share that one limit. Each batch gets its own pool unless it is given one: pass
+  the same pool to batches that may run back to back, so the limit carries over between them.
+  (Batches do not run concurrently: a pool is not thread-safe.)
+- A budget: every model call and web search is checked against the cap, as estimated, before it
+  is made (see ``medici.batch.budget``). When the next call might pass the cap the listing in
+  progress stops before anything is saved for it, and the listings after it are skipped.
 - A record per listing of what it used and how long it took, for the run report.
 
 A listing that is gone or whose model or search call fails is recorded as failed and the batch
@@ -71,7 +73,7 @@ def _default_fetcher(hosts: frozenset[str]) -> Fetcher:
     return Fetcher(company_hosts=hosts)
 
 
-class _Fetchers:
+class FetcherPool:
     """One fetcher per company domain, made when first needed."""
 
     def __init__(self, make: MakeFetcher) -> None:
@@ -79,7 +81,7 @@ class _Fetchers:
         self._made: dict[str, Fetcher] = {}
 
     def for_domain(self, domain: str | None) -> Fetcher:
-        key = (domain or "").strip().lower()
+        key = (domain or "").strip().lower().rstrip(".")
         if key not in self._made:
             self._made[key] = self._make(frozenset({key}) if key else frozenset())
         return self._made[key]
@@ -113,14 +115,16 @@ def run_batch(
     budget: Budget,
     make_tools: MakeTools = tools_from_env,
     make_fetcher: MakeFetcher = _default_fetcher,
+    pool: FetcherPool | None = None,
     clock: Callable[[], float] = time.monotonic,
 ) -> BatchResult:
     """Research each listing once, in the order given, until done or the budget runs out.
 
     ``make_tools`` builds a listing's tools (a fresh web search client each time: one allows
-    five searches); the batch replaces its fetcher with the shared one for the listing's domain.
+    five searches); the batch replaces its fetcher with the shared one for the listing's domain,
+    from ``pool`` (made with ``make_fetcher``) or, when no pool is given, a new one.
     """
-    fetchers = _Fetchers(make_fetcher)
+    fetchers = pool if pool is not None else FetcherPool(make_fetcher)
     runs: list[ListingRun] = []
     stopped: Literal["budget"] | None = None
     for listing_id in dict.fromkeys(listing_ids):
@@ -160,7 +164,7 @@ def _run_one(
     now: datetime,
     budget: Budget,
     make_tools: MakeTools,
-    fetchers: _Fetchers,
+    fetchers: FetcherPool,
     clock: Callable[[], float],
 ) -> ListingRun:
     started, before = clock(), budget.spent
