@@ -1024,8 +1024,8 @@
         "$ pytest tests/network tests/privacy -q",
         "User B never sees user A's saved contact; a suppression hit clears both lists"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
