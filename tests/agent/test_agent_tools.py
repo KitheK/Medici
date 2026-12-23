@@ -113,7 +113,8 @@ def test_fetch_extract_and_score_find_people_without_saving_them(store):
 
     chosen = tools["score_contacts"].run({"listing_id": ids[0]})["people"]
     assert 0 < len(chosen) <= 3
-    assert [p["label"] for p in chosen].count("recruiter") <= 1
+    assert [p["label"] for p in chosen].count("suspected recruiter") <= 1
+    assert {p["label"] for p in chosen} <= {"suspected recruiter", "suspected team member"}
     assert all(p["source_url"] and p["excerpt"] for p in chosen)
 
     assert list_people(conn, ids[0], now=NOW) == []  # nothing was saved
@@ -241,7 +242,8 @@ def test_the_approval_names_the_listing_by_title_and_company(store):
     tools["research_listing"].run({"listing_id": ids[0]})
     tools["research_listings"].run({"listing_ids": [ids[0], 999]})
     assert f"{ids[0]}: Software Engineering Intern 0 at {COMPANY}" in asked[0].what
-    assert "$100 left" in asked[0].what
+    assert "Budget left: $100." in asked[0].what
+    assert "suspected" in asked[0].what and "not confirmed" in asked[0].what
     assert "999: no live listing" in asked[1].what
 
 
@@ -267,3 +269,27 @@ def test_extract_leaves_out_people_who_opted_out(store):
     assert tools["extract_contacts"].run({"listing_id": ids[0]})["contacts"] < every
     chosen = tools["score_contacts"].run({"listing_id": ids[0]})["people"]
     assert not {p["name"] for p in chosen} & set(PEOPLE[:3])
+
+
+def test_research_on_a_listing_that_is_gone_is_refused_before_anyone_is_asked(store):
+    conn, _ids = store
+    asked: list[SaveRequest] = []
+    tools = _tools(conn, Rig(), approve=lambda r: asked.append(r) or True)
+    with pytest.raises(ToolError):
+        tools["research_listing"].run({"listing_id": 999})
+    assert asked == []
+
+
+def test_with_no_approver_nothing_is_saved(store):
+    conn, ids = store
+    rig = Rig()
+    tools = build_tools(
+        conn,
+        now=NOW,
+        budget=Budget(PLENTY),
+        make_tools=rig.make_tools,
+        pool=FetcherPool(rig.make_fetcher),
+        client=rig.model,
+    )
+    assert tools["research_listing"].run({"listing_id": ids[0]})["status"] == "declined"
+    assert list_people(conn, ids[0], now=NOW) == []

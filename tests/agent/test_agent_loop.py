@@ -313,3 +313,9 @@ def test_a_research_call_stopped_by_the_cap_ends_the_run(store):
     run = run_agent("Research", planner, _tools(conn, rig, lambda _r: True, budget=Budget("0.001")))
     assert run.steps[0].result["status"] == "stopped"
     assert run.stopped == "budget" and len(run.steps) == 1
+
+
+def test_the_model_planner_is_told_the_labels_and_guesses_are_not_facts():
+    client = FakeModelClient([{"tool": "finish", "arguments_json": "{}", "summary": "ok"}])
+    ModelPlanner(client, {}, budget=Budget(PLENTY)).next("Look", [])
+    assert "suspected" in client.prompts[0] and "unverified" in client.prompts[0]

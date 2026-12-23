@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any
 
-from medici.agent.pause import Approver, guarded
+from medici.agent.pause import Approver, deny_all, guarded
 from medici.batch.budget import Budget, MeteredClient
 from medici.batch.runner import SHARED_POOL, FetcherPool, MakeTools, run_batch
 from medici.contacts import Contact, extract_contacts
@@ -32,6 +32,7 @@ from medici.scoring.score import choose_people
 from medici.store.identity import PersonKey
 
 SAVING_TOOLS = frozenset({"research_listing", "research_listings"})
+_ROLE = {"recruiter": "recruiter", "team": "team member"}
 MAX_LISTINGS_PER_CALL = 100
 
 Result = dict[str, Any]
@@ -112,7 +113,7 @@ def build_tools(
     *,
     now: datetime,
     budget: Budget,
-    approve: Approver,
+    approve: Approver = deny_all,
     make_tools: MakeTools = tools_from_env,
     pool: FetcherPool | None = None,
     client: ModelClient | None = None,
@@ -226,25 +227,37 @@ def _score(session: _Session) -> Tool:
         chosen = choose_people(posting, session.contacts[listing_id], is_suppressed=suppressed)
         return {
             "people": [
-                {**asdict(scored.contact), "label": scored.label, "confidence": scored.confidence}
+                {
+                    **asdict(scored.contact),
+                    # A guess from the role text, never a fact: say so wherever it is shown.
+                    "label": f"suspected {_ROLE[scored.label]}",
+                    "confidence": scored.confidence,
+                }
                 for scored in chosen
             ]
         }
 
     return Tool(
         name="score_contacts",
-        description="Choose at most one recruiter and two team members from the extracted "
-        "contacts, leaving out anyone who opted out. Saves nothing.",
+        description="Choose at most one suspected recruiter and two suspected team members from "
+        "the extracted contacts, leaving out anyone who opted out. Labels are guesses from role "
+        "text, not facts. Saves nothing.",
         input_schema=_listing_schema(),
         run=run,
     )
 
 
-def _named(session: _Session, listing_id: int) -> str:
-    """A listing as the person approving knows it: id, title and company. Never a person."""
+def _named(session: _Session, listing_id: int, *, strict: bool = False) -> str:
+    """A listing as the person approving knows it: id, title and company. Never a person.
+
+    ``strict`` refuses a listing that is gone; otherwise it is named as gone and the batch
+    records it as failed.
+    """
     try:
         posting = session.posting(listing_id)
     except ToolError:
+        if strict:
+            raise
         return f"{listing_id}: no live listing"
     title, company = posting.title or "untitled", posting.company or "an unnamed company"
     return f"{listing_id}: {title} at {company}"
@@ -278,9 +291,10 @@ def _research_one(session: _Session) -> Tool:
         run=run,
         saves=True,
         describe=lambda args: (
-            f"Research listing {_named(session, args['listing_id'])} and save at most three "
-            "people for it (one recruiter, two team members), each with an unverified email "
-            f"guess, within the budget (${_left(session)} left)."
+            f"Research listing {_named(session, args['listing_id'], strict=True)} and save at "
+            "most three people for it (a suspected recruiter and two suspected team members), "
+            "each with an unverified email guess, in place of any it has that you have not "
+            f"confirmed. Budget left: ${_left(session)}."
         ),
     )
 
@@ -316,8 +330,9 @@ def _research_many(session: _Session) -> Tool:
         ids = listing_ids(args)
         named = "; ".join(_named(session, listing_id) for listing_id in ids)
         return (
-            f"Research {len(ids)} listings ({named}) and save at most three people for each, "
-            f"within the budget (${_left(session)} left)."
+            f"Research {len(ids)} listings ({named}) and save at most three people for each "
+            "(suspected recruiters and team members, with unverified email guesses), in place "
+            f"of any they have that you have not confirmed. Budget left: ${_left(session)}."
         )
 
     return Tool(
