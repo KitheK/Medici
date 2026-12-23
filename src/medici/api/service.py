@@ -345,6 +345,7 @@ class Service:
         with self._stages.connect() as conn:
             self._live(conn, listing_id)
             content = self._store.get_draft(conn, listing_id, "resume")
+            facts = self._store.get_facts(conn)
         if content is None:
             raise ApiError(404, "not_found", "There is no resume for this listing yet.")
         resume = self._stages.resume
@@ -355,7 +356,8 @@ class Service:
         except ValueError as error:
             raise ApiError(422, "resume_unfinished", _sentence(error)) from None
         try:
-            return Answer(200, pdf=resume.edited_pdf(doc))
+            # The heading is the user's own name and details, from their facts only.
+            return Answer(200, pdf=resume.edited_pdf(doc, facts.contact if facts else None))
         except resume.page_limit_error as error:
             raise ApiError(422, "too_long", _sentence(error)) from None
         except resume.pdf_error as error:
@@ -368,14 +370,14 @@ class Service:
         store = self._store
         with self._stages.connect() as conn:
             facts = store.get_facts(conn)
-        return Answer(200, {"facts": facts.to_dict() if facts else None})
+        return Answer(200, {"facts": facts.to_dict(with_contact=True) if facts else None})
 
     def _save_facts(self, body: Any) -> Answer:
         store = self._store
         facts = UserFacts.from_dict(schemas.parse_facts(body))
         with self._stages.connect() as conn:
             store.save_facts(conn, facts)
-        return Answer(200, {"facts": facts.to_dict()})
+        return Answer(200, {"facts": facts.to_dict(with_contact=True)})
 
     def _refresh_state(self, _body: Any) -> Answer:
         return Answer(200, {"refresh": self.refresher.state()})

@@ -1,6 +1,7 @@
 %-------------------------
 % Jake's-format resume shell (no personal data).
-% Renderer fills @@MEDICI_*@@ macros from validated resume JSON.
+% Renderer fills @@MEDICI_*@@ macros: the heading from the user's own facts, the rest from
+% validated resume JSON. A section with nothing in it is left out.
 %-------------------------
 \documentclass[letterpaper,11pt]{article}
 
@@ -14,6 +15,8 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{fancyhdr}
 \usepackage[english]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage{tabularx}
 \input{glyphtounicode}
 
@@ -70,12 +73,8 @@
 
 \begin{document}
 
-%-----------EDUCATION-----------
-\section{Education}
+@@MEDICI_HEADING@@
 @@MEDICI_EDUCATION@@
-
-%-----------EXPERIENCE-----------
-\section{Experience}
 @@MEDICI_EXPERIENCE@@
 
 @@MEDICI_PROJECTS@@

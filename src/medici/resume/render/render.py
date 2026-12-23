@@ -7,9 +7,10 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from medici.resume.render.escape import escape_latex
-from medici.resume.schema.facts import ResumeDocument
+from medici.resume.schema.facts import ContactFact, ResumeDocument
 
 TEMPLATE_MACROS: tuple[str, ...] = (
+    "@@MEDICI_HEADING@@",
     "@@MEDICI_EDUCATION@@",
     "@@MEDICI_EXPERIENCE@@",
     "@@MEDICI_PROJECTS@@",
@@ -28,13 +29,52 @@ def load_template(path: Path | None = None) -> str:
     return template_path.read_text(encoding="utf-8")
 
 
-def _education_block(doc: ResumeDocument) -> str:
-    if not doc.education:
-        return (
-            r" \resumeSubHeadingListStart"
-            "\n \\resumeSubHeadingListEnd\n"
+def _heading_block(contact: ContactFact | None) -> str:
+    """The user's name and how to reach them, only from their own facts; nothing when absent.
+
+    Links and the email are printed as text, not as clickable links, so nothing the user typed is
+    ever read by LaTeX as a command.
+    """
+    if contact is None:
+        return ""
+    reach = [contact.phone, contact.email, *(_shown_link(link) for link in contact.links)]
+    lines = [
+        r"\begin{center}",
+        f"    \\textbf{{\\Huge \\scshape {escape_latex(contact.name)}}} \\\\ \\vspace{{1pt}}",
+    ]
+    parts = [escape_latex(part) for part in reach if part]
+    if parts:
+        lines.append("    \\small " + " $|$ ".join(parts))
+    lines.append(r"\end{center}")
+    return "\n".join(lines) + "\n"
+
+
+def _shown_link(link: str) -> str:
+    """A link as it reads on paper: no scheme, no "www.", no trailing slash."""
+    text = link.split("://", 1)[-1]
+    text = text[4:] if text.startswith("www.") else text
+    return text.rstrip("/")
+
+
+def _section(title: str, body: list[str]) -> str:
+    return (
+        "\n".join(
+            [
+                f"\\section{{{title}}}",
+                r" \resumeSubHeadingListStart",
+                *body,
+                r" \resumeSubHeadingListEnd",
+            ]
         )
-    lines = [r" \resumeSubHeadingListStart"]
+        + "\n"
+    )
+
+
+def _education_block(doc: ResumeDocument) -> str:
+    """Left out entirely when there is no education: LaTeX refuses an empty list."""
+    if not doc.education:
+        return ""
+    lines: list[str] = []
     for entry in doc.education:
         school = escape_latex(entry.school)
         degree = escape_latex(entry.degree)
@@ -43,17 +83,14 @@ def _education_block(doc: ResumeDocument) -> str:
         lines.append(" \\resumeSubheading")
         lines.append(f" {{{school}}}{{{location}}}")
         lines.append(f" {{{degree}}}{{{dates}}}")
-    lines.append(r" \resumeSubHeadingListEnd")
-    return "\n".join(lines) + "\n"
+    return "%-----------EDUCATION-----------\n" + _section("Education", lines)
 
 
 def _experience_block(doc: ResumeDocument) -> str:
+    """Left out entirely when there is no experience."""
     if not doc.experience:
-        return (
-            r" \resumeSubHeadingListStart"
-            "\n \\resumeSubHeadingListEnd\n"
-        )
-    lines = [r" \resumeSubHeadingListStart"]
+        return ""
+    lines: list[str] = []
     for entry in doc.experience:
         title = escape_latex(entry.title)
         employer = escape_latex(entry.employer)
@@ -67,8 +104,7 @@ def _experience_block(doc: ResumeDocument) -> str:
             for bullet in entry.bullets:
                 lines.append(f" \\resumeItem{{{escape_latex(bullet)}}}")
             lines.append(r" \resumeItemListEnd")
-    lines.append(r" \resumeSubHeadingListEnd")
-    return "\n".join(lines) + "\n"
+    return "%-----------EXPERIENCE-----------\n" + _section("Experience", lines)
 
 
 def _projects_block(doc: ResumeDocument) -> str:
@@ -98,18 +134,23 @@ def _projects_block(doc: ResumeDocument) -> str:
 
 
 def _skills_block(doc: ResumeDocument) -> str:
+    """Left out entirely when there are no skills."""
     if not doc.skills:
-        skill_text = ""
-    else:
-        skill_text = ", ".join(escape_latex(s) for s in doc.skills)
+        return ""
+    skill_text = ", ".join(escape_latex(s) for s in doc.skills)
     return (
         "%-----------PROGRAMMING SKILLS-----------\n"
-        r"\section{Technical Skills}" "\n"
-        r" \begin{itemize}[leftmargin=0.15in, label={}]" "\n"
-        r" \small{\item{" "\n"
-        f" \\textbf{{Skills}}{{: {skill_text}}}" "\n"
+        r"\section{Technical Skills}"
+        "\n"
+        r" \begin{itemize}[leftmargin=0.15in, label={}]"
+        "\n"
+        r" \small{\item{"
+        "\n"
+        f" \\textbf{{Skills}}{{: {skill_text}}}"
+        "\n"
         " }}\n"
-        r" \end{itemize}" "\n"
+        r" \end{itemize}"
+        "\n"
     )
 
 
@@ -132,16 +173,19 @@ def render_resume(
     resume: ResumeDocument | Mapping[str, object],
     *,
     template_path: Path | None = None,
+    contact: ContactFact | None = None,
 ) -> str:
-    """Return a complete `.tex` document from resume JSON and Jake's template."""
-    document = (
-        resume if isinstance(resume, ResumeDocument) else ResumeDocument.from_dict(resume)
-    )
+    """Return a complete `.tex` document from resume JSON and Jake's template.
+
+    `contact` is the user's own, from their facts; the resume JSON never carries a name.
+    """
+    document = resume if isinstance(resume, ResumeDocument) else ResumeDocument.from_dict(resume)
     template = load_template(template_path)
     replacements = {
-        TEMPLATE_MACROS[0]: _education_block(document),
-        TEMPLATE_MACROS[1]: _experience_block(document),
-        TEMPLATE_MACROS[2]: _projects_block(document),
-        TEMPLATE_MACROS[3]: _skills_block(document),
+        TEMPLATE_MACROS[0]: _heading_block(contact),
+        TEMPLATE_MACROS[1]: _education_block(document),
+        TEMPLATE_MACROS[2]: _experience_block(document),
+        TEMPLATE_MACROS[3]: _projects_block(document),
+        TEMPLATE_MACROS[4]: _skills_block(document),
     }
     return _fill_template_macros(template, replacements)

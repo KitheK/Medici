@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 
 def _tuple_str(values: Sequence[Any] | None) -> tuple[str, ...]:
@@ -18,6 +20,57 @@ def _required_str(data: Mapping[str, Any], key: str) -> str:
     if value is None or str(value).strip() == "":
         raise ValueError(f"missing or empty {key!r}")
     return str(value).strip()
+
+
+EMAIL_SHAPE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
+PHONE_SHAPE = re.compile(r"^\+?[0-9 ().-]{7,25}$")
+MAX_CONTACT_LINKS = 3
+
+
+def _optional_str(data: Mapping[str, Any], key: str) -> str | None:
+    value = data.get(key)
+    return str(value).strip() or None if value is not None else None
+
+
+def _link(value: Any) -> str:
+    text = str(value).strip()
+    parts = urlsplit(text)
+    if parts.scheme not in {"http", "https"} or not parts.hostname or any(map(str.isspace, text)):
+        raise ValueError("each link must be an http or https address")
+    return text
+
+
+@dataclass(frozen=True, slots=True)
+class ContactFact:
+    """The user's own name and how to reach them, for the resume heading. Never sent to a model."""
+
+    name: str
+    email: str | None = None
+    phone: str | None = None
+    links: tuple[str, ...] = ()
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> ContactFact:
+        email = _optional_str(data, "email")
+        if email and not EMAIL_SHAPE.match(email):
+            raise ValueError("email must look like name@example.com")
+        phone = _optional_str(data, "phone")
+        if phone and not PHONE_SHAPE.match(phone):
+            raise ValueError("phone may hold only digits, spaces and + ( ) . -")
+        links = tuple(_link(link) for link in data.get("links") or () if str(link).strip())
+        if len(links) > MAX_CONTACT_LINKS:
+            raise ValueError(f"at most {MAX_CONTACT_LINKS} links")
+        return cls(name=_required_str(data, "name"), email=email, phone=phone, links=links)
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"name": self.name}
+        if self.email:
+            out["email"] = self.email
+        if self.phone:
+            out["phone"] = self.phone
+        if self.links:
+            out["links"] = list(self.links)
+        return out
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +176,7 @@ class UserFacts:
     schools: tuple[SchoolFact, ...]
     tools: tuple[str, ...]
     projects: tuple[ProjectFact, ...] = ()
+    contact: ContactFact | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> UserFacts:
@@ -143,15 +197,33 @@ class UserFacts:
             schools=tuple(SchoolFact.from_dict(s) for s in schools_raw),
             tools=_tuple_str(tools_raw),
             projects=tuple(ProjectFact.from_dict(p) for p in projects_raw),
+            contact=_contact(data.get("contact")),
         )
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
+    def to_dict(self, *, with_contact: bool = False) -> dict[str, Any]:
+        """The facts as JSON. Contact details are left out unless asked for, so that what goes
+        to a model (prompts call `to_dict()`) never holds the user's name, email or phone."""
+        out: dict[str, Any] = {
             "employers": [e.to_dict() for e in self.employers],
             "schools": [s.to_dict() for s in self.schools],
             "tools": list(self.tools),
             "projects": [p.to_dict() for p in self.projects],
         }
+        if with_contact and self.contact:
+            out["contact"] = self.contact.to_dict()
+        return out
+
+
+def _contact(raw: Any) -> ContactFact | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, Mapping):
+        raise ValueError("contact must be an object")
+    if not any(str(raw.get(key) or "").strip() for key in ("name", "email", "phone")) and not any(
+        str(link).strip() for link in raw.get("links") or ()
+    ):
+        return None
+    return ContactFact.from_dict(raw)
 
 
 @dataclass(frozen=True, slots=True)
