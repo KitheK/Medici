@@ -1304,8 +1304,8 @@
         "$ pytest tests/batch -q",
         "Tokens, cost and failures shown per batch"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
