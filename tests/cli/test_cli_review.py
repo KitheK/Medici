@@ -44,8 +44,11 @@ class BrokenModel:
 
 def posting_reply(domain=DOMAIN):
     return {
-        "company": "Brightloom Robotics", "domain": domain, "title": "Engineer",
-        "team_text": "", "named_contact": "",
+        "company": "Brightloom Robotics",
+        "domain": domain,
+        "title": "Engineer",
+        "team_text": "",
+        "named_contact": "",
     }
 
 
@@ -114,9 +117,7 @@ def test_host_off_the_allowlist_is_refused_before_any_request():
 
     text = "Engineer, company.invalid"
     with pytest.raises(ReviewError, match="not on the allowlist"):
-        run_review(
-            text, stages(domain="company.invalid", fetcher=Fetcher(urlopen_fn=no_network))
-        )
+        run_review(text, stages(domain="company.invalid", fetcher=Fetcher(urlopen_fn=no_network)))
 
 
 @pytest.mark.parametrize(
@@ -156,7 +157,8 @@ def test_scoring_stage_gets_everyone_and_the_optout_check():
     assert seen["count"] == len(NAMES)
     assert shown(review) == ["Ines Calderbrook", "Tobias Wrenfield"]
     assert [(p.label, p.confidence) for p in review.people] == [
-        ("recruiter", "high"), ("team", "low"),
+        ("recruiter", "high"),
+        ("team", "low"),
     ]
     assert review.ranked and review.optouts_checked
 

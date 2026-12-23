@@ -38,11 +38,15 @@ def _clean(text: str, limit: int = MAX_FIELD_CHARS) -> str:
     return safe if len(safe) <= limit else safe[:limit].rstrip() + "..."
 
 
-def _email_line(email: Any) -> str:
+def _email_lines(email: Any) -> list[str]:
     address = getattr(email, "address", None)
-    if address:
-        return f"Email: {_clean(address)} (unverified guess)"
-    return f"Email: no guess ({_clean(email.reason)})"
+    if not address:
+        return [f"Email: no guess ({_clean(email.reason)})"]
+    lines = [f"Email: {_clean(address)} (unverified guess)"]
+    sources = [_clean(url, len(url)) for url in getattr(email, "evidence_urls", ()) or ()]
+    if sources:
+        lines.append(f"Address format from: {', '.join(sources)}")
+    return lines
 
 
 def _person_lines(number: int, person: CardPerson) -> list[str]:
@@ -57,7 +61,7 @@ def _person_lines(number: int, person: CardPerson) -> list[str]:
     lines.append(f"   Source: {_clean(contact.source_url, len(contact.source_url))}")
     lines.append(f'   Excerpt: "{_clean(contact.excerpt, MAX_EXCERPT_CHARS)}"')
     if person.email is not None:
-        lines.append(f"   {_email_line(person.email)}")
+        lines += [f"   {line}" for line in _email_lines(person.email)]
     return lines
 
 

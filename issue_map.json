@@ -543,8 +543,8 @@
         "One command turns a fixture posting into a card of at most 3 people with sources, a labelled email guess or \"no guess\", and a one-page resume PDF",
         "An opted-out person never appears in the card"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Last MVP issue. See docs/workstreams.md."
     },
     {

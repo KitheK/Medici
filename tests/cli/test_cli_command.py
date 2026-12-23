@@ -88,7 +88,10 @@ def test_demo_prints_a_sourced_card_as_a_subprocess(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
     done = subprocess.run(
         [sys.executable, "-m", "medici.cli", "review", "--demo", str(SOURCED)],
-        capture_output=True, text=True, env=env, cwd=tmp_path,  # works from any folder
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=tmp_path,  # works from any folder
     )
     assert done.returncode == 0, done.stderr
     assert done.stderr == ""
@@ -140,8 +143,11 @@ def test_real_robots_block_on_the_fixture_site(capsys):
 
     server, base = start_in_thread()
     reply = {
-        "company": "", "domain": "careers.brightloom.example.test", "title": "",
-        "team_text": "", "named_contact": "",
+        "company": "",
+        "domain": "careers.brightloom.example.test",
+        "title": "",
+        "team_text": "",
+        "named_contact": "",
     }
     try:
         stages = Stages(
