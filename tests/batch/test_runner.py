@@ -9,6 +9,7 @@ from decimal import Decimal
 import pytest
 from batch_fixture import HOSTS, NOW, PEOPLE, OneSearch, Rig, database
 
+from medici.batch import runner
 from medici.batch.budget import Budget
 from medici.batch.runner import FetcherPool, OptOutCheckFailed, run_batch
 from medici.fetch.ratelimit import DEFAULT_INTERVAL
@@ -275,3 +276,26 @@ def test_a_domain_written_differently_is_still_one_host():
     assert pool.for_domain(HOSTS[0].upper() + ".") is one
     assert pool.for_domain(f" {HOSTS[0]} ") is one
     assert rig.fetchers == [frozenset({HOSTS[0]})]
+
+
+def test_batches_with_the_default_fetchers_share_one_pool(batch, monkeypatch):
+    conn, ids = batch
+    rig = Rig()
+    monkeypatch.setattr(runner, "SHARED_POOL", FetcherPool(rig.make_fetcher))
+    for part in (ids[:5], ids[5:10]):
+        run_batch(
+            conn,
+            part,
+            now=NOW,
+            budget=Budget(PLENTY),
+            make_tools=rig.make_tools,
+            clock=rig.clock,
+        )
+    assert len(rig.fetchers) == len(HOSTS)
+    for times in rig.transport.times().values():
+        assert min(_gaps(times)) >= SECOND
+
+
+def test_the_shared_pool_keeps_one_fetcher_per_domain():
+    fetcher = runner.SHARED_POOL.for_domain("brightloom-9.example.test")
+    assert fetcher is runner.SHARED_POOL.for_domain("Brightloom-9.example.test.")
