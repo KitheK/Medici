@@ -1,7 +1,8 @@
 // The resume: sections, entries and bullets to add, edit, reorder and remove, beside its PDF.
 
-import { h, loading } from "../app/dom.js";
+import { failed, h, loading } from "../app/dom.js";
 import { icon } from "../app/icons.js";
+import { approvalScreen, changedBullets } from "../resume/approval.js";
 import { problemNotice, quietField, saveStatus, warningBox } from "./parts.js";
 import { createSaver, later } from "./saver.js";
 
@@ -93,6 +94,8 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
     icon("download"),
     "Download PDF",
   );
+  // The start screen borrows `download`; the editor puts it back here when it draws.
+  const downloadRow = h("div", { class: "actions" }, download);
   const togglePreview = h("button", { type: "button", class: "quiet small with-icon", onclick: flipPreview });
   const preview = h(
     "aside",
@@ -100,7 +103,7 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
     h("div", { class: "actions" }, togglePreview),
     previewNote,
     frame,
-    h("div", { class: "actions" }, download),
+    downloadRow,
     downloadStatus,
   );
 
@@ -377,6 +380,7 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
       },
     });
     warnings = current.warnings ?? [];
+    downloadRow.append(download);
     draw();
     el.replaceChildren(
       heading,
@@ -386,13 +390,54 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
     refreshPreview();
   }
 
-  async function create(notice) {
+  async function create() {
     el.replaceChildren(heading, loading("Writing a first draft from your facts…"));
+    let made;
     try {
-      show((await api.createDraft(listingId, "resume", {})).draft);
+      made = (await api.createDraft(listingId, "resume", {})).draft;
     } catch (problem) {
       start(problemNotice(problem));
+      return;
     }
+    await approve(made);
+  }
+
+  /** A new draft goes to the editor, and out as a PDF, only once each changed bullet is decided. */
+  async function approve(made) {
+    el.replaceChildren(heading, loading("Comparing the draft with your facts…"));
+    let facts;
+    try {
+      facts = (await api.facts()).facts ?? {};
+    } catch {
+      if (!alive) return;
+      el.replaceChildren(
+        heading,
+        failed(
+          "Medici could not read Your facts, so it cannot show what the draft changed yet.",
+          () => approve(made),
+        ),
+      );
+      return;
+    }
+    if (!alive) return;
+    if (!changedBullets(facts, made.content).length) {
+      show(made);
+      return;
+    }
+    const screen = approvalScreen({
+      facts,
+      resume: made.content,
+      onDone: async (content) => {
+        el.replaceChildren(heading, loading("Saving your choices…"));
+        try {
+          const { warnings: found } = await api.saveDraft(listingId, "resume", content);
+          if (alive) show({ ...made, content, warnings: found ?? [] });
+        } catch (problem) {
+          if (alive) el.replaceChildren(heading, problemNotice(problem), screen.el);
+        }
+      },
+    });
+    el.replaceChildren(heading, screen.el);
   }
 
   function start(notice = null) {

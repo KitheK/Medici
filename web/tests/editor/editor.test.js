@@ -14,6 +14,13 @@ const RESUME = {
   projects: [],
   skills: ["Python"],
 };
+// The user's own facts: the draft above uses their bullets word for word.
+const FACTS = {
+  employers: [{ name: "Oakmoss Labs", title: "Intern", bullets: ["Built a tool", "Fixed bugs"] }],
+  schools: [],
+  tools: ["Python"],
+  projects: [],
+};
 const EMAIL = { subject: "About the role", body: "Hi Marisol,\n\nThanks,\n[Your name]", person_id: 11 };
 
 let root;
@@ -26,7 +33,14 @@ beforeEach(() => {
 });
 
 /** A fake server that keeps what is saved, so a second mount shows it. */
-function server({ email = EMAIL, resume = RESUME, people = [person()], fail = () => null, answers = {} } = {}) {
+function server({
+  email = EMAIL,
+  resume = RESUME,
+  people = [person()],
+  fail = () => null,
+  answers = {},
+  drafted = RESUME,
+} = {}) {
   const saved = { email: structuredClone(email), resume: structuredClone(resume) };
   const warnings = { email: [], resume: [] };
   const { api, calls } = fakeApi({
@@ -49,11 +63,12 @@ function server({ email = EMAIL, resume = RESUME, people = [person()], fail = ()
     createDraft: (_id, kind, options) => {
       const made = kind === "email"
         ? { subject: "Question", body: "Hello", person_id: options.person_id }
-        : structuredClone(RESUME);
+        : structuredClone(drafted);
       saved[kind] = made;
       return { draft: { content: made, warnings: [] } };
     },
     resumePdf: () => new Blob(["%PDF-1.4"], { type: "application/pdf" }),
+    facts: { facts: FACTS },
     ...answers,
   });
   return { api, calls, saved, warnings };
@@ -306,4 +321,52 @@ test("with nobody chosen yet the email waits, and the resume still works", async
   await settle();
   assert.match(text(root), /Find contacts first/);
   button(root, "Download PDF");
+});
+
+test("a new draft that rewords a bullet waits for each decision before the editor or a PDF", async () => {
+  const reworded = structuredClone(RESUME);
+  reworded.experience[0].bullets = ["Built a Python tool for the team", "Fixed bugs"];
+  const { api, calls, saved } = server({ resume: null, drafted: reworded });
+  mount(api);
+  await settle();
+  await click(root, "Draft a resume");
+  assert.match(text(root), /Check the changed bullets/);
+  assert.match(text(root), /Your facts Built a tool Draft Built a Python tool for the team/);
+  assert.equal(all(root, (el) => el.tagName === "BUTTON" && text(el) === "Download PDF").length, 0);
+  assert.equal(calls.filter(([name]) => name === "resumePdf").length, 0);
+  assert.throws(() => field(root, "Experience 1, Employer"));
+
+  await click(root, "Reject bullet 1");
+  await click(root, "Use these bullets");
+  assert.deepEqual(saved.resume.experience[0].bullets, ["Built a tool", "Fixed bugs"]);
+  assert.equal(field(root, "Experience 1, Employer").value, "Oakmoss Labs");
+});
+
+test("a draft that only uses your own bullets goes straight to the editor", async () => {
+  const { api } = server({ resume: null });
+  mount(api);
+  await settle();
+  await click(root, "Draft a resume");
+  assert.doesNotMatch(text(root), /Check the changed bullets/);
+  assert.equal(field(root, "Experience 1, Employer").value, "Oakmoss Labs");
+  button(root, "Download PDF"); // the start screen gave the button back to the editor
+});
+
+test("when Your facts cannot be read the draft is not shown until they can", async () => {
+  let fails = true;
+  const reworded = structuredClone(RESUME);
+  reworded.experience[0].bullets = ["Built a Python tool for the team"];
+  const { api } = server({
+    resume: null,
+    drafted: reworded,
+    answers: { facts: () => (fails ? new Problem("offline") : { facts: FACTS }) },
+  });
+  mount(api);
+  await settle();
+  await click(root, "Draft a resume");
+  assert.match(text(root), /could not read Your facts/);
+  assert.throws(() => field(root, "Experience 1, Employer"));
+  fails = false;
+  await click(root, "Try again");
+  assert.match(text(root), /Check the changed bullets/);
 });

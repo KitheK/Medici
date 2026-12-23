@@ -1,6 +1,6 @@
 # Email and resume editor
 
-Issues: E12-3. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md` and `web/AGENTS.md`.
+Issues: E12-3, E5-5. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md` and `web/AGENTS.md`.
 
 ## Purpose
 
