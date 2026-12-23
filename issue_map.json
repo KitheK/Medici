@@ -1087,8 +1087,8 @@
         "Each contact shows source, confidence and whether the company confirms them; no send button exists",
         "A guess can be marked as worked or wrong"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
