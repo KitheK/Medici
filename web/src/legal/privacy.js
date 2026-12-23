@@ -1,7 +1,12 @@
 // What Medici keeps, for how long, and how to remove someone (E8-2).
+// Each statement is checked against the code in docs/privacy-notice.md. The wording is a draft
+// until the legal read (E0-2).
 
 import { h } from "../app/dom.js";
 import { icon } from "../app/icons.js";
+import { draftNote } from "./links.js";
+
+const item = (shape, words) => h("li", { class: "with-icon" }, icon(shape), words);
 
 export function mountPrivacy(element) {
   element.replaceChildren(
@@ -10,32 +15,52 @@ export function mountPrivacy(element) {
       { class: "prose-page" },
       h("p", { class: "eyebrow with-icon" }, icon("privacy"), "Trust"),
       h("h1", { tabindex: "-1" }, "Privacy"),
+      draftNote(),
       h(
         "p",
         { class: "lead with-icon" },
         icon("lock"),
         "Medici runs on this computer. What it finds stays in its own database here.",
       ),
+      h("h2", { class: "with-icon" }, icon("facts"), "What Medici collects"),
+      h(
+        "ul",
+        {},
+        item("roles", "Job listings from its sources, and any you paste."),
+        item(
+          "people",
+          "For a role you open: at most one recruiter and two team members named on public pages, with their role, the page and the words that name them, and a guessed email address marked unverified.",
+        ),
+        item("facts", "The facts about you that you enter for drafts and resumes."),
+      ),
+      h("h2", { class: "with-icon" }, icon("search"), "What leaves this computer"),
+      h(
+        "ul",
+        {},
+        item(
+          "search",
+          "Medici reads public web pages, such as postings and company sites, and follows each site's robots.txt.",
+        ),
+        item(
+          "lock",
+          "To search the web, read those pages and write drafts, it sends the posting, text from those pages and, for drafts, your facts to Anthropic's model service.",
+        ),
+        item(
+          "no",
+          "To guess an address it asks DNS whether the company's domain takes mail. It never contacts a mail server or the person.",
+        ),
+      ),
       h("h2", { class: "with-icon" }, icon("time"), "What is kept, and for how long"),
       h(
         "ul",
         {},
-        h(
-          "li",
-          { class: "with-icon" },
-          icon("remove"),
+        item(
+          "remove",
           "Each listing is deleted 14 days after Medici adds it, with the people found for it and its drafts.",
         ),
-        h(
-          "li",
-          { class: "with-icon" },
-          icon("facts"),
-          "Your facts stay until you change or remove them on the Your facts page.",
-        ),
-        h(
-          "li",
-          { class: "with-icon" },
-          icon("lock"),
+        item("facts", "Your facts stay until you change or remove them on the Your facts page."),
+        item(
+          "lock",
           "This browser keeps your light or dark choice, the time of your last visit, and which listings you saved and how far each application got. Those marks hold listing numbers only and go when their listing does.",
         ),
       ),
@@ -44,6 +69,19 @@ export function mountPrivacy(element) {
         "p",
         {},
         "Use Remove this person on their card. They are removed from every listing, with any email drafted to them, and Medici will not suggest them again.",
+      ),
+      h(
+        "p",
+        {},
+        "If someone asks by email or another way, record it on the ",
+        h("a", { href: "#/opt-out" }, "Opt out"),
+        " page with their name and company, and their email if you have it.",
+      ),
+      h(
+        "p",
+        { class: "with-icon" },
+        icon("lock"),
+        "The opt-out list keeps a keyed hash of each, not the name, company or email itself, so it can recognise the person without holding their details.",
       ),
       h("h2", { class: "with-icon" }, icon("caution"), "What Medici never does"),
       h(
