@@ -1652,8 +1652,8 @@
         "Email and resume can be edited, saved, reloaded and exported; edits survive a refresh of the page",
         "Copy and download only; no send button exists"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
