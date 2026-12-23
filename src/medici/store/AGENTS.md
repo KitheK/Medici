@@ -15,7 +15,12 @@ Persist contacts with retention built in. SQLite first, Postgres at E8-1.
   (30 days when unsaved, 180 days after `last_verified_at` when saved). Reads need an `owner_id`.
 - `expiry.py`: job that deletes expired rows.
 - `suppression.py`: opt-out table storing an HMAC of the identifier, plus `is_suppressed()`.
-- E8-1: Postgres migration in `migrations/`, secrets from a vault, encryption on.
+- `secret_source.py`: `read_secret(NAME)` reads `NAME` or the file `NAME_FILE` names (a host's
+  secret store); no default, and errors never show the value. Use it for every new secret.
+- `migrate.py`: applies `migrations/NNNN_name.(sqlite|postgres).sql` in order and records them in
+  `schema_migrations`.
+- E8-1: Postgres migration in `migrations/`, secrets from a vault, encryption on. What is done and
+  what is still to decide is in `docs/security-review.md`.
 
 ## Rules for this area
 
@@ -26,6 +31,7 @@ Persist contacts with retention built in. SQLite first, Postgres at E8-1.
 - Every `save_contact` call must pass an `identifier`: the person's own email, profile URL or name,
   never a page that lists several people. Name plus company is always checked too.
 - Rows from the first contacts table belong to `db.LEGACY_OWNER_ID` with company `""` (unknown).
+- A new or changed table needs a new numbered migration for both databases, in the same PR.
 
 ## Neighbours
 
