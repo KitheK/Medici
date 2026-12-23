@@ -26,7 +26,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http.client import HTTPException
-from typing import Literal
+from typing import Literal, Protocol
 from urllib.error import HTTPError
 
 from medici.contacts.validator import named_in_orders
@@ -63,6 +63,12 @@ CREATE TABLE IF NOT EXISTS {CHECKS_TABLE} (
 Read = Page | Literal["gone", "unreachable"]
 
 
+class PageSource(Protocol):
+    """What a re-check needs from ``medici.fetch.Fetcher``."""
+
+    def get(self, url: str) -> Page | Skipped: ...
+
+
 @dataclass(frozen=True, slots=True)
 class ReverifyReport:
     """What one re-check of a user's saved contacts found. Ids are in saving order."""
@@ -81,7 +87,7 @@ def init_checks(conn: sqlite3.Connection) -> None:
 
 
 def reverify_saved(
-    conn: sqlite3.Connection, fetcher, *, owner_id: str, now: datetime
+    conn: sqlite3.Connection, fetcher: PageSource, *, owner_id: str, now: datetime
 ) -> ReverifyReport:
     """Delete the user's entries 180 days past verification, then re-check the rest.
 
@@ -158,7 +164,7 @@ def list_stale(
     return [c for c in list_saved(conn, owner_id=owner_id, now=now) if c.id in marked]
 
 
-def _read(fetcher, url: str) -> Read:
+def _read(fetcher: PageSource, url: str) -> Read:
     """The page, "gone" when the site says it is, or "unreachable" when it could not be read."""
     try:
         result = fetcher.get(url)
