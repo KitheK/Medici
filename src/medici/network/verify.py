@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http.client import HTTPException
@@ -84,8 +85,10 @@ def reverify_saved(
 ) -> ReverifyReport:
     """Delete the user's entries 180 days past verification, then re-check the rest.
 
-    ``fetcher`` is a ``medici.fetch.Fetcher`` (anything with its ``get``). Each source page is
-    fetched once a run, whatever the number of entries saved from it.
+    ``fetcher`` is a ``medici.fetch.Fetcher`` (anything with its ``get``). Give it the company
+    hosts of the user's saved contacts: a page off its allowlist counts as unreachable, so its
+    entries are never renewed and age out. Each source page is fetched once a run, whatever the
+    number of entries saved from it.
     """
     if not isinstance(owner_id, str) or not owner_id.strip():
         raise ValueError("a re-check needs the user's id")
@@ -173,14 +176,26 @@ def _still_names(name: str, page_text: str) -> bool:
 
     The name, not the saved excerpt, is what must still be there. A person found through search
     carries the text the search result cited, which need not match the page word for word.
+    Emphasis markers, letter case and Unicode form are ignored on both sides, so an unchanged page
+    that sets the name in bold still names them.
     """
-    words = name.split()
+    words = _plain(name).split()
     if not words:
         return False
+    text = _plain(page_text)
     pattern = r"(?<!\w)" + r"\s+".join(map(re.escape, words)) + r"(?!\w)"
-    return re.search(pattern, page_text) is not None and not named_in_orders(
-        " ".join(words), page_text
-    )
+    return re.search(pattern, text) is not None and not named_in_orders(" ".join(words), text)
+
+
+def _plain(text: str) -> str:
+    """Text without Markdown emphasis markers, in one Unicode form and one letter case.
+
+    An underscore inside a word (``untrusted_data``) is part of the word and stays.
+    """
+    return _EMPHASIS.sub("", unicodedata.normalize("NFKC", text)).casefold()
+
+
+_EMPHASIS = re.compile(r"[*~`]+|(?<!\w)_+|_+(?!\w)")
 
 
 def _has_checks(conn: sqlite3.Connection) -> bool:
