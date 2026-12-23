@@ -1,0 +1,134 @@
+# Medici privacy notice
+
+> **Draft — awaiting legal review (E0-2).** This is not the final notice. It describes what the
+> code does on 2026-12-23 and is written for the legal read in E0-2. A qualified reader must check
+> it, and the retention design behind it, before anyone relies on it. The app shows the same draft
+> on its Privacy page (`web/src/legal/privacy.js`) and its Opt out page (`web/src/legal/optout.js`).
+> Both pages say "Draft — awaiting legal review (E0-2)".
+
+Each statement below names the code it was checked against. Section 7 lists the points the reviewer
+should decide on.
+
+## 1. Who this is for
+
+Medici is a job-search helper that one person runs on their own computer. For a job listing, it
+suggests at most one recruiter and two team members, a labelled unverified guess at each one's
+work email, and a one-page resume. Two groups of people are affected:
+
+- **The user**, who runs Medici and enters facts about themself.
+- **The people Medici finds**: recruiters and team members named on public web pages. They never
+  use Medici and are not told about it. Section 5 is how they can be left out.
+
+## 2. What Medici collects
+
+| What | Where it is kept | Code |
+| --- | --- | --- |
+| Job listings from its sources, and any the user pastes | `listings` table | `src/medici/listings/schema.py`, `src/medici/listings/store.py` (`add_listings`) |
+| For a listing the user opens: at most one recruiter and two team members, each with name, role, the public page and the excerpt that names them, a confidence level, and a guessed email marked unverified | `listing_people` table | `src/medici/listings/schema.py`, `src/medici/research/run.py` (runs only when a listing is opened) |
+| Addresses the user marked as wrong for a listing | `listing_wrong_emails` table | `src/medici/listings/schema.py` |
+| Email and resume drafts | `listing_drafts` table | `src/medici/listings/schema.py` |
+| The user's own facts (for drafts and resumes) | `user_facts` table | `src/medici/listings/schema.py` |
+| Opt-outs | `suppressions` table, keyed hashes only | `src/medici/store/suppression.py` |
+| In the browser: light or dark theme, time of last visit, saved listings and how far each application got (listing numbers only) | the browser's `localStorage` | `web/src/app/theme.js`, `web/src/app/marks.js` |
+
+The database is a SQLite file on the user's computer (`src/medici/api/stages.py`, `_connector`).
+The server listens only on the user's own computer (`src/medici/api/app.py`).
+
+## 3. What leaves the computer
+
+- **Public web pages.** Medici fetches postings and company pages. It obeys each site's
+  `robots.txt` (`src/medici/fetch/fetcher.py`, `src/medici/fetch/robots.py`). The browser itself
+  never fetches third-party pages (`web/AGENTS.md`).
+- **Anthropic's model service.** Medici sends Anthropic the posting, text from the pages it read,
+  and, for drafts and resumes, the user's facts. Anthropic also runs Medici's web searches.
+  - Approved providers: `src/medici/model/config.py` (`APPROVED_PROVIDERS`). Anthropic is the only
+    real one; the `local` provider is marked "Synthetic tests only".
+  - Searches: `src/medici/discovery/search.py` ("Anthropic runs the searches").
+  - People found on a page: `src/medici/contacts/extractor.py`.
+  - Drafts: `src/medici/drafts/email.py`.
+  - Resumes: `src/medici/resume/prompt/generate.py`.
+  - Postings: `src/medici/posting/parser.py`.
+- **DNS.** To judge an email guess, Medici asks DNS whether the company's domain takes mail. It
+  never contacts a mail server or the person (`src/medici/email/mx.py`: "DNS only: this never
+  contacts a mail server").
+
+Medici **never sends** an email, a message or a connection request. The web app has copy buttons
+only and no send, connect or message button (`web/AGENTS.md`, `web/src/review/AGENTS.md`). No
+module in `src/medici` speaks SMTP.
+
+Logs hold counts, ids and timings only. Addresses and known names are masked before a log line is
+written (`src/medici/logging/safe.py`). The server writes no access log (`src/medici/api/app.py`,
+`log_message`).
+
+## 4. How long it is kept
+
+| What | How long | Code |
+| --- | --- | --- |
+| A listing, with its people, wrong-address marks and drafts | **14 days** after Medici adds it. Then the rows are deleted, and a hash of the posting is kept so it is not added again. | `src/medici/listings/store.py` (`LISTING_LIFE`, `_remove_expired`); `ON DELETE CASCADE` in `src/medici/listings/schema.py`; `removed_listings` keeps "nothing but a hash" |
+| The user's facts | Until the user changes or removes them | `src/medici/listings/store.py` (`save_facts`) |
+| Browser marks | Until their listing goes | `web/src/app/marks.js` |
+| Opt-outs | Kept, so the person stays left out | `src/medici/store/suppression.py` |
+| Contacts store (not used by the app yet) | **30 days** unsaved, **180 days** saved | `src/medici/store/contacts.py` (`UNSAVED_RETENTION_DAYS`, `SAVED_RETENTION_DAYS`) |
+
+About the 30 and 180 day rules: they belong to the separate `contacts` store. Only
+`src/medici/network/save.py` writes it, and no screen or API route calls that module yet. So the
+app's Privacy page does not mention them, and a test (`web/tests/legal/privacy.test.js`) keeps it
+that way. `src/medici/store/expiry.py` (`delete_expired`) deletes expired contacts, but nothing
+runs it on a schedule yet. Reads already skip expired rows (`list_contacts`).
+
+## 5. Opting out
+
+There are two ways in the app. Both record an opt-out and remove the person.
+
+1. **Remove this person** on a contact's card: `POST /api/people/{id}/opt-out`, handled by
+   `src/medici/api/stages.py` (`_opt_out`).
+2. **The Opt out page** (`#/opt-out`), for a request that arrives by email or another way. The
+   user enters the person's email or profile link, or their name and company:
+   `POST /api/opt-out`, handled by `src/medici/api/stages.py` (`_opt_out_request`), which calls
+   `src/medici/optout/routes.py` (`parse_opt_out_body`, `handle_opt_out`).
+   - A name alone is refused, because it would also match namesakes elsewhere. A name needs its
+     company (`parse_opt_out_body`).
+   - The answer never repeats who was entered (`src/medici/api/service.py`, `_opt_out_request`).
+
+An opt-out does three things:
+
+- It records a keyed hash of each form of the identifier (`src/medici/store/identity.py`,
+  `opt_out_digests`).
+- It deletes the person from every listing, live or not, with email drafts on those listings and
+  job descriptions that name them (`src/medici/listings/store.py`, `forget_person`).
+- It deletes matching rows in the contacts store for every owner (`src/medici/store/contacts.py`,
+  `suppress_and_delete`).
+
+Research checks the opt-out list before it suggests anyone, so the person is not suggested again
+(`src/medici/research/run.py`, `is_person_suppressed`).
+
+**Keyed hashes, not addresses.** The opt-out list stores HMAC-SHA256 digests made with a secret
+key, `MEDICI_SUPPRESSION_KEY`. The key must be at least 32 bytes, and there is no default. Without
+the key, an opt-out is refused and nothing is recorded (`src/medici/store/suppression.py`:
+"HMAC of identifier only, never the raw value"). The contacts store keeps contact points as HMACs
+too (`src/medici/store/contacts.py`, `save_contact`).
+
+## 6. What the people found can do
+
+Medici runs on one user's computer, so the people it finds cannot reach it. When someone asks the
+user not to be contacted, the user records it on the Opt out page. Section 5 describes what happens
+then.
+
+## 7. For the reviewer (E0-2)
+
+These points need a decision or a check. They are not settled here.
+
+1. **Email guesses are stored in plain text while their listing lives.** The opt-out list and the
+   contacts store keep only keyed hashes. `listing_people.email` and `listing_wrong_emails.email`
+   hold the guessed address itself, for up to 14 days (`src/medici/listings/schema.py`). The
+   notice says this plainly rather than claiming that all addresses are hashed.
+2. **The 30 and 180 day rules are not in force in the app.** The store that has them is not
+   used yet, and nothing runs its expiry on a schedule (section 4). When `medici.network.save` is
+   wired in, the Privacy page and this notice must add them, along with a scheduled
+   `delete_expired`.
+3. **Notice to the people found.** They are not told when Medici finds them. Whether this needs a
+   notice, and on what lawful basis their public details are processed, is for the legal read.
+4. **Anthropic's handling** of what Medici sends (retention, region, training) follows the user's
+   own Anthropic account terms. The notice does not describe those terms.
+5. **Backups.** No backup feature exists yet. A later issue says backups must follow the same 14,
+   30 and 180 day rules and that opt-outs must reach them (`issue_map.json`).

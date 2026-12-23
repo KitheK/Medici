@@ -1197,7 +1197,7 @@
         "$ npm test --prefix web",
         "Both linked from the review screen"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Scope widened before the code PR: the review screen (web/src/review/review.js) carries the footer links the acceptance asks for; web/src/app/main.js routes #/opt-out; an opt-out by name and company, with the email if known, needs POST /api/opt-out, which records it with medici.optout.service.opt_out_person (as Remove this person does) through service.py, stages.py and the demo stages, tested in tests/api/test_opt_out_request.py; web/src/app/api.js gains its client call. Notice wording stays a draft until E0-2."
     },

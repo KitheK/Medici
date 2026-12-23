@@ -32,6 +32,7 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/api/listings/{id}/resume.pdf", "resume_pdf"),
     ("POST", "/api/people/{id}/guess", "mark_guess"),
     ("POST", "/api/people/{id}/opt-out", "opt_out"),
+    ("POST", "/api/opt-out", "opt_out_request"),
     ("GET", "/api/facts", "get_facts"),
     ("PUT", "/api/facts", "save_facts"),
     ("GET", "/api/refresh", "refresh_state"),
@@ -278,6 +279,15 @@ class Service:
             self._stages.opt_out(conn, person, listing.raw.company)
         return Answer(200, {"removed": True})
 
+    def _opt_out_request(self, body: Any) -> Answer:
+        """Someone asked not to be contacted. The answer never repeats who it was."""
+        if self._stages.opt_out_request is None:
+            raise not_available("Recording an opt-out")
+        identifier, company = _opt_out_fields(body)
+        with self._stages.connect() as conn:
+            self._stages.opt_out_request(conn, identifier, company)
+        return Answer(200, {"recorded": True})
+
     # --- drafts ----------------------------------------------------------------------------
 
     def _create_email(self, listing_id: int, body: Any) -> Answer:
@@ -392,6 +402,23 @@ class Service:
 def _sentence(error: Exception) -> str:
     text = str(error).strip() or "The PDF could not be made."
     return text[0].upper() + text[1:] + ("" if text.endswith(".") else ".")
+
+
+WHO_NEEDED = "Enter their email, profile link or name."
+
+
+def _opt_out_fields(body: Any) -> tuple[str, str | None]:
+    """The identifier and company of an opt-out request. Messages never quote what was sent."""
+    if not isinstance(body, dict):
+        raise ApiError(422, "invalid", "Send the opt-out as an object.")
+    identifier = body.get("identifier")
+    if not isinstance(identifier, str) or not identifier.strip():
+        raise ApiError(422, "invalid", WHO_NEEDED, {"identifier": WHO_NEEDED})
+    company = body.get("company")
+    if company is not None and not isinstance(company, str):
+        message = "The company must be text."
+        raise ApiError(422, "invalid", message, {"company": message})
+    return identifier, company
 
 
 def _posting(listing: Any) -> Posting:

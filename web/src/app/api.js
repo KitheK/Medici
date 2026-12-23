@@ -52,6 +52,9 @@ export function createApi(request = (path, options) => fetch(path, options)) {
     research: (id) => post(`/api/listings/${id}/research`),
     markGuess: (personId, status) => post(`/api/people/${personId}/guess`, { status }),
     optOut: (personId) => post(`/api/people/${personId}/opt-out`),
+    /** Someone asked to be left out: an email or profile link alone, or a name and company. */
+    recordOptOut: (identifier, company) =>
+      post("/api/opt-out", { identifier, company: company || null }),
     createDraft: (id, kind, options = {}) => post(`/api/listings/${id}/drafts/${kind}`, options),
     /** `last` lets the browser finish the save while the page closes. */
     saveDraft: (id, kind, content, { last = false } = {}) =>
