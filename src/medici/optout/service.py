@@ -40,13 +40,39 @@ class OutputPerson:
 def opt_out_person(
     conn: sqlite3.Connection, person: PersonKey, *, key: bytes | None = None
 ) -> None:
-    """Suppress every identifier given and delete matching contacts, saved or not, for all owners.
+    """Suppress every identifier given, delete matching contacts, saved or not, for all owners,
+    and remove the person from every listing, all in one transaction.
 
     Raises ValueError when only a name (or only a company) is given: a name alone also fits
     namesakes elsewhere, so nothing is recorded or deleted.
     """
     hkey = key if key is not None else suppression.suppression_key_from_env()
-    contacts.suppress_and_delete(conn, person, key=hkey)
+    if not _has_listings(conn):
+        contacts.suppress_and_delete(conn, person, key=hkey)
+        return
+    from medici.listings.store import forget_person
+
+    began = not conn.in_transaction
+    if began:
+        conn.execute("BEGIN IMMEDIATE")
+    try:
+        # The listings change sits in a savepoint; the suppression's commit makes both final.
+        forget_person(conn, person)
+        contacts.suppress_and_delete(conn, person, key=hkey)
+    except BaseException:
+        if began and conn.in_transaction:
+            conn.rollback()
+        raise
+
+
+def _has_listings(conn: sqlite3.Connection) -> bool:
+    """True when this database holds listings (the app's does; a bare contacts store may not)."""
+    return (
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'listing_people'"
+        ).fetchone()
+        is not None
+    )
 
 
 def is_person_suppressed(

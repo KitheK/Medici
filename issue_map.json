@@ -1682,8 +1682,8 @@
         "$ pytest tests/optout -q",
         "Opting a person out removes them from every live listing at once"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
