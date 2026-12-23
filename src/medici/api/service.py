@@ -283,9 +283,9 @@ class Service:
         """Someone asked not to be contacted. The answer never repeats who it was."""
         if self._stages.opt_out_request is None:
             raise not_available("Recording an opt-out")
-        identifier, company = _opt_out_fields(body)
+        name, company, email = _opt_out_fields(body)
         with self._stages.connect() as conn:
-            self._stages.opt_out_request(conn, identifier, company)
+            self._stages.opt_out_request(conn, name, company, email)
         return Answer(200, {"recorded": True})
 
     # --- drafts ----------------------------------------------------------------------------
@@ -404,21 +404,36 @@ def _sentence(error: Exception) -> str:
     return text[0].upper() + text[1:] + ("" if text.endswith(".") else ".")
 
 
-WHO_NEEDED = "Enter their email, profile link or name."
+# A whole address and nothing else: a profile link is refused, because research never checks one.
+_ADDRESS = re.compile(r"[^@\s/:]+@[^@\s/:]+\.[^@\s/:]+")
+_OPT_OUT_MESSAGES = {
+    "name": "Enter their name.",
+    "company": "Enter the company, as the role lists it.",
+    "email": "Enter an email address, or leave this empty.",
+}
 
 
-def _opt_out_fields(body: Any) -> tuple[str, str | None]:
-    """The identifier and company of an opt-out request. Messages never quote what was sent."""
+def _opt_out_fields(body: Any) -> tuple[str, str, str | None]:
+    """Name, company and optional email of an opt-out. Messages never quote what was sent.
+
+    Name and company are what research checks before it suggests anyone, so both are required.
+    """
     if not isinstance(body, dict):
         raise ApiError(422, "invalid", "Send the opt-out as an object.")
-    identifier = body.get("identifier")
-    if not isinstance(identifier, str) or not identifier.strip():
-        raise ApiError(422, "invalid", WHO_NEEDED, {"identifier": WHO_NEEDED})
-    company = body.get("company")
-    if company is not None and not isinstance(company, str):
-        message = "The company must be text."
-        raise ApiError(422, "invalid", message, {"company": message})
-    return identifier, company
+    name, company, email = body.get("name"), body.get("company"), body.get("email")
+    if isinstance(email, str) and not email.strip():
+        email = None
+    wrong = [
+        field
+        for field, value in (("name", name), ("company", company))
+        if not isinstance(value, str) or not value.strip()
+    ]
+    if email is not None and not (isinstance(email, str) and _ADDRESS.fullmatch(email.strip())):
+        wrong.append("email")
+    if wrong:
+        message = _OPT_OUT_MESSAGES[wrong[0]]
+        raise ApiError(422, "invalid", message, {f: _OPT_OUT_MESSAGES[f] for f in wrong})
+    return name.strip(), company.strip(), email.strip() if email else None
 
 
 def _posting(listing: Any) -> Posting:

@@ -1,20 +1,27 @@
 // Record that someone asked not to be suggested or contacted (E8-2).
-// Served by POST /api/opt-out, which keeps only keyed hashes of what is entered here.
+// Served by POST /api/opt-out, which keeps only keyed hashes of what is entered here. Name and
+// company are required: they are what research checks before it suggests anyone.
 
 import { field, h } from "../app/dom.js";
 import { icon } from "../app/icons.js";
 import { draftNote } from "./links.js";
 
-const WHO_NEEDED = "Enter their email, profile link or name.";
+const NEEDED = { name: "Enter their name.", company: "Enter the company, as the role lists it." };
 
 export function mountOptOut(element, { api }) {
   const fields = {
-    identifier: field({
-      label: "Their email, profile link or name",
+    name: field({ label: "Their name", autocomplete: "off" }),
+    company: field({
+      label: "Company",
       autocomplete: "off",
-      hint: "An email or profile link works alone. A name also needs the company.",
+      hint: "As the role lists it, so Medici can match it.",
     }),
-    company: field({ label: "Company", autocomplete: "off", hint: "Needed with a name." }),
+    email: field({
+      label: "Their email",
+      type: "email",
+      autocomplete: "off",
+      hint: "Optional. It also catches a later guess at their address.",
+    }),
   };
   const status = h("p", { class: "status", role: "status" });
   const record = h(
@@ -22,22 +29,22 @@ export function mountOptOut(element, { api }) {
     { type: "submit", class: "main", onclick: submit },
     "Record the opt-out",
   );
+  const read = (name) => fields[name].input.value.trim();
 
   async function submit(event) {
     event.preventDefault();
     for (const { setError } of Object.values(fields)) setError(null);
-    const identifier = fields.identifier.input.value.trim();
-    const company = fields.company.input.value.trim();
-    if (!identifier) {
-      fields.identifier.setError(WHO_NEEDED);
-      fields.identifier.input.focus();
-      status.textContent = "";
+    status.textContent = "";
+    const missing = Object.keys(NEEDED).filter((name) => !read(name));
+    if (missing.length) {
+      for (const name of missing) fields[name].setError(NEEDED[name]);
+      fields[missing[0]].input.focus();
       return;
     }
     record.disabled = true;
     status.textContent = "Recording…";
     try {
-      await api.recordOptOut(identifier, company);
+      await api.recordOptOut({ name: read("name"), company: read("company"), email: read("email") });
       for (const { input } of Object.values(fields)) input.value = "";
       // The confirmation never repeats who it was.
       status.textContent =
@@ -69,7 +76,7 @@ export function mountOptOut(element, { api }) {
         "p",
         { class: "with-icon" },
         icon("lock"),
-        "Medici keeps only a keyed hash of what you enter, not the email, link or name itself. The hash is enough to recognise the person later and cannot be read back.",
+        "Medici keeps only a keyed hash of what you enter, not the name, company or email itself. The hash is enough to recognise the person later and cannot be read back.",
       ),
       h(
         "form",
@@ -86,8 +93,7 @@ export function mountOptOut(element, { api }) {
     ),
   );
   return {
-    unsaved: () =>
-      Object.values(fields).some(({ input }) => input.value.trim()) && element.isConnected,
+    unsaved: () => Object.keys(fields).some((name) => read(name)) && element.isConnected,
     destroy() {},
   };
 }

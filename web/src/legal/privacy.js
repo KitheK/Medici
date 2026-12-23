@@ -75,13 +75,13 @@ export function mountPrivacy(element) {
         {},
         "If someone asks by email or another way, record it on the ",
         h("a", { href: "#/opt-out" }, "Opt out"),
-        " page with their email, profile link, or name and company.",
+        " page with their name and company, and their email if you have it.",
       ),
       h(
         "p",
         { class: "with-icon" },
         icon("lock"),
-        "The opt-out list keeps a keyed hash of each one, not the email, link or name itself, so it can recognise the person without holding their details.",
+        "The opt-out list keeps a keyed hash of each, not the name, company or email itself, so it can recognise the person without holding their details.",
       ),
       h("h2", { class: "with-icon" }, icon("caution"), "What Medici never does"),
       h(

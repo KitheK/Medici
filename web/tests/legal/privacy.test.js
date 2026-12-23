@@ -46,7 +46,7 @@ test("the notice says the opt-out list keeps keyed hashes, never the addresses",
   mountPrivacy(root);
   const words = text(root);
   assert.match(words, /keyed hash/);
-  assert.match(words, /not the email, link or name itself/);
+  assert.match(words, /not the name, company or email itself/);
 });
 
 test("the notice links to the opt-out page", () => {

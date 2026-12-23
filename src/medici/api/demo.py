@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from medici.api.schemas import RESUME_FIELDS
-from medici.api.stages import Stages, checked_opt_out
+from medici.api.stages import Stages
 from medici.posting.models import Posting
 from medici.resume.prompt.generate import facts_to_resume_document
 from medici.resume.schema.facts import (
@@ -24,7 +24,6 @@ from medici.resume.schema.facts import (
     ResumeDocument,
     UserFacts,
 )
-from medici.store.identity import person_from_identifier
 
 LIFE = timedelta(days=14)
 
@@ -370,28 +369,20 @@ class DemoStore:
                     self._people[listing_id] = kept
                     self._drafts.pop((listing_id, "email"), None)
 
-    def opt_out_request(self, conn: Any, identifier: str, company: str | None) -> None:
-        """Remove whoever the email or the name and company points to, as the real stage does."""
-        request = checked_opt_out(identifier, company)
-        who = person_from_identifier(request.identifier, company=request.company)
+    def opt_out_request(self, conn: Any, name: str, company: str, email: str | None) -> None:
+        """Leave out whoever the name and company, or the email, points to, like the real stage."""
         with self._lock:
+            self._opted_out.add(name)
             matches = [
                 person
                 for listing_id, people in self._people.items()
                 for person in people
-                if self._points_to(who, person, self._listings[listing_id].raw.company)
+                if (_fold(person.name), _fold(self._listings[listing_id].raw.company))
+                == (_fold(name), _fold(company))
+                or (email and _fold(email) in {_fold(person.email), _fold(person.email_alternate)})
             ]
         for person in matches:
             self.opt_out(conn, person, "")
-
-    @staticmethod
-    def _points_to(who: Any, person: Person, company: str) -> bool:
-        if who.email:
-            return _fold(who.email) in {_fold(person.email), _fold(person.email_alternate)}
-        return bool(who.name) and (_fold(person.name), _fold(company)) == (
-            _fold(who.name),
-            _fold(who.company),
-        )
 
 
 def _fold(text: str | None) -> str:

@@ -6,7 +6,6 @@ answers "not available yet" for it alone.
 
 from __future__ import annotations
 
-import json
 import sqlite3
 import threading
 from collections.abc import Callable, Iterator
@@ -58,8 +57,8 @@ class Stages:
     resume: Any | None = None
     refresh: RefreshStage | None = None
     opt_out: Callable[[Any, Any, str], None] | None = None  # (conn, person, company)
-    # (conn, identifier, company): an email, profile link or name someone asked to be left out
-    opt_out_request: Callable[[Any, str, str | None], None] | None = None
+    # (conn, name, company, email or None): someone who asked to be left out
+    opt_out_request: Callable[[Any, str, str, str | None], None] | None = None
     parse_posting: Callable[[str], Posting] | None = None
     name_placeholder: str = NAME_PLACEHOLDER
 
@@ -214,34 +213,19 @@ def _opt_out() -> Callable[[Any, Any, str], None]:
     return opt_out
 
 
-COMPANY_NEEDED = "A name needs the company too. An email or profile link works alone."
-
-
-def checked_opt_out(identifier: str, company: str | None) -> Any:
-    """The `OptOutRequest` for these values, or a 422 naming the company field."""
-    from medici.optout.routes import parse_opt_out_body
-
-    # parse_opt_out_body reads a request body, so the values go back into one.
-    body = json.dumps({"identifier": identifier, "company": company}).encode()
-    try:
-        return parse_opt_out_body(body)
-    except ValueError:
-        # The service has checked both types, so only a name without its company is left.
-        raise ApiError(422, "invalid", COMPANY_NEEDED, {"company": COMPANY_NEEDED}) from None
-
-
-def _opt_out_request() -> Callable[[Any, str, str | None], None]:
-    from medici.optout.routes import handle_opt_out
+def _opt_out_request() -> Callable[[Any, str, str, str | None], None]:
+    from medici.optout.service import PersonKey, canonicalize_identifier, opt_out_person
     from medici.store.suppression import suppression_key_from_env
 
-    def opt_out_request(conn: Any, identifier: str, company: str | None) -> None:
-        request = checked_opt_out(identifier, company)
+    def opt_out_request(conn: Any, name: str, company: str, email: str | None) -> None:
         try:
             key = suppression_key_from_env()
         except RuntimeError as error:
             raise ApiError(503, "key_needed", f"{error}. Nothing was recorded.") from None
-        # Suppresses every form of the identifier and removes the person from every listing.
-        handle_opt_out(conn, request, key=key)
+        # Name and company are what research checks first; the email catches a later guess.
+        # Records the keyed hashes and removes the person from every listing, as Remove does.
+        address = canonicalize_identifier(email) if email else None
+        opt_out_person(conn, PersonKey(name=name, company=company, email=address), key=key)
 
     return opt_out_request
 

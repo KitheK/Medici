@@ -12,50 +12,66 @@ beforeEach(() => {
   document.body.append(root);
 });
 
-const who = () => field(root, "Their email, profile link or name");
+const name = () => field(root, "Their name");
 const company = () => field(root, "Company");
+const email = () => field(root, "Their email");
+const ok = { recordOptOut: { recorded: true } };
 
-test("an opt-out by email is recorded, and the page does not repeat the address", async () => {
-  const { api, calls } = fakeApi({ recordOptOut: { recorded: true } });
+test("an opt-out is recorded by name and company, and the page does not repeat them", async () => {
+  const { api, calls } = fakeApi(ok);
   mountOptOut(root, { api });
-  await type(who(), "  morgan.vale@quillfeather.example.test ");
+  await type(name(), "  Morgan Vale ");
+  await type(company(), "Quillfeather Labs");
+  await type(email(), "morgan.vale@quillfeather.example.test");
   await click(root, "Record the opt-out");
-  assert.deepEqual(calls, [["recordOptOut", "morgan.vale@quillfeather.example.test", ""]]);
+  assert.deepEqual(calls, [
+    [
+      "recordOptOut",
+      { name: "Morgan Vale", company: "Quillfeather Labs", email: "morgan.vale@quillfeather.example.test" },
+    ],
+  ]);
   assert.match(text(root), /Recorded\. Medici will not suggest this person again/);
-  assert.doesNotMatch(text(root), /morgan\.vale/);
-  assert.equal(who().value, "");
+  assert.doesNotMatch(text(root), /Morgan|Quillfeather|morgan\.vale/);
+  assert.equal(name().value, "");
+  assert.equal(email().value, "");
 });
 
-test("a name goes with its company", async () => {
-  const { api, calls } = fakeApi({ recordOptOut: { recorded: true } });
+test("the email is optional", async () => {
+  const { api, calls } = fakeApi(ok);
   mountOptOut(root, { api });
-  await type(who(), "Morgan Vale");
+  await type(name(), "Morgan Vale");
   await type(company(), "Quillfeather Labs");
   await click(root, "Record the opt-out");
-  assert.deepEqual(calls, [["recordOptOut", "Morgan Vale", "Quillfeather Labs"]]);
+  assert.deepEqual(calls, [["recordOptOut", { name: "Morgan Vale", company: "Quillfeather Labs", email: "" }]]);
 });
 
-test("nothing is sent while the first field is empty", async () => {
+test("nothing is sent without both a name and a company", async () => {
   const { api, calls } = fakeApi({});
   mountOptOut(root, { api });
+  await type(email(), "morgan.vale@quillfeather.example.test");
   await click(root, "Record the opt-out");
   assert.deepEqual(calls, []);
-  assert.match(text(root), /Enter their email, profile link or name/);
+  assert.equal(name().getAttribute("aria-invalid"), "true");
+  assert.equal(company().getAttribute("aria-invalid"), "true");
+  assert.match(text(root), /Enter their name/);
+  assert.match(text(root), /Enter the company/);
 });
 
 test("the server's reason is shown on the field it concerns", async () => {
-  const message = "A name needs the company too. An email or profile link works alone.";
+  const message = "Enter an email address, or leave this empty.";
   const { api } = fakeApi({
-    recordOptOut: new Problem("Check the highlighted field.", { fields: { company: message } }),
+    recordOptOut: new Problem(message, { fields: { email: message } }),
   });
   mountOptOut(root, { api });
-  await type(who(), "Morgan Vale");
+  await type(name(), "Morgan Vale");
+  await type(company(), "Quillfeather Labs");
+  await type(email(), "https://profiles.example.test/m");
   await click(root, "Record the opt-out");
   await settle();
-  assert.equal(company().getAttribute("aria-invalid"), "true");
-  assert.match(text(root), /A name needs the company too/);
+  assert.equal(email().getAttribute("aria-invalid"), "true");
+  assert.equal(text(root).split(message).length, 2, "the reason is shown once");
   assert.doesNotMatch(text(root), /Recorded\./);
-  assert.equal(who().value, "Morgan Vale");
+  assert.equal(name().value, "Morgan Vale");
 });
 
 test("the page explains the rules and offers no way to send anything", () => {

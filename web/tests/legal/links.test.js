@@ -28,16 +28,28 @@ test("the review screen's footer links the privacy notice and the opt-out page",
   assert.deepEqual(links, ["#/privacy", "#/opt-out"]);
 });
 
-test("recording an opt-out posts the identifier and company once", async () => {
+test("recording an opt-out posts the name, company and email once", async () => {
   const sent = [];
   const api = createApi(async (path, options) => {
     sent.push([path, options.method, JSON.parse(options.body)]);
     return { ok: true, json: async () => ({ recorded: true }) };
   });
-  await api.recordOptOut("morgan.vale@quillfeather.example.test", "");
-  await api.recordOptOut("Morgan Vale", "Quillfeather Labs");
+  await api.recordOptOut({ name: "Morgan Vale", company: "Quillfeather Labs", email: "" });
+  await api.recordOptOut({
+    name: "Morgan Vale",
+    company: "Quillfeather Labs",
+    email: "morgan.vale@quillfeather.example.test",
+  });
   assert.deepEqual(sent, [
-    ["/api/opt-out", "POST", { identifier: "morgan.vale@quillfeather.example.test", company: null }],
-    ["/api/opt-out", "POST", { identifier: "Morgan Vale", company: "Quillfeather Labs" }],
+    ["/api/opt-out", "POST", { name: "Morgan Vale", company: "Quillfeather Labs", email: null }],
+    [
+      "/api/opt-out",
+      "POST",
+      {
+        name: "Morgan Vale",
+        company: "Quillfeather Labs",
+        email: "morgan.vale@quillfeather.example.test",
+      },
+    ],
   ]);
 });

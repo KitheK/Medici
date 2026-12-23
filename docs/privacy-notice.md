@@ -83,17 +83,22 @@ There are two ways in the app. Both record an opt-out and remove the person.
 1. **Remove this person** on a contact's card: `POST /api/people/{id}/opt-out`, handled by
    `src/medici/api/stages.py` (`_opt_out`).
 2. **The Opt out page** (`#/opt-out`), for a request that arrives by email or another way. The
-   user enters the person's email or profile link, or their name and company:
-   `POST /api/opt-out`, handled by `src/medici/api/stages.py` (`_opt_out_request`), which calls
-   `src/medici/optout/routes.py` (`parse_opt_out_body`, `handle_opt_out`).
-   - A name alone is refused, because it would also match namesakes elsewhere. A name needs its
-     company (`parse_opt_out_body`).
+   user enters the person's name and company, and their email if known: `POST /api/opt-out`,
+   handled by `src/medici/api/stages.py` (`_opt_out_request`), which calls the same
+   `opt_out_person` as Remove (`src/medici/optout/service.py`).
+   - Name and company are required, because they are what research checks before it suggests
+     anyone (`src/medici/research/run.py`, `suppressed`). An email alone, or a profile link,
+     would be recorded but never matched, so the page does not offer that
+     (`src/medici/api/service.py`, `_opt_out_fields`).
+   - The email, when given, is checked too, after research guesses an address.
+   - The company must match how listings name it. Case, accents, punctuation and endings such as
+     "Inc." do not matter (`src/medici/store/identity.py`, `_company_words`).
    - The answer never repeats who was entered (`src/medici/api/service.py`, `_opt_out_request`).
 
 An opt-out does three things:
 
-- It records a keyed hash of each form of the identifier (`src/medici/store/identity.py`,
-  `opt_out_digests`).
+- It records keyed hashes of the name with the company, and of the email if given
+  (`src/medici/store/identity.py`, `opt_out_digests`).
 - It deletes the person from every listing, live or not, with email drafts on those listings and
   job descriptions that name them (`src/medici/listings/store.py`, `forget_person`).
 - It deletes matching rows in the contacts store for every owner (`src/medici/store/contacts.py`,
@@ -126,9 +131,13 @@ These points need a decision or a check. They are not settled here.
    used yet, and nothing runs its expiry on a schedule (section 4). When `medici.network.save` is
    wired in, the Privacy page and this notice must add them, along with a scheduled
    `delete_expired`.
-3. **Notice to the people found.** They are not told when Medici finds them. Whether this needs a
+3. **Profile links are not matched.** `medici.optout.routes` accepts an opt-out by profile link
+   alone, but neither research nor `forget_person` ever looks one up. The Opt out page asks for
+   name and company for that reason. Closing the gap belongs to `medici.optout` and
+   `medici.research`, outside E8-2.
+4. **Notice to the people found.** They are not told when Medici finds them. Whether this needs a
    notice, and on what lawful basis their public details are processed, is for the legal read.
-4. **Anthropic's handling** of what Medici sends (retention, region, training) follows the user's
+5. **Anthropic's handling** of what Medici sends (retention, region, training) follows the user's
    own Anthropic account terms. The notice does not describe those terms.
-5. **Backups.** No backup feature exists yet. A later issue says backups must follow the same 14,
+6. **Backups.** No backup feature exists yet. A later issue says backups must follow the same 14,
    30 and 180 day rules and that opt-outs must reach them (`issue_map.json`).
