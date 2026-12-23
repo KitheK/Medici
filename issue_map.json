@@ -631,8 +631,8 @@
         "$ pytest tests/privacy -q",
         "Injected page changes no fetches or output; log scan finds no names or emails"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "MVP workstream, 2026-12-19 (docs/workstreams.md); moved from Cursor, whose week of 2026-11-22 claim has passed. Built on synthetic fixtures while the human gates stay open. 2026-12-23: scope widened to src/medici/contacts/validator.py and tests/contacts/** (own PR, before the code): the injection test found that a company page giving orders could plant a person as the recruiter when the model obeyed; the fix is in the contact checks."
     },
     {
