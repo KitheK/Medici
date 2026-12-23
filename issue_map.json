@@ -1276,8 +1276,8 @@
         "$ pytest tests/agent -q",
         "Pipeline stages run as tools; pauses for approval before any save"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {

@@ -1,0 +1,311 @@
+"""The pipeline stages as tools an agent can call.
+
+Each tool is a thin call into a stage module; the business rules stay there. The stage tools
+(read, parse, fetch, extract, score) save nothing. The two research tools save people, so
+``build_tools`` wraps them in the human pause (``medici.agent.pause``): they run only after a
+person says yes. There is no tool that sends, emails or connects to anyone.
+
+Every model call and web search goes through the batch budget, and every fetch through a shared
+pool of fetchers, so the per-host limit and the budget cap hold for the agent too. Results are
+plain JSON-ready dicts. They can name people (that is what the stages find), so they are for the
+agent and the person approving; they are never logged.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from typing import Any
+
+from medici.agent.pause import Approver, guarded
+from medici.batch.budget import Budget, MeteredClient
+from medici.batch.runner import SHARED_POOL, FetcherPool, MakeTools, run_batch
+from medici.contacts import Contact, extract_contacts
+from medici.fetch import Page
+from medici.listings import store
+from medici.model import ModelClient
+from medici.posting import Posting, parse_posting
+from medici.research.run import Tools, posting_for, tools_from_env
+from medici.scoring.score import choose_people
+from medici.store.identity import PersonKey
+
+SAVING_TOOLS = frozenset({"research_listing", "research_listings"})
+MAX_LISTINGS_PER_CALL = 100
+
+Result = dict[str, Any]
+
+
+class ToolError(Exception):
+    """The call could not be done as asked. The message is safe to show the agent and to log."""
+
+
+@dataclass(frozen=True, slots=True)
+class Tool:
+    name: str
+    description: str
+    input_schema: dict[str, Any]  # the JSON Schema subset ``medici.model.client`` checks
+    run: Callable[[dict[str, Any]], Result]
+    saves: bool = False
+    # For a tool that saves: what it will save, in words, for the person asked to approve.
+    describe: Callable[[dict[str, Any]], str] | None = None
+
+
+def _listing_schema() -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {"listing_id": {"type": "integer"}},
+        "required": ["listing_id"],
+        "additionalProperties": False,
+    }
+
+
+@dataclass
+class _Session:
+    """What one agent run has read so far, per listing. Nothing here is stored."""
+
+    conn: sqlite3.Connection
+    now: datetime
+    budget: Budget
+    make_tools: MakeTools
+    pool: FetcherPool
+    client: ModelClient | None
+    tools: dict[int, Tools] = field(default_factory=dict)
+    pages: dict[int, Sequence[Page]] = field(default_factory=dict)
+    contacts: dict[int, list[Contact]] = field(default_factory=dict)
+
+    def posting(self, listing_id: int) -> Posting:
+        listing = store.get_listing(self.conn, listing_id, now=self.now)
+        if listing is None:
+            raise ToolError("no live listing with this id")
+        return posting_for(listing.raw)
+
+    def tools_for(self, listing_id: int) -> Tools:
+        if listing_id not in self.tools:
+            posting = self.posting(listing_id)
+            tools = self.make_tools(self.conn, posting)
+            self.tools[listing_id] = Tools(
+                client=MeteredClient(tools.client, self.budget),
+                search=None,  # the stage tools read the company's own site only
+                fetcher=self.pool.for_domain(posting.domain),
+                is_suppressed=tools.is_suppressed,
+                mx_lookup=tools.mx_lookup,
+                crawl=tools.crawl,
+            )
+        return self.tools[listing_id]
+
+    def parse_client(self) -> ModelClient:
+        if self.client is None:
+            from medici.model.config import client_from_env
+
+            self.client = client_from_env()
+        return MeteredClient(self.client, self.budget)
+
+
+def _posting_fields(posting: Posting) -> Result:
+    return asdict(posting)
+
+
+def build_tools(
+    conn: sqlite3.Connection,
+    *,
+    now: datetime,
+    budget: Budget,
+    approve: Approver,
+    make_tools: MakeTools = tools_from_env,
+    pool: FetcherPool | None = None,
+    client: ModelClient | None = None,
+) -> dict[str, Tool]:
+    """The tools, by name. The research tools are already behind ``approve``.
+
+    ``make_tools`` builds a listing's research tools, as the batch does; ``client`` is the model
+    used to parse pasted posting text (by default the configured one, made when first needed).
+    """
+    session = _Session(conn, now, budget, make_tools, pool or SHARED_POOL, client)
+    tools = [
+        _read_listing(session),
+        _parse(session),
+        _fetch(session),
+        _extract(session),
+        _score(session),
+        _research_one(session),
+        _research_many(session),
+    ]
+    return {tool.name: guarded(tool, approve) for tool in tools}
+
+
+def _read_listing(session: _Session) -> Tool:
+    return Tool(
+        name="read_listing",
+        description="Read a saved listing's company, domain, title and team text. No model call.",
+        input_schema=_listing_schema(),
+        run=lambda args: _posting_fields(session.posting(args["listing_id"])),
+    )
+
+
+def _parse(session: _Session) -> Tool:
+    return Tool(
+        name="parse_posting",
+        description="Read company, domain, title, team text and any named contact from pasted "
+        "posting text. Uses the model.",
+        input_schema={
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+            "additionalProperties": False,
+        },
+        run=lambda args: _posting_fields(parse_posting(args["text"], session.parse_client())),
+    )
+
+
+def _fetch(session: _Session) -> Tool:
+    def run(args: dict[str, Any]) -> Result:
+        listing_id = args["listing_id"]
+        posting = session.posting(listing_id)
+        if not posting.domain:
+            raise ToolError("the listing gives no company web domain")
+        tools = session.tools_for(listing_id)
+        try:
+            pages = list(tools.crawl(f"https://{posting.domain}/", tools.fetcher))
+        except (OSError, ValueError) as exc:
+            raise ToolError(f"the site could not be read ({type(exc).__name__})") from None
+        session.pages[listing_id] = pages
+        session.contacts.pop(listing_id, None)
+        return {"pages": [{"url": p.url, "characters": len(p.markdown)} for p in pages]}
+
+    return Tool(
+        name="fetch_site",
+        description="Read the listing's company site: its team, about, careers, blog and press "
+        "pages, within robots.txt and one request per second per host. Returns the addresses.",
+        input_schema=_listing_schema(),
+        run=run,
+    )
+
+
+def _extract(session: _Session) -> Tool:
+    def run(args: dict[str, Any]) -> Result:
+        listing_id = args["listing_id"]
+        if listing_id not in session.pages:
+            raise ToolError("fetch the site first")
+        client = session.tools_for(listing_id).client
+        found = [c for page in session.pages[listing_id] for c in extract_contacts(page, client)]
+        session.contacts[listing_id] = found
+        return {"contacts": [asdict(contact) for contact in found]}
+
+    return Tool(
+        name="extract_contacts",
+        description="List the people the fetched pages name, with their role and the excerpt "
+        "that names them. Uses the model.",
+        input_schema=_listing_schema(),
+        run=run,
+    )
+
+
+def _score(session: _Session) -> Tool:
+    def run(args: dict[str, Any]) -> Result:
+        listing_id = args["listing_id"]
+        if listing_id not in session.contacts:
+            raise ToolError("extract the contacts first")
+        posting = session.posting(listing_id)
+        check = session.tools_for(listing_id).is_suppressed
+        company = posting.company or ""
+
+        def suppressed(contact: Contact) -> bool:
+            return check(PersonKey(name=contact.name, company=company))
+
+        chosen = choose_people(posting, session.contacts[listing_id], is_suppressed=suppressed)
+        return {
+            "people": [
+                {**asdict(scored.contact), "label": scored.label, "confidence": scored.confidence}
+                for scored in chosen
+            ]
+        }
+
+    return Tool(
+        name="score_contacts",
+        description="Choose at most one recruiter and two team members from the extracted "
+        "contacts, leaving out anyone who opted out. Saves nothing.",
+        input_schema=_listing_schema(),
+        run=run,
+    )
+
+
+def _research_one(session: _Session) -> Tool:
+    def run(args: dict[str, Any]) -> Result:
+        result = run_batch(
+            session.conn,
+            [args["listing_id"]],
+            now=session.now,
+            budget=session.budget,
+            make_tools=session.make_tools,
+            pool=session.pool,
+        )
+        only = result.runs[0]
+        return {"status": only.status, "people": only.people, "error": only.error}
+
+    return Tool(
+        name="research_listing",
+        description="Research one listing in full (site, web search, email guesses, opt-out "
+        "checks) and save at most three people for it. Asks a person first.",
+        input_schema=_listing_schema(),
+        run=run,
+        saves=True,
+        describe=lambda args: (
+            f"Research listing {args['listing_id']} and save at most three people for it "
+            "(one recruiter, two team members), each with an unverified email guess."
+        ),
+    )
+
+
+def _research_many(session: _Session) -> Tool:
+    def listing_ids(args: dict[str, Any]) -> list[int]:
+        ids = list(dict.fromkeys(args["listing_ids"]))
+        if len(ids) > MAX_LISTINGS_PER_CALL:
+            raise ToolError(f"at most {MAX_LISTINGS_PER_CALL} listings per call")
+        return ids
+
+    def run(args: dict[str, Any]) -> Result:
+        ids = listing_ids(args)
+        result = run_batch(
+            session.conn,
+            ids,
+            now=session.now,
+            budget=session.budget,
+            make_tools=session.make_tools,
+            pool=session.pool,
+        )
+        counts: Mapping[str, int] = {
+            status: result.count(status) for status in ("done", "failed", "stopped", "skipped")
+        }
+        return {
+            **counts,
+            "stopped_because": result.stopped,
+            "people": sum(run.people for run in result.runs),
+        }
+
+    def describe(args: dict[str, Any]) -> str:
+        # Checked here too, so a call that cannot run is refused before anyone is asked.
+        ids = listing_ids(args)
+        left = format(session.budget.remaining, "f")
+        return (
+            f"Research {len(ids)} listings ({', '.join(map(str, ids))}) and save at most three "
+            f"people for each, within the budget (${left} left)."
+        )
+
+    return Tool(
+        name="research_listings",
+        description="Research many listings in turn, as a batch within the budget, and save at "
+        "most three people for each. Asks a person first, once for the whole list.",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "listing_ids": {"type": "array", "items": {"type": "integer"}, "minItems": 1}
+            },
+            "required": ["listing_ids"],
+            "additionalProperties": False,
+        },
+        run=run,
+        saves=True,
+        describe=describe,
+    )

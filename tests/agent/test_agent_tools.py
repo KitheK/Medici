@@ -1,0 +1,234 @@
+"""E9-2: the pipeline stages, as tools an agent can call. Only the research tools save."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from decimal import Decimal
+
+import pytest
+
+from medici.agent.pause import SaveRequest
+from medici.agent.tools import SAVING_TOOLS, ToolError, build_tools
+from medici.batch.budget import Budget, BudgetExhausted
+from medici.batch.runner import FetcherPool
+from medici.listings.store import list_people
+from medici.model.fake import FakeModelClient
+from medici.store.identity import PersonKey
+from tests.batch.batch_fixture import COMPANY, HOSTS, NOW, PEOPLE, Rig, database
+
+PLENTY = Decimal("100")
+
+
+@pytest.fixture
+def store():
+    conn, ids = database(3)
+    yield conn, ids
+    conn.close()
+
+
+def _tools(conn, rig, *, approve=None, budget=None, suppressed=(), client=None):
+    def make_tools(conn_, posting):
+        tools = rig.make_tools(conn_, posting)
+        return replace(tools, is_suppressed=lambda person: person.name in suppressed)
+
+    return build_tools(
+        conn,
+        now=NOW,
+        budget=budget or Budget(PLENTY),
+        approve=approve or (lambda _request: False),
+        make_tools=make_tools,
+        pool=FetcherPool(rig.make_fetcher),
+        client=client or rig.model,
+    )
+
+
+def test_the_stages_are_tools_and_there_is_no_send_tool(store):
+    conn, _ids = store
+    tools = _tools(conn, Rig())
+    assert set(tools) == {
+        "read_listing",
+        "parse_posting",
+        "fetch_site",
+        "extract_contacts",
+        "score_contacts",
+        "research_listing",
+        "research_listings",
+    }
+    assert {name for name, tool in tools.items() if tool.saves} == SAVING_TOOLS
+    for name, tool in tools.items():
+        assert not any(word in name for word in ("send", "email", "mail", "connect", "message"))
+        assert tool.description and tool.input_schema["type"] == "object"
+
+
+def test_read_listing_gives_the_posting_without_a_model_call(store):
+    conn, ids = store
+    rig = Rig()
+    result = _tools(conn, rig)["read_listing"].run({"listing_id": ids[0]})
+    assert result["company"] == COMPANY
+    assert result["domain"] in HOSTS
+    assert rig.model.calls == 0
+
+
+def test_a_missing_listing_is_a_tool_error(store):
+    conn, _ids = store
+    with pytest.raises(ToolError):
+        _tools(conn, Rig())["read_listing"].run({"listing_id": 999})
+
+
+def test_parse_posting_uses_the_model_within_the_budget(store):
+    conn, _ids = store
+    rig = Rig()
+    budget = Budget(PLENTY)
+    reply = {
+        "company": "Brightloom Robotics",
+        "domain": "brightloom.example.test",
+        "title": "Intern",
+        "team_text": "Fleet Software",
+        "named_contact": "",
+    }
+    tools = _tools(conn, rig, budget=budget, client=FakeModelClient([reply]))
+    result = tools["parse_posting"].run(
+        {
+            "text": "Brightloom Robotics (brightloom.example.test) is hiring an Intern for "
+            "Fleet Software."
+        }
+    )
+    assert result["company"] == "Brightloom Robotics"
+    assert result["named_contact"] is None
+    assert budget.spent.model_calls == 1
+
+
+def test_fetch_extract_and_score_find_people_without_saving_them(store):
+    conn, ids = store
+    rig = Rig()
+    tools = _tools(conn, rig)
+
+    pages = tools["fetch_site"].run({"listing_id": ids[0]})["pages"]
+    assert pages and all(page["url"].startswith("https://") for page in pages)
+    assert all(set(page) == {"url", "characters"} for page in pages)  # no page text
+
+    contacts = tools["extract_contacts"].run({"listing_id": ids[0]})["contacts"]
+    assert {c["name"] for c in contacts} <= set(PEOPLE) and contacts
+
+    chosen = tools["score_contacts"].run({"listing_id": ids[0]})["people"]
+    assert 0 < len(chosen) <= 3
+    assert [p["label"] for p in chosen].count("recruiter") <= 1
+    assert all(p["source_url"] and p["excerpt"] for p in chosen)
+
+    assert list_people(conn, ids[0], now=NOW) == []  # nothing was saved
+
+
+def test_the_stage_tools_share_the_per_host_limit(store):
+    conn, ids = store
+    rig = Rig()
+    tools = _tools(conn, rig)
+    for listing_id in ids:
+        tools["fetch_site"].run({"listing_id": listing_id})
+    for times in rig.transport.times().values():
+        gaps = [b - a for a, b in zip(times, times[1:], strict=False)]
+        assert min(gaps) >= 1.0 - 1e-9
+
+
+def test_extract_and_score_need_the_site_fetched_first(store):
+    conn, ids = store
+    tools = _tools(conn, Rig())
+    with pytest.raises(ToolError):
+        tools["extract_contacts"].run({"listing_id": ids[0]})
+    with pytest.raises(ToolError):
+        tools["score_contacts"].run({"listing_id": ids[0]})
+
+
+def test_score_leaves_out_people_who_opted_out(store):
+    conn, ids = store
+    rig = Rig()
+    first = _tools(conn, rig)
+    first["fetch_site"].run({"listing_id": ids[0]})
+    first["extract_contacts"].run({"listing_id": ids[0]})
+    everyone = {p["name"] for p in first["score_contacts"].run({"listing_id": ids[0]})["people"]}
+    gone = sorted(everyone)[0]
+
+    tools = _tools(conn, rig, suppressed={gone})
+    tools["fetch_site"].run({"listing_id": ids[0]})
+    tools["extract_contacts"].run({"listing_id": ids[0]})
+    names = {p["name"] for p in tools["score_contacts"].run({"listing_id": ids[0]})["people"]}
+    assert gone not in names
+
+
+def test_research_does_nothing_until_a_person_says_yes(store):
+    conn, ids = store
+    rig = Rig()
+    result = _tools(conn, rig)["research_listing"].run({"listing_id": ids[0]})
+    assert result == {"status": "declined", "saved": False}
+    assert list_people(conn, ids[0], now=NOW) == []
+    assert rig.model.calls == 0 and rig.transport.requests == []
+
+
+def test_research_saves_after_a_yes_and_says_what_it_asked(store):
+    conn, ids = store
+    rig = Rig()
+    asked: list[SaveRequest] = []
+
+    def approve(request: SaveRequest) -> bool:
+        asked.append(request)
+        return True
+
+    result = _tools(conn, rig, approve=approve)["research_listing"].run({"listing_id": ids[0]})
+    assert result["status"] == "done" and result["people"] > 0
+    assert len(list_people(conn, ids[0], now=NOW)) == result["people"]
+    assert len(asked) == 1
+    assert str(ids[0]) in asked[0].what and "save" in asked[0].what.lower()
+
+
+def test_research_many_asks_once_for_the_whole_list(store):
+    conn, ids = store
+    rig = Rig()
+    asked: list[SaveRequest] = []
+    tools = _tools(conn, rig, approve=lambda r: asked.append(r) or True)
+    result = tools["research_listings"].run({"listing_ids": ids})
+    assert result["done"] == 3 and result["stopped_because"] is None
+    assert len(asked) == 1
+    assert all(str(listing_id) in asked[0].what for listing_id in ids)
+    assert all(list_people(conn, listing_id, now=NOW) for listing_id in ids)
+
+
+def test_the_budget_covers_the_stage_tools_too(store):
+    conn, ids = store
+    rig = Rig()
+    tools = _tools(conn, rig, budget=Budget("0.000001"))
+    tools["fetch_site"].run({"listing_id": ids[0]})
+    with pytest.raises(BudgetExhausted):
+        tools["extract_contacts"].run({"listing_id": ids[0]})
+    assert rig.model.calls == 0
+
+
+def test_opt_out_checks_that_fail_are_not_swallowed(store):
+    conn, ids = store
+    rig = Rig()
+
+    def make_tools(conn_, posting):
+        def broken(_person: PersonKey) -> bool:
+            raise RuntimeError("no suppression key")
+
+        return replace(rig.make_tools(conn_, posting), is_suppressed=broken)
+
+    tools = build_tools(
+        conn,
+        now=NOW,
+        budget=Budget(PLENTY),
+        approve=lambda _r: False,
+        make_tools=make_tools,
+        pool=FetcherPool(rig.make_fetcher),
+    )
+    tools["fetch_site"].run({"listing_id": ids[0]})
+    tools["extract_contacts"].run({"listing_id": ids[0]})
+    with pytest.raises(RuntimeError):
+        tools["score_contacts"].run({"listing_id": ids[0]})
+
+
+def test_too_many_listings_are_refused_before_anyone_is_asked(store):
+    conn, _ids = store
+    asked: list[SaveRequest] = []
+    tools = _tools(conn, Rig(), approve=lambda r: asked.append(r) or True)
+    with pytest.raises(ToolError):
+        tools["research_listings"].run({"listing_ids": list(range(1, 102))})
+    assert asked == []
