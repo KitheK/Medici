@@ -198,12 +198,14 @@ def _extract(session: _Session) -> Tool:
             if not tools.is_suppressed(PersonKey(name=contact.name, company=company))
         ]
         session.contacts[listing_id] = found
-        return {"contacts": [asdict(contact) for contact in found]}
+        # Counts only: the planner never sees everyone a page names. ``score_contacts`` shows the
+        # at most three people chosen, with their sources.
+        return {"contacts": len(found), "pages": len(session.pages[listing_id])}
 
     return Tool(
         name="extract_contacts",
-        description="List the people the fetched pages name, with their role and the excerpt "
-        "that names them. Uses the model.",
+        description="Find the people the fetched pages name, leaving out anyone who opted out. "
+        "Returns how many were found; score_contacts then chooses among them. Uses the model.",
         input_schema=_listing_schema(),
         run=run,
     )

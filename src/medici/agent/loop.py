@@ -2,8 +2,9 @@
 
 The loop adds orchestration only. It checks each call's arguments against the tool's schema,
 turns a tool's ``ToolError`` into a result the planner can read, and stops when the planner
-finishes, after ``max_steps`` calls, or when the budget runs out. Tools that save are already
-behind the human pause (``build_tools``), so the loop never saves anything by itself.
+finishes, after ``max_steps`` calls, when the budget runs out (in a tool, in planning, or when a
+research call stops at the cap), or when the planner's own model call fails. Tools that save are
+already behind the human pause (``build_tools``), so the loop never saves anything by itself.
 
 Logs carry tool names, step numbers and outcomes only.
 """
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
 from medici.agent.tools import Tool, ToolError
-from medici.batch.budget import BudgetExhausted
+from medici.batch.budget import Budget, BudgetExhausted, MeteredClient
 from medici.logging.safe import get_logger
 from medici.model import ModelClient
 from medici.model.client import ModelError, SchemaValidationError, validate_against_schema
@@ -53,7 +54,7 @@ class Step:
 class AgentRun:
     steps: tuple[Step, ...]
     summary: str | None
-    stopped: Literal["finished", "max_steps", "budget"]
+    stopped: Literal["finished", "max_steps", "budget", "planner_failed"]
 
 
 class Planner(Protocol):
@@ -99,6 +100,12 @@ def run_agent(
         except BudgetExhausted:
             log.info("agent stopped steps=%s reason=budget", len(steps))
             return AgentRun(tuple(steps), None, "budget")
+        except ModelError as exc:
+            # Keep what was done, which may include a save the person approved.
+            log.info(
+                "agent stopped steps=%s reason=planner_failed (%s)", len(steps), type(exc).__name__
+            )
+            return AgentRun(tuple(steps), None, "planner_failed")
         if isinstance(move, Finish):
             log.info("agent finished steps=%s", len(steps))
             return AgentRun(tuple(steps), move.summary, "finished")
@@ -112,6 +119,9 @@ def run_agent(
             return AgentRun(tuple(steps), None, "budget")
         steps.append(Step(move, result))
         log.info("agent step=%s tool=%s outcome=%s", len(steps), name, _outcome(result))
+        if result.get("status") == "stopped" or result.get("stopped_because") == "budget":
+            log.info("agent stopped steps=%s reason=budget", len(steps))
+            return AgentRun(tuple(steps), None, "budget")
     log.info("agent stopped steps=%s reason=max_steps", len(steps))
     return AgentRun(tuple(steps), None, "max_steps")
 
@@ -133,10 +143,10 @@ def _escape(text: str) -> str:
 
 
 class ModelPlanner:
-    """A planner that asks the model for each next call. Use a metered client."""
+    """A planner that asks the model for each next call, within ``budget``."""
 
-    def __init__(self, client: ModelClient, tools: Mapping[str, Tool]) -> None:
-        self._client = client
+    def __init__(self, client: ModelClient, tools: Mapping[str, Tool], *, budget: Budget) -> None:
+        self._client = MeteredClient(client, budget)
         self._tools = dict(tools)
         self._schema = {
             "type": "object",

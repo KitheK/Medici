@@ -107,8 +107,9 @@ def test_fetch_extract_and_score_find_people_without_saving_them(store):
     assert pages and all(page["url"].startswith("https://") for page in pages)
     assert all(set(page) == {"url", "characters"} for page in pages)  # no page text
 
-    contacts = tools["extract_contacts"].run({"listing_id": ids[0]})["contacts"]
-    assert {c["name"] for c in contacts} <= set(PEOPLE) and contacts
+    found = tools["extract_contacts"].run({"listing_id": ids[0]})
+    assert found["contacts"] > 3 and found["pages"] == len(pages)
+    assert set(found) == {"contacts", "pages"}  # counts only: no names reach the planner
 
     chosen = tools["score_contacts"].run({"listing_id": ids[0]})["people"]
     assert 0 < len(chosen) <= 3
@@ -259,12 +260,10 @@ def test_extract_leaves_out_people_who_opted_out(store):
     rig = Rig()
     everyone = _tools(conn, rig)
     everyone["fetch_site"].run({"listing_id": ids[0]})
-    names = {
-        c["name"] for c in everyone["extract_contacts"].run({"listing_id": ids[0]})["contacts"]
-    }
-    gone = sorted(names)[0]
+    every = everyone["extract_contacts"].run({"listing_id": ids[0]})["contacts"]
 
-    tools = _tools(conn, rig, suppressed={gone})
+    tools = _tools(conn, rig, suppressed=set(PEOPLE[:3]))
     tools["fetch_site"].run({"listing_id": ids[0]})
-    left = {c["name"] for c in tools["extract_contacts"].run({"listing_id": ids[0]})["contacts"]}
-    assert gone not in left and left == names - {gone}
+    assert tools["extract_contacts"].run({"listing_id": ids[0]})["contacts"] < every
+    chosen = tools["score_contacts"].run({"listing_id": ids[0]})["people"]
+    assert not {p["name"] for p in chosen} & set(PEOPLE[:3])

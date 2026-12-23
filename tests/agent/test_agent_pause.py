@@ -97,3 +97,10 @@ def test_a_tool_that_does_not_save_is_not_paused():
         run=lambda arguments: calls.append(arguments) or {"ok": True},
     )
     assert guarded(plain, deny_all) is plain
+
+
+def test_the_terminal_pause_strips_control_characters():
+    shown: list[str] = []
+    request = SaveRequest(tool="research_listing", arguments={}, what="Save\x1b[2J\rfor 7\n")
+    ask_on_terminal(request, ask=lambda _q: "no", show=shown.append)
+    assert shown == ["Medici wants to: Save [2J for 7 "]

@@ -40,6 +40,10 @@ def deny_all(_request: SaveRequest) -> bool:
     return False
 
 
+def _printable(text: str) -> str:
+    return "".join(ch if ch.isprintable() else " " for ch in text)
+
+
 def ask_on_terminal(
     request: SaveRequest,
     *,
@@ -47,7 +51,9 @@ def ask_on_terminal(
     show: Callable[[str], None] = print,
 ) -> bool:
     """Show what will be saved and wait for the person to type yes."""
-    show(f"Medici wants to: {request.what}")
+    # A title or company comes from a listing anyone could write: no control characters, so it
+    # cannot redraw the prompt.
+    show(f"Medici wants to: {_printable(request.what)}")
     try:
         answer = ask("Save? Type yes to go ahead: ")
     except (EOFError, KeyboardInterrupt):
