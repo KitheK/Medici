@@ -3,11 +3,13 @@
 The pause comes before the tool runs, so nothing is fetched, searched or saved for it until then.
 The person is shown what the tool will save, in words. Only ``True`` is a yes: any other answer,
 an approver that raises, or a closed terminal is a no, and the tool reports that it was declined.
-With no approver given, nobody is there to say yes, so nothing is saved (``deny_all``).
+With no approver given, nobody is there to say yes, so nothing is saved (``deny_all``). A request
+that was declined is declined again without asking.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
@@ -75,10 +77,18 @@ def guarded(tool: Tool, approve: Approver) -> Tool:
         return tool
     describe = tool.describe or (lambda _arguments: f"run {tool.name} and save what it finds")
     inner = tool.run
+    # Asked once: a request the person declined is declined again without asking, so a planner
+    # (or a page steering it) cannot wear them down.
+    declined: set[str] = set()
 
     def run(arguments: dict[str, Any]) -> dict[str, Any]:
+        key = json.dumps(arguments, sort_keys=True, default=str)
+        if key in declined:
+            log.info("agent tool=%s approved=no (asked before)", tool.name)
+            return dict(DECLINED)
         request = SaveRequest(tool=tool.name, arguments=dict(arguments), what=describe(arguments))
         if not _approved(approve, request):
+            declined.add(key)
             log.info("agent tool=%s approved=no", tool.name)
             return dict(DECLINED)
         log.info("agent tool=%s approved=yes", tool.name)

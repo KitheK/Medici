@@ -94,7 +94,7 @@ def test_parse_posting_uses_the_model_within_the_budget(store):
         }
     )
     assert result["company"] == "Brightloom Robotics"
-    assert result["named_contact"] is None
+    assert result["named_contact"] is False
     assert budget.spent.model_calls == 1
 
 
@@ -293,3 +293,29 @@ def test_with_no_approver_nothing_is_saved(store):
     )
     assert tools["research_listing"].run({"listing_id": ids[0]})["status"] == "declined"
     assert list_people(conn, ids[0], now=NOW) == []
+
+
+def test_a_named_contact_is_never_passed_to_the_planner(store):
+    conn, _ids = store
+    text = "Brightloom Robotics is hiring. Contact Marisol Quenby with questions."
+    reply = {
+        "company": "Brightloom Robotics",
+        "domain": "",
+        "title": "Intern",
+        "team_text": "",
+        "named_contact": "Marisol Quenby",
+    }
+    tools = _tools(conn, Rig(), client=FakeModelClient([reply]))
+    result = tools["parse_posting"].run({"text": text})
+    assert result["named_contact"] is True
+    assert "Marisol" not in str(result)
+
+
+def test_a_long_title_is_cut_in_the_approval(store):
+    conn, ids = store
+    conn.execute("UPDATE listings SET title = ? WHERE id = ?", ("T" * 500, ids[0]))
+    asked: list[SaveRequest] = []
+    _tools(conn, Rig(), approve=lambda r: asked.append(r) or False)["research_listing"].run(
+        {"listing_id": ids[0]}
+    )
+    assert "T" * 81 not in asked[0].what and "T" * 79 + "…" in asked[0].what

@@ -105,7 +105,11 @@ class _Session:
 
 
 def _posting_fields(posting: Posting) -> Result:
-    return asdict(posting)
+    """The posting for the planner. A contact the posting names is a person who has not been
+    checked against opt-outs, so only whether there is one is passed on, never the name."""
+    fields = asdict(posting)
+    fields["named_contact"] = posting.named_contact is not None
+    return fields
 
 
 def build_tools(
@@ -247,6 +251,14 @@ def _score(session: _Session) -> Tool:
     )
 
 
+# A title or company is written by whoever wrote the listing: kept short in the approval text.
+MAX_NAME_CHARS = 80
+
+
+def _short(text: str) -> str:
+    return text if len(text) <= MAX_NAME_CHARS else text[: MAX_NAME_CHARS - 1] + "…"
+
+
 def _named(session: _Session, listing_id: int, *, strict: bool = False) -> str:
     """A listing as the person approving knows it: id, title and company. Never a person.
 
@@ -260,7 +272,7 @@ def _named(session: _Session, listing_id: int, *, strict: bool = False) -> str:
             raise
         return f"{listing_id}: no live listing"
     title, company = posting.title or "untitled", posting.company or "an unnamed company"
-    return f"{listing_id}: {title} at {company}"
+    return f"{listing_id}: {_short(title)} at {_short(company)}"
 
 
 def _left(session: _Session) -> str:

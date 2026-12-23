@@ -104,3 +104,14 @@ def test_the_terminal_pause_strips_control_characters():
     request = SaveRequest(tool="research_listing", arguments={}, what="Save\x1b[2J\rfor 7\n")
     ask_on_terminal(request, ask=lambda _q: "no", show=shown.append)
     assert shown == ["Medici wants to: Save [2J for 7 "]
+
+
+def test_a_declined_request_is_not_asked_again():
+    calls: list[dict] = []
+    asked: list[SaveRequest] = []
+    tool = guarded(_saving_tool(calls), lambda r: asked.append(r) or False)
+    for _ in range(3):
+        assert tool.run({"listing_id": 7})["status"] == "declined"
+    assert len(asked) == 1
+    tool.run({"listing_id": 8})  # a different request is asked
+    assert len(asked) == 2 and calls == []
