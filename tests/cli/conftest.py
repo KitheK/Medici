@@ -1,5 +1,5 @@
-"""The review command writes its resume PDF to the current folder unless told otherwise, so
-every CLI test runs from a fresh temporary folder and leaves nothing in the repository."""
+"""The review command writes its resume PDF under ``data/resumes`` in the current folder unless
+told otherwise, so every CLI test runs from a fresh temporary folder and leaves nothing behind."""
 
 from __future__ import annotations
 

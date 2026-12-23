@@ -34,6 +34,8 @@ from medici.store.suppression import suppression_key_from_env
 # The app's database, where its opt-out list lives (as in ``medici.api.__main__``).
 DATABASE_ENV = "MEDICI_DB"
 DEFAULT_DATABASE = Path("data") / "medici.db"
+# Beside the database, which .gitignore keeps out of the repository: resumes hold personal data.
+DEFAULT_OUT = Path("data") / "resumes"
 NO_FACTS = "not made (pass --facts with your facts file to make one)"
 
 
@@ -97,7 +99,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--facts", type=Path, help="your facts JSON, for the resume (the app's Your facts page)"
     )
     review.add_argument(
-        "--out", type=Path, default=Path("."), help="folder for the resume PDF (default: here)"
+        "--out",
+        type=Path,
+        default=DEFAULT_OUT,
+        help=f"folder for the resume PDF (default: {DEFAULT_OUT})",
     )
     review.add_argument(
         "--database",

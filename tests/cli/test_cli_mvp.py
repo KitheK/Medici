@@ -342,3 +342,17 @@ def test_a_facts_file_that_is_not_an_object_is_refused_plainly(tmp_path, capsys,
     code = main(["review", str(POSTING), "--facts", str(facts)])
     assert code == 1
     assert "facts file could not be read" in capsys.readouterr().err
+
+
+def test_by_default_the_resume_goes_where_git_ignores_it(tmp_path, capsys, stand_in_pdf):
+    import subprocess
+
+    code, out, _ = _run(capsys)  # no --out; the tests run from a temporary folder
+    assert code == 0
+    pdf = Path(re.search(r"^Resume: (.+\.pdf)$", out, re.MULTILINE).group(1))
+    assert pdf.parent.resolve() == (tmp_path / "data" / "resumes").resolve()
+    repo = Path(__file__).resolve().parents[2]
+    ignored = subprocess.run(
+        ["git", "check-ignore", "-q", "data/resumes/resume.pdf"], cwd=repo, check=False
+    )
+    assert ignored.returncode == 0  # .gitignore keeps /data/ out of the repository
