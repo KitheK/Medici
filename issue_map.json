@@ -919,7 +919,13 @@
         "src/medici/resume/schema/**",
         "src/medici/resume/render/**",
         "templates/**",
-        "tests/resume/**"
+        "tests/resume/**",
+        "src/medici/resume/edit/**",
+        "src/medici/api/**",
+        "src/medici/listings/**",
+        "tests/api/**",
+        "web/src/app/**",
+        "web/tests/app/**"
       ],
       "acceptance": [
         "$ pytest tests/resume -q",
@@ -928,7 +934,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": ""
+      "notes": "Files widened 2026-12-23: the heading needs the user's contact details from Your facts, so the facts form (web/src/app), the facts API and store, and the PDF route had to pass them through. Contact details are left out of UserFacts.to_dict() unless asked for, so prompts never send them to a model."
     },
     {
       "id": "E6-1",
