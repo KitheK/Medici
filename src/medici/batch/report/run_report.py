@@ -2,7 +2,7 @@
 
 Every number is read from the runner's ``BatchResult``; nothing is recomputed. The report holds
 listing ids, statuses, counts, tokens, costs and seconds only: never a name, an address or page
-text. An error is copied only when it is a bare class name, which is all the runner records.
+text. An error is copied only when it is an exception class name, which is all the runner records.
 Tokens and cost are the budget's estimates, and the report says so.
 
 Money stays exact: costs are written as decimal strings, never floats.
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, get_args
 
@@ -22,7 +23,8 @@ STATUSES: tuple[Status, ...] = get_args(Status)  # done, failed, stopped, skippe
 
 ESTIMATED = ["input_tokens", "output_tokens", "cost_usd"]
 MASKED_ERROR = "error"
-_CLASS_NAME = re.compile(r"[A-Z][A-Za-z0-9_]{0,63}")
+# An exception class name, as the runner records it. A bare word, such as a first name, is not.
+_CLASS_NAME = re.compile(r"[A-Z][A-Za-z0-9_]{0,58}(?:Error|Exception)")
 _COLUMNS = (
     ("listing", "listing_id"),
     ("status", "status"),
@@ -44,13 +46,18 @@ def _error(run: ListingRun) -> str | None:
     return run.error if _CLASS_NAME.fullmatch(run.error) else MASKED_ERROR
 
 
+def _money(amount: Decimal) -> str:
+    """Exact, and never in exponent form ("4E-7")."""
+    return format(amount, "f")
+
+
 def _usage(usage: Usage) -> dict[str, Any]:
     return {
         "model_calls": usage.model_calls,
         "searches": usage.searches,
         "input_tokens": usage.input_tokens,
         "output_tokens": usage.output_tokens,
-        "cost_usd": str(usage.cost),
+        "cost_usd": _money(usage.cost),
     }
 
 
@@ -63,8 +70,8 @@ def build_report(result: BatchResult, *, budget: Budget | None = None) -> Report
     batch.update(_usage(result.usage))
     batch["seconds"] = round(result.seconds, 3)
     if budget is not None:
-        batch["budget_usd"] = str(budget.limit)
-        batch["budget_left_usd"] = str(budget.remaining)
+        batch["budget_usd"] = _money(budget.limit)
+        batch["budget_left_usd"] = _money(budget.remaining)
     batch["estimated"] = list(ESTIMATED)
     listings = [
         {
@@ -102,7 +109,11 @@ def to_table(report: Report) -> str:
     batch = report["batch"]
     counts = ", ".join(f"{batch[status]} {status}" for status in STATUSES)
     stopped = f" (stopped: {batch['stopped_because']})" if batch["stopped_because"] else ""
-    cap = f" of ${batch['budget_usd']}" if "budget_usd" in batch else ""
+    cap = (
+        f" of a ${batch['budget_usd']} cap, ${batch['budget_left_usd']} left"
+        if "budget_usd" in batch
+        else ""
+    )
     failures = ", ".join(
         f"listing {row['listing_id']} ({row['error']})" for row in report["failures"]
     )

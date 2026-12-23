@@ -80,7 +80,7 @@ def test_the_table_shows_tokens_cost_and_failures():
     table = to_table(build_report(RESULT, budget=Budget("0.01", spent=RESULT.usage)))
     assert "Listings 4: 1 done, 1 failed, 1 stopped, 1 skipped (stopped: budget)" in table
     assert "Tokens (estimated): 1,400 in, 300 out" in table
-    assert "Cost (estimated): $0.0052 of $0.01" in table
+    assert "Cost (estimated): $0.0052 of a $0.01 cap, $0.0048 left" in table
     assert "Failures: listing 8 (ModelError)" in table
     lines = table.splitlines()
     header = next(line for line in lines if line.startswith("listing"))
@@ -147,3 +147,20 @@ def test_a_report_of_a_real_batch_names_nobody():
             assert name not in text and name.split()[-1] not in text
     finally:
         conn.close()
+
+
+def test_a_one_word_error_that_is_not_an_exception_name_is_not_copied():
+    run = ListingRun(5, "failed", error="Marisol")
+    report = build_report(replace(RESULT, runs=(run,)))
+    assert report["failures"] == [{"listing_id": 5, "error": "error"}]
+
+
+def test_money_is_never_written_in_exponent_form():
+    tiny = Usage(model_calls=1, cost=Decimal("4E-7"))
+    report = build_report(
+        replace(RESULT, runs=(ListingRun(1, "done", usage=tiny),), usage=tiny),
+        budget=Budget("1E-6", spent=tiny),
+    )
+    assert report["batch"]["cost_usd"] == "0.0000004"
+    assert report["batch"]["budget_left_usd"] == "0.0000006"
+    assert report["listings"][0]["cost_usd"] == "0.0000004"
