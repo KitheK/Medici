@@ -995,8 +995,8 @@
         "$ pytest tests/network -q",
         "Removing a fixture page marks the entry stale; entries 180 days past last verification are deleted"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
