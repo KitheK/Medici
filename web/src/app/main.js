@@ -1,6 +1,7 @@
 // Start the page. The role list stays on the left; the address after # says what is open beside it.
 
 import { mountApplications } from "../applications/applications.js";
+import { mountOptOut } from "../legal/optout.js";
 import { mountPrivacy } from "../legal/privacy.js";
 import { mountListings, spotlightListingCard } from "../listings/listings.js";
 import { mountPaste } from "../listings/paste.js";
@@ -203,6 +204,7 @@ const SCREENS = [
   [/^#\/add$/, "Paste a job", (el) => mountPaste(el, { api, go })],
   [/^#\/facts$/, "Your facts", (el) => mountFacts(el, { api })],
   [/^#\/privacy$/, "Privacy", (el) => mountPrivacy(el)],
+  [/^#\/opt-out$/, "Opt out", (el) => mountOptOut(el, { api })],
   [/^(#\/?)?$/, "Roles", (el) => welcome(el)],
 ];
 const NAV = {
@@ -212,6 +214,7 @@ const NAV = {
   Applications: "#/applications",
   "Your facts": "#/facts",
   Privacy: "#/privacy",
+  "Opt out": "#/privacy",
 };
 
 let screen = null;

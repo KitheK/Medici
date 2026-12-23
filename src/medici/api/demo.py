@@ -369,6 +369,25 @@ class DemoStore:
                     self._people[listing_id] = kept
                     self._drafts.pop((listing_id, "email"), None)
 
+    def opt_out_request(self, conn: Any, name: str, company: str, email: str | None) -> None:
+        """Leave out whoever the name and company, or the email, points to, like the real stage."""
+        with self._lock:
+            self._opted_out.add(name)
+            matches = [
+                person
+                for listing_id, people in self._people.items()
+                for person in people
+                if (_fold(person.name), _fold(self._listings[listing_id].raw.company))
+                == (_fold(name), _fold(company))
+                or (email and _fold(email) in {_fold(person.email), _fold(person.email_alternate)})
+            ]
+        for person in matches:
+            self.opt_out(conn, person, "")
+
+
+def _fold(text: str | None) -> str:
+    return " ".join((text or "").split()).casefold()
+
 
 def _marked(person: Person, status: str) -> Person:
     if status == "confirmed":
@@ -552,4 +571,5 @@ def demo_stages(*, delay: float = 1.5, with_facts: bool = True) -> Stages:
         ),
         refresh=DemoRefresh(store, now, delay),
         opt_out=store.opt_out,
+        opt_out_request=store.opt_out_request,
     )

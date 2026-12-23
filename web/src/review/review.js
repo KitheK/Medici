@@ -7,6 +7,7 @@ import { companyMonogram } from "../app/monogram.js";
 import { icon } from "../app/icons.js";
 import { ring } from "../app/ring.js";
 import { matchSkills } from "../app/skills.js";
+import { legalFooter } from "../legal/links.js";
 import { mountMindMap } from "../map/index.js";
 import { personCard } from "./card.js";
 
@@ -516,6 +517,7 @@ export function mountListing(
         ),
       ),
       stageBar(listing, marks, onMark, savers),
+      legalFooter(),
     );
     drawPeople();
     await openEditor(people[0]?.id ?? null);
