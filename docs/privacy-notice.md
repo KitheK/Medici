@@ -97,8 +97,9 @@ There are two ways in the app. Both record an opt-out and remove the person.
 
 An opt-out does three things:
 
-- It records keyed hashes of the name with the company, and of the email if given
-  (`src/medici/store/identity.py`, `opt_out_digests`).
+- It records keyed hashes of the name with the company, of the name alone, and of the email if
+  given (`src/medici/store/identity.py`, `opt_out_digests`). The name-alone hash is compared
+  only with records whose company is unknown (`lookup_digests`).
 - It deletes the person from every listing, live or not, with email drafts on those listings and
   job descriptions that name them (`src/medici/listings/store.py`, `forget_person`).
 - It deletes matching rows in the contacts store for every owner (`src/medici/store/contacts.py`,
