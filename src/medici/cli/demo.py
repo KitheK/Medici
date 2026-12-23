@@ -91,6 +91,10 @@ def _opt_out_list(database: Path | None) -> Iterator[Callable[[PersonKey], bool]
     if database is None:
         key = secrets.token_bytes(32)
     else:
+        if not database.is_file():
+            raise ReviewError(
+                f"No Medici database at {database}, so the opt-out list cannot be checked."
+            )
         try:
             key = suppression_key_from_env()
         except RuntimeError as error:

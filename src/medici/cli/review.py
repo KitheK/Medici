@@ -6,8 +6,9 @@ finished stage is plugged in by passing it, not by editing the pipeline.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http.client import HTTPException
 from typing import Any
 
@@ -21,6 +22,8 @@ from medici.store.identity import PersonKey
 
 MAX_PEOPLE = 3
 MAX_PER_LABEL = {"recruiter": 1, "team": 2}
+OPTED_OUT_MASK = "[opted out]"
+_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 
 
 class ReviewError(Exception):
@@ -88,16 +91,74 @@ def _read_pages(domain: str, stages: Stages) -> Sequence[Page]:
 
 
 def _opt_out_check(posting: Posting, stages: Stages) -> Callable[[Contact], bool]:
+    """By name and company, and by every address the page shows beside the person: someone may
+    have opted out by email alone, and the page may publish that address without any guess."""
     company = posting.company or ""
 
     def is_suppressed(contact: Contact) -> bool:
         if stages.is_suppressed is not None and stages.is_suppressed(contact):
             return True
-        if stages.is_person_suppressed is None:
+        check = stages.is_person_suppressed
+        if check is None:
             return False
-        return stages.is_person_suppressed(PersonKey(name=contact.name, company=company))
+        if check(PersonKey(name=contact.name, company=company)):
+            return True
+        shown = set(_ADDRESS.findall(f"{contact.excerpt} {contact.role_text}"))
+        return any(check(PersonKey(name=contact.name, company=company, email=a)) for a in shown)
 
     return is_suppressed
+
+
+def _name_parts(contact: Contact) -> set[str]:
+    return {part for part in re.findall(r"\w+", contact.name.casefold()) if len(part) >= 3}
+
+
+def _masked(
+    text: str, opted_out: Sequence[Contact], address_opted_out: Callable[[str], bool]
+) -> str:
+    """``text`` without the names of people who opted out, or any address that is theirs: one
+    shown beside them, one whose local part carries their name, or one on the opt-out list."""
+    parts = set().union(*(_name_parts(c) for c in opted_out)) if opted_out else set()
+    theirs = {
+        a.casefold() for c in opted_out for a in _ADDRESS.findall(f"{c.excerpt} {c.role_text}")
+    }
+
+    def address(match: re.Match[str]) -> str:
+        found = match.group(0)
+        local = set(re.findall(r"\w+", found.partition("@")[0].casefold()))
+        if found.casefold() in theirs or local & parts or address_opted_out(found):
+            return OPTED_OUT_MASK
+        return found
+
+    text = _ADDRESS.sub(address, text)
+    for contact in opted_out:
+        if contact.name.strip():
+            pattern = rf"(?<!\w){re.escape(contact.name.strip())}(?!\w)"
+            text = re.sub(pattern, OPTED_OUT_MASK, text, flags=re.IGNORECASE)
+    return text
+
+
+def _without_opted_out(
+    people: list[CardPerson], opted_out: Sequence[Contact], posting: Posting, stages: Stages
+) -> list[CardPerson]:
+    """Nobody who opted out is named anywhere on the card, not even in another person's excerpt."""
+    check = stages.is_person_suppressed
+    company = posting.company or ""
+
+    def address_opted_out(address: str) -> bool:
+        return check is not None and check(PersonKey(company=company, email=address))
+
+    return [
+        replace(
+            p,
+            contact=replace(
+                p.contact,
+                excerpt=_masked(p.contact.excerpt, opted_out, address_opted_out),
+                role_text=_masked(p.contact.role_text, opted_out, address_opted_out),
+            ),
+        )
+        for p in people
+    ]
 
 
 def _choose(
@@ -152,7 +213,8 @@ def run_review(text: str, stages: Stages) -> Review:
     except ModelError:
         raise ReviewError("The model did not return a usable answer. Try again.") from None
 
-    people = _choose(posting, contacts, stages, _opt_out_check(posting, stages))
+    is_suppressed = _opt_out_check(posting, stages)
+    people = _choose(posting, contacts, stages, is_suppressed)
     if stages.guess_email is not None:
         people = [
             CardPerson(
@@ -163,7 +225,12 @@ def run_review(text: str, stages: Stages) -> Review:
             )
             for p in people
         ]
-        people = [p for p in people if not _address_opted_out(p, posting, stages)]
+        late = [p.contact for p in people if _address_opted_out(p, posting, stages)]
+        people = [p for p in people if p.contact not in late]
+    else:
+        late = []
+    opted_out = [c for c in contacts if is_suppressed(c)] + late
+    people = _without_opted_out(people, opted_out, posting, stages)
     if not people:
         raise ReviewError("No contacts found that can be shown with a source.")
     return Review(

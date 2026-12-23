@@ -40,8 +40,19 @@ NO_FACTS = "not made (pass --facts with your facts file to make one)"
 def _read_facts(path: Path) -> UserFacts:
     try:
         return UserFacts.from_dict(json.loads(path.read_text(encoding="utf-8-sig")))
-    except (OSError, ValueError, TypeError, KeyError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
         raise ReviewError("The facts file could not be read as Medici facts JSON.") from None
+
+
+def opt_out_database(path: Path) -> Path:
+    """The database holding the opt-out list. It must exist: a mistyped path, or the default
+    looked up from another folder, would otherwise check a new, empty list and say it had."""
+    if not path.is_file():
+        raise ReviewError(
+            f"No Medici database at {path}, so the opt-out list cannot be checked. Run this from "
+            f"the folder you run the app from, set {DATABASE_ENV}, or pass --database."
+        )
+    return path
 
 
 @contextmanager
@@ -59,8 +70,9 @@ def default_stages(args: argparse.Namespace) -> Iterator[Stages]:
     except RuntimeError as error:
         raise ReviewError(f"{error}, to check the opt-out list. Nobody was shown.") from None
     facts = _read_facts(args.facts) if args.facts else None
-    database = args.database or Path(os.environ.get(DATABASE_ENV) or DEFAULT_DATABASE)
-    database.parent.mkdir(parents=True, exist_ok=True)
+    database = opt_out_database(
+        args.database or Path(os.environ.get(DATABASE_ENV) or DEFAULT_DATABASE)
+    )
     conn = connect(str(database))
     try:
         init_schema(conn)

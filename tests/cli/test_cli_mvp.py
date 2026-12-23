@@ -1,7 +1,8 @@
 """E2-8: one command turns a fixture posting into a review card and a one-page resume PDF.
 
 Runs the demo (fixture site on this computer, fake model), so no key and no internet are needed.
-Without a LaTeX engine the PDF step is replaced by a stand-in, and one test needs the real one.
+The PDF step is a stand-in in these tests (CI has no LaTeX); one integration test uses the real
+engine and is skipped without it.
 """
 
 from __future__ import annotations
@@ -123,9 +124,21 @@ def test_an_opt_out_by_address_alone_is_honoured_too(tmp_path, capsys, monkeypat
     assert name not in after and address not in after
 
 
+def _database(tmp_path, *opted_out: tuple[str, str | None]) -> Path:
+    """A Medici database whose opt-out list holds these (identifier, company) pairs."""
+    database = tmp_path / "medici.db"
+    conn = connect(str(database))
+    init_schema(conn)
+    for identifier, company in opted_out:
+        opt_out(conn, identifier, company=company, key=KEY.encode())
+    conn.close()
+    return database
+
+
 def test_a_named_database_needs_the_opt_out_key(tmp_path, capsys, monkeypatch, stand_in_pdf):
+    database = _database(tmp_path)
     monkeypatch.delenv(SUPPRESSION_KEY_ENV, raising=False)
-    code, out, err = _run(capsys, "--database", str(tmp_path / "medici.db"))
+    code, out, err = _run(capsys, "--database", str(database))
     assert code == 1
     assert "Source:" not in out
     assert SUPPRESSION_KEY_ENV in err
@@ -165,3 +178,155 @@ def test_the_resume_is_a_real_one_page_pdf(tmp_path, capsys):
     assert code == 0
     pdf = Path(re.search(r"^Resume: (.+\.pdf)$", out, re.MULTILINE).group(1))
     assert count_pages(pdf.read_bytes()) == 1
+
+
+def test_an_address_the_page_shows_is_checked_even_without_a_guess(
+    tmp_path, capsys, monkeypatch, stand_in_pdf
+):
+    """Opted out by address alone, and the page prints that address: no guess is made (too few
+    examples), yet the person must not appear, and neither must the address."""
+    address = "marisol.quenby@brightloom.example.test"
+    team = [(n, r) for n, r in demo._TEAM if n != "Marisol Quenby"]
+    monkeypatch.setattr(
+        demo, "_TEAM", (("Marisol Quenby", f"Technical Recruiter. Reach her at {address}"), *team)
+    )
+    monkeypatch.setenv(SUPPRESSION_KEY_ENV, KEY)
+    _, before, _ = _run(capsys, "--out", str(tmp_path))
+    assert address in before and "Email: no guess" in before  # the case Cursor described
+
+    database = _database(tmp_path, (address, None))
+    code, after, _ = _run(capsys, "--out", str(tmp_path), "--database", str(database))
+    assert code == 0
+    assert "Marisol Quenby" not in after and address not in after
+    assert _people(after)
+
+
+def test_an_opted_out_name_is_masked_in_anyone_elses_excerpt():
+    from medici.cli.review import OPTED_OUT_MASK, Stages, run_review
+    from medici.fetch import Page
+    from medici.model import FakeModelClient
+
+    page = (
+        "Tobias Wrenfield Senior Engineer, mentored by Marisol Quenby "
+        "(marisol.quenby@brightloom.example.test). Marisol Quenby Technical Recruiter"
+    )
+    replies = [
+        {
+            "company": "Brightloom Robotics",
+            "domain": "brightloom.example.test",
+            "title": "Engineer",
+            "team_text": "",
+            "named_contact": "",
+        },
+        {
+            "contacts": [
+                {
+                    "name": "Tobias Wrenfield",
+                    "role_text": "Senior Engineer",
+                    "excerpt": "Tobias Wrenfield Senior Engineer, mentored by Marisol Quenby "
+                    "(marisol.quenby@brightloom.example.test)",
+                },
+                {
+                    "name": "Marisol Quenby",
+                    "role_text": "Technical Recruiter",
+                    "excerpt": "Marisol Quenby Technical Recruiter",
+                },
+            ]
+        },
+    ]
+
+    class OnePage:
+        def get(self, url):
+            return Page(page, url, 0.0)
+
+    review = run_review(
+        "Engineer at Brightloom Robotics, brightloom.example.test",
+        Stages(
+            client=FakeModelClient(replies),
+            fetcher=OnePage(),
+            is_person_suppressed=lambda who: who.name == "Marisol Quenby",
+        ),
+    )
+    shown = repr(review.people)
+    assert [p.contact.name for p in review.people] == ["Tobias Wrenfield"]
+    assert "Marisol" not in shown and "marisol.quenby@" not in shown
+    assert OPTED_OUT_MASK in review.people[0].contact.excerpt
+
+
+def test_a_database_that_does_not_exist_is_refused_not_created(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv(SUPPRESSION_KEY_ENV, KEY)
+    missing = tmp_path / "typo.db"
+    code, out, err = _run(capsys, "--database", str(missing))
+    assert code == 1 and "Source:" not in out
+    assert "No Medici database" in err
+    assert not missing.exists()
+
+
+class _FixtureSite:
+    """Serves the fixture team page at https://<company>/team/, as the real fetcher would."""
+
+    def __init__(self, *_args, **_kwargs):
+        self.urls = []
+
+    def get(self, url):
+        from medici.fetch import Page
+        from medici.fetch.html import html_to_markdown
+
+        self.urls.append(url)
+        html = (POSTINGS.parent / "site" / "team" / "index.html").read_text(encoding="utf-8")
+        return Page(html_to_markdown(html), url, 0.0)
+
+
+def test_a_real_run_wires_ranking_opt_outs_guesses_and_the_resume(
+    tmp_path, capsys, monkeypatch, stand_in_pdf
+):
+    """``default_stages`` itself, with only the model, the network and MX replaced."""
+    import json
+
+    from medici.cli import __main__ as cli_main
+    from medici.model import FakeModelClient
+
+    replies = demo._model_replies(POSTING.read_text(encoding="utf-8"))
+    client = FakeModelClient(replies)
+    monkeypatch.setattr(cli_main.AnthropicModelClient, "from_env", staticmethod(lambda: client))
+    monkeypatch.setattr(cli_main, "Fetcher", _FixtureSite)
+    monkeypatch.setattr(cli_main, "lookup_mx", lambda _domain: True)
+    monkeypatch.setenv(SUPPRESSION_KEY_ENV, KEY)
+    facts = tmp_path / "facts.json"
+    facts.write_text(json.dumps(demo.DEMO_FACTS.to_dict(with_contact=True)), encoding="utf-8")
+    database = _database(tmp_path, ("Tobias Wrenfield", "Brightloom Robotics"))
+
+    code = main(
+        [
+            "review",
+            str(POSTING),
+            "--facts",
+            str(facts),
+            "--out",
+            str(tmp_path),
+            "--database",
+            str(database),
+        ]
+    )
+    out, err = capsys.readouterr()
+    assert code == 0, err
+    assert "suspected recruiter" in out  # ranked
+    assert "Tobias Wrenfield" not in out  # opt-out checked on the user's database
+    assert "opt-out list was not checked" not in out
+    assert re.search(r"Email: (\S+@\S+ \(unverified guess\)|no guess \(.+\))", out)
+    assert re.search(r"^Resume: .+\.pdf$", out, re.MULTILINE)
+
+
+def test_a_facts_file_that_is_not_an_object_is_refused_plainly(tmp_path, capsys, monkeypatch):
+    from medici.cli import __main__ as cli_main
+    from medici.model import FakeModelClient
+
+    monkeypatch.setattr(
+        cli_main.AnthropicModelClient, "from_env", staticmethod(lambda: FakeModelClient([]))
+    )
+    monkeypatch.setenv(SUPPRESSION_KEY_ENV, KEY)
+    facts = tmp_path / "facts.json"
+    facts.write_text("[1, 2, 3]", encoding="utf-8")
+    code = main(["review", str(POSTING), "--facts", str(facts)])
+    assert code == 1
+    assert "facts file could not be read" in capsys.readouterr().err
