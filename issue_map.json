@@ -1120,8 +1120,8 @@
         "$ npm test --prefix web",
         "Graph of you, company, recruiter and team renders from the payload"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": ""
     },
     {
