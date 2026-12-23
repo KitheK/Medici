@@ -97,7 +97,7 @@ def _amount(value: Decimal | str | int) -> Decimal:
         raise ValueError("a limit is a Decimal, a string or a whole number of dollars")
     amount = Decimal(value)
     if not amount.is_finite() or amount < 0:
-        raise ValueError("a limit is a positive amount of dollars")
+        raise ValueError("a limit is zero or more dollars")
     return amount
 
 

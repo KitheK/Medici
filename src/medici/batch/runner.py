@@ -5,9 +5,9 @@ a single run. The batch adds three things:
 
 - One fetcher per company domain, from a ``FetcherPool``. A fetcher only reaches the hosts it is
   given, and its rate limiter spaces requests to each host one second apart, so listings at the
-  same company share that one limit. Each batch gets its own pool unless it is given one: pass
-  the same pool to batches that may run back to back, so the limit carries over between them.
-  (Batches do not run concurrently: a pool is not thread-safe.)
+  same company share that one limit. Batches that use the default fetchers share one pool for
+  the life of the process, so the limit carries over from one batch to the next. (Batches do not
+  run concurrently: a pool is not thread-safe.)
 - A budget: every model call and web search is checked against the cap, as estimated, before it
   is made (see ``medici.batch.budget``). When the next call might pass the cap the listing in
   progress stops before anything is saved for it, and the listings after it are skipped.
@@ -87,6 +87,10 @@ class FetcherPool:
         return self._made[key]
 
 
+# The default fetchers, kept for the life of the process so every batch shares their limits.
+SHARED_POOL = FetcherPool(_default_fetcher)
+
+
 def _checked(is_suppressed: Callable[[PersonKey], bool]) -> Callable[[PersonKey], bool]:
     def check(person: PersonKey) -> bool:
         try:
@@ -122,9 +126,15 @@ def run_batch(
 
     ``make_tools`` builds a listing's tools (a fresh web search client each time: one allows
     five searches); the batch replaces its fetcher with the shared one for the listing's domain,
-    from ``pool`` (made with ``make_fetcher``) or, when no pool is given, a new one.
+    from ``pool``. With no pool, the default fetchers come from ``SHARED_POOL`` and any other
+    ``make_fetcher`` gets a new pool for this batch.
     """
-    fetchers = pool if pool is not None else FetcherPool(make_fetcher)
+    if pool is not None:
+        fetchers = pool
+    elif make_fetcher is _default_fetcher:
+        fetchers = SHARED_POOL
+    else:
+        fetchers = FetcherPool(make_fetcher)
     runs: list[ListingRun] = []
     stopped: Literal["budget"] | None = None
     for listing_id in dict.fromkeys(listing_ids):
