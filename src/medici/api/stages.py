@@ -57,6 +57,8 @@ class Stages:
     resume: Any | None = None
     refresh: RefreshStage | None = None
     opt_out: Callable[[Any, Any, str], None] | None = None  # (conn, person, company)
+    # (conn, name, company, email or None): someone who asked to be left out
+    opt_out_request: Callable[[Any, str, str, str | None], None] | None = None
     parse_posting: Callable[[str], Posting] | None = None
     name_placeholder: str = NAME_PLACEHOLDER
 
@@ -77,6 +79,7 @@ def load_stages(database: Path) -> Stages:
         resume=_optional(_resume),
         refresh=_optional(_refresh),
         opt_out=_optional(_opt_out),
+        opt_out_request=_optional(_opt_out_request),
         parse_posting=_optional(_parse_posting),
     )
 
@@ -208,6 +211,23 @@ def _opt_out() -> Callable[[Any, Any, str], None]:
         forget_person(conn, who)
 
     return opt_out
+
+
+def _opt_out_request() -> Callable[[Any, str, str, str | None], None]:
+    from medici.optout.service import PersonKey, canonicalize_identifier, opt_out_person
+    from medici.store.suppression import suppression_key_from_env
+
+    def opt_out_request(conn: Any, name: str, company: str, email: str | None) -> None:
+        try:
+            key = suppression_key_from_env()
+        except RuntimeError as error:
+            raise ApiError(503, "key_needed", f"{error}. Nothing was recorded.") from None
+        # Name and company are what research checks first; the email catches a later guess.
+        # Records the keyed hashes and removes the person from every listing, as Remove does.
+        address = canonicalize_identifier(email) if email else None
+        opt_out_person(conn, PersonKey(name=name, company=company, email=address), key=key)
+
+    return opt_out_request
 
 
 def _refresh() -> RefreshStage:
