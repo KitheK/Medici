@@ -22,7 +22,8 @@ from medici.store.identity import PersonKey
 
 MAX_PEOPLE = 3
 MAX_PER_LABEL = {"recruiter": 1, "team": 2}
-_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+# Unicode-aware, like the store's own pattern: "josé@…" is an address too.
+_ADDRESS = re.compile(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
 class ReviewError(Exception):

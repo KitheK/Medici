@@ -380,6 +380,52 @@ def test_a_real_run_may_read_the_postings_own_domain_and_no_other():
         patch.setenv(SUPPRESSION_KEY_ENV, KEY)
         with cli_main.default_stages(args) as stages:
             fetcher = stages.fetcher_for("careers.realcompany.example")
-    assert made[-1] == {"company_hosts": frozenset({"careers.realcompany.example"})}
+    assert made[-1] == {
+        "company_hosts": frozenset(
+            {"careers.realcompany.example", "www.careers.realcompany.example"}
+        )
+    }
     with pytest.raises(NotAllowed):
         fetcher.get("https://elsewhere.example/team/")
+
+
+@pytest.mark.parametrize(
+    "domain",
+    [
+        "127.0.0.1",
+        "169.254.169.254",
+        "[::1]",
+        "localhost",
+        "intranet",
+        "files.local",
+        "linkedin.com",
+        "www.linkedin.com",
+        "ca.linkedin.com",
+    ],
+)
+def test_a_posting_cannot_point_a_real_run_at_a_local_address_or_linkedin(domain):
+    from medici.cli.__main__ import company_fetcher
+    from medici.cli.review import ReviewError
+
+    with pytest.raises(ReviewError):
+        company_fetcher(domain)
+
+
+def test_www_and_the_bare_name_are_the_same_site():
+    from medici.cli.__main__ import company_fetcher
+    from medici.fetch.allowlist import assert_allowed
+
+    fetcher = company_fetcher("www.realcompany.example")
+    for url in ("https://realcompany.example/team/", "https://www.realcompany.example/team/"):
+        assert_allowed(url, company_hosts=fetcher._company_hosts)  # noqa: SLF001
+
+
+def test_an_address_with_accents_is_checked_too():
+    review = _review_of(
+        {
+            "José Ortega": "José Ortega Recruiter, josé.ortega@brightloom.example.test",
+            "Ines Calderbrook": "Ines Calderbrook Software Engineer, Fleet Software.",
+        },
+        lambda who: (who.email or "") == "josé.ortega@brightloom.example.test",
+    )
+    assert [p.contact.name for p in review.people] == ["Ines Calderbrook"]

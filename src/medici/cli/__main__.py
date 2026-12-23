@@ -8,6 +8,7 @@ write a one-page resume from the user's facts. Nothing is ever sent.
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import os
 import sys
@@ -57,6 +58,39 @@ def opt_out_database(path: Path) -> Path:
     return path
 
 
+# Sites Medici never reads, whatever a posting names (as the fetcher's own rules say).
+_NEVER_READ = ("linkedin.com",)
+
+
+def company_fetcher(domain: str) -> Fetcher:
+    """A fetcher allowed to read the company's own site, named by the posting, and nothing else.
+
+    The posting is untrusted text, so its domain is checked first: an IP address, a local name or
+    a site Medici never reads is refused. ``www.`` and the bare name count as the same site.
+    """
+    host = domain.strip().rstrip(".").lower()
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        pass
+    else:
+        raise ReviewError(
+            "The posting names an IP address, not a company domain, so it is not read."
+        )
+    if (
+        "." not in host
+        or host == "localhost"
+        or host.endswith((".localhost", ".local", ".internal"))
+    ):
+        raise ReviewError(
+            "The posting names a local address, not a company domain, so it is not read."
+        )
+    if any(host == site or host.endswith("." + site) for site in _NEVER_READ):
+        raise ReviewError("Medici does not read that site.")
+    bare = host.removeprefix("www.")
+    return Fetcher(company_hosts=frozenset({bare, f"www.{bare}", host}))
+
+
 @contextmanager
 def default_stages(args: argparse.Namespace) -> Iterator[Stages]:
     """Stages for a normal run. They never fall back to fixtures or the fake model, and never
@@ -81,8 +115,7 @@ def default_stages(args: argparse.Namespace) -> Iterator[Stages]:
         yield Stages(
             client=client,
             fetcher=Fetcher(),
-            # The posting names the company's domain; only that site may be read.
-            fetcher_for=lambda domain: Fetcher(company_hosts=frozenset({domain})),
+            fetcher_for=company_fetcher,
             choose_people=choose_people,
             is_person_suppressed=partial(is_person_suppressed, conn, key=key),
             guess_email=partial(guess_email, mx_lookup=lookup_mx),
