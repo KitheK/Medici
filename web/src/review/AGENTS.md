@@ -1,6 +1,6 @@
 # Review screen and source panel
 
-Issues: E7-2. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E7-2, E8-2. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 
