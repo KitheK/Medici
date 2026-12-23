@@ -1,41 +1,63 @@
 """Re-verify a user's saved contacts, mark the ones whose page is gone stale, delete at 180 days.
 
-A re-check fetches each saved entry's source page again. When the page still carries the exact
-excerpt naming the person, the entry is verified: ``last_verified_at`` moves to now and the entry
-lives another 180 days. When the page is gone, or no longer names the person, nothing is written:
-the entry keeps its old ``last_verified_at``, so it shows as stale and ages out on its own.
+A re-check fetches each saved entry's source page again, through ``medici.fetch.Fetcher``:
 
-Stale needs no column of its own. It means "not verified within one re-check interval"
-(``REVERIFY_EVERY``): a check that finds the page renews the entry, so only an entry the last
-check could not confirm is older than that. Entries 180 days past their last verification are
-deleted before any page is fetched, so a page that comes back cannot revive one.
+- If the page still names the person, the entry is verified. ``last_verified_at`` moves to now,
+  the entry lives another 180 days, and any stale mark is cleared.
+- If the page is gone (404 or 410), or no longer names the person, the entry is marked stale from
+  that moment. Its ``last_verified_at`` stays where it was, so it still ages out on time.
+- If the page cannot be read (a server error, a timeout, a robots skip), nothing changes. That
+  says nothing about the person.
 
-Every query is scoped by the user's id, and only saved entries are touched; unsaved results keep
+Entries 180 days past their last verification are deleted before any page is fetched, so a page
+that comes back cannot revive one.
+
+The stale mark lives in this module's own table, keyed by contact id. When a contact row is
+deleted (by the user, by expiry or by an opt-out), the foreign key deletes its mark with it.
+Every query is scoped by the user's id, and only saved entries are touched. Unsaved results keep
 their own 30-day expiry.
 """
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from http.client import HTTPException
 from typing import Literal
 from urllib.error import HTTPError
 
-from medici.contacts.validator import is_valid_contact
+from medici.contacts.validator import named_in_orders
 from medici.fetch.allowlist import NotAllowed
 from medici.fetch.fetcher import Page, ResponseTooLarge, Skipped, TooManyRedirects
 from medici.network.save import list_saved
 from medici.store.contacts import SAVED_RETENTION_DAYS, StoredContact, expires_at_for
 from medici.store.db import transaction
 
-REVERIFY_EVERY = timedelta(days=7)
 SAVED_LIFETIME = timedelta(days=SAVED_RETENTION_DAYS)
 
-# A page that answers with one of these is gone; any other failure only means it could not be read.
+# A page that answers with one of these is gone. Any other failure only means it could not be read.
 GONE_STATUSES = frozenset({404, 410})
-# OSError covers URLError (and so HTTPError), timeouts and refused connections.
-_UNREADABLE = (OSError, NotAllowed, ResponseTooLarge, TooManyRedirects)
+# OSError covers URLError (and so HTTPError), timeouts and dropped connections. HTTPException
+# covers a body cut short, LookupError an unknown charset, ValueError a URL urllib cannot open.
+_UNREADABLE = (
+    OSError,
+    HTTPException,
+    LookupError,
+    ValueError,
+    NotAllowed,
+    ResponseTooLarge,
+    TooManyRedirects,
+)
+
+CHECKS_TABLE = "saved_contact_checks"
+CHECKS_DDL = f"""
+CREATE TABLE IF NOT EXISTS {CHECKS_TABLE} (
+    contact_id INTEGER PRIMARY KEY REFERENCES contacts(id) ON DELETE CASCADE,
+    stale_since TEXT NOT NULL
+);
+"""
 
 Read = Page | Literal["gone", "unreachable"]
 
@@ -51,9 +73,10 @@ class ReverifyReport:
     deleted: int
 
 
-def is_stale(contact: StoredContact, *, now: datetime) -> bool:
-    """True when the entry has not been verified within one re-check interval."""
-    return now - contact.last_verified_at >= REVERIFY_EVERY
+def init_checks(conn: sqlite3.Connection) -> None:
+    """Create the table that holds stale marks. Safe to repeat."""
+    with transaction(conn):
+        conn.execute(CHECKS_DDL)
 
 
 def reverify_saved(
@@ -68,6 +91,7 @@ def reverify_saved(
         raise ValueError("a re-check needs the user's id")
     if not isinstance(now, datetime) or now.tzinfo is None:
         raise ValueError("now must be a time with its zone")
+    init_checks(conn)
     deleted = _delete_unverified(conn, owner_id=owner_id, now=now)
     pages: dict[str, Read] = {}
     verified: list[int] = []
@@ -79,11 +103,11 @@ def reverify_saved(
         page = pages[contact.source_url]
         if page == "unreachable":
             unreachable.append(contact.id)
-        elif page != "gone" and is_valid_contact(contact.name, contact.excerpt, page.markdown):
+        elif page != "gone" and _still_names(contact.name, page.markdown):
             verified.append(contact.id)
         else:
             gone.append(contact.id)
-    _renew(conn, owner_id=owner_id, contact_ids=verified, now=now)
+    _record(conn, owner_id=owner_id, verified=verified, gone=gone, now=now)
     return ReverifyReport(
         checked_at=now,
         verified=tuple(verified),
@@ -91,6 +115,44 @@ def reverify_saved(
         unreachable=tuple(unreachable),
         deleted=deleted,
     )
+
+
+def stale_since(conn: sqlite3.Connection, *, owner_id: str, contact_id: int) -> datetime | None:
+    """When a re-check first found this entry's page gone. None if it is not stale or not theirs."""
+    if not _has_checks(conn):
+        return None
+    row = conn.execute(
+        f"""
+        SELECT k.stale_since FROM {CHECKS_TABLE} k JOIN contacts c ON c.id = k.contact_id
+        WHERE k.contact_id = ? AND c.owner_id = ? AND c.saved = 1
+        """,
+        (contact_id, owner_id),
+    ).fetchone()
+    return None if row is None else datetime.fromisoformat(row["stale_since"])
+
+
+def is_stale(conn: sqlite3.Connection, *, owner_id: str, contact_id: int) -> bool:
+    """True when the last re-check that could read this entry's page found it gone."""
+    return stale_since(conn, owner_id=owner_id, contact_id=contact_id) is not None
+
+
+def list_stale(
+    conn: sqlite3.Connection, *, owner_id: str, now: datetime | None = None
+) -> list[StoredContact]:
+    """The user's saved contacts that are stale and not yet expired, oldest first."""
+    if not _has_checks(conn):
+        return []
+    marked = {
+        row["contact_id"]
+        for row in conn.execute(
+            f"""
+            SELECT k.contact_id FROM {CHECKS_TABLE} k JOIN contacts c ON c.id = k.contact_id
+            WHERE c.owner_id = ? AND c.saved = 1
+            """,
+            (owner_id,),
+        )
+    }
+    return [c for c in list_saved(conn, owner_id=owner_id, now=now) if c.id in marked]
 
 
 def _read(fetcher, url: str) -> Read:
@@ -104,6 +166,30 @@ def _read(fetcher, url: str) -> Read:
     if isinstance(result, Skipped):
         return "unreachable"
     return result
+
+
+def _still_names(name: str, page_text: str) -> bool:
+    """True when the page names the person, and not while giving orders.
+
+    The name, not the saved excerpt, is what must still be there. A person found through search
+    carries the text the search result cited, which need not match the page word for word.
+    """
+    words = name.split()
+    if not words:
+        return False
+    pattern = r"(?<!\w)" + r"\s+".join(map(re.escape, words)) + r"(?!\w)"
+    return re.search(pattern, page_text) is not None and not named_in_orders(
+        " ".join(words), page_text
+    )
+
+
+def _has_checks(conn: sqlite3.Connection) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (CHECKS_TABLE,)
+        ).fetchone()
+        is not None
+    )
 
 
 def _delete_unverified(conn: sqlite3.Connection, *, owner_id: str, now: datetime) -> int:
@@ -121,16 +207,32 @@ def _delete_unverified(conn: sqlite3.Connection, *, owner_id: str, now: datetime
     return len(old)
 
 
-def _renew(
-    conn: sqlite3.Connection, *, owner_id: str, contact_ids: list[int], now: datetime
+def _record(
+    conn: sqlite3.Connection,
+    *,
+    owner_id: str,
+    verified: list[int],
+    gone: list[int],
+    now: datetime,
 ) -> None:
-    verified_at = _iso(now)
+    """Renew the verified entries and clear their marks; mark the gone ones, keeping the first."""
+    at = _iso(now)
     expires_at = _iso(expires_at_for(saved=True, now=now))
+    mine = "SELECT id FROM contacts WHERE id = ? AND owner_id = ? AND saved = 1"
     with transaction(conn):
         conn.executemany(
             "UPDATE contacts SET last_verified_at = ?, expires_at = ?"
             " WHERE id = ? AND owner_id = ? AND saved = 1",
-            [(verified_at, expires_at, contact_id, owner_id) for contact_id in contact_ids],
+            [(at, expires_at, contact_id, owner_id) for contact_id in verified],
+        )
+        conn.executemany(
+            f"DELETE FROM {CHECKS_TABLE} WHERE contact_id IN ({mine})",
+            [(contact_id, owner_id) for contact_id in verified],
+        )
+        conn.executemany(
+            f"INSERT OR IGNORE INTO {CHECKS_TABLE} (contact_id, stale_since)"
+            " SELECT id, ? FROM contacts WHERE id = ? AND owner_id = ? AND saved = 1",
+            [(at, contact_id, owner_id) for contact_id in gone],
         )
 
 
