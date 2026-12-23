@@ -220,9 +220,8 @@ def test_opt_out_checks_that_fail_are_not_swallowed(store):
         pool=FetcherPool(rig.make_fetcher),
     )
     tools["fetch_site"].run({"listing_id": ids[0]})
-    tools["extract_contacts"].run({"listing_id": ids[0]})
-    with pytest.raises(RuntimeError):
-        tools["score_contacts"].run({"listing_id": ids[0]})
+    with pytest.raises(RuntimeError):  # the first check is when people are extracted
+        tools["extract_contacts"].run({"listing_id": ids[0]})
 
 
 def test_too_many_listings_are_refused_before_anyone_is_asked(store):
@@ -232,3 +231,40 @@ def test_too_many_listings_are_refused_before_anyone_is_asked(store):
     with pytest.raises(ToolError):
         tools["research_listings"].run({"listing_ids": list(range(1, 102))})
     assert asked == []
+
+
+def test_the_approval_names_the_listing_by_title_and_company(store):
+    conn, ids = store
+    asked: list[SaveRequest] = []
+    tools = _tools(conn, Rig(), approve=lambda r: asked.append(r) or False)
+    tools["research_listing"].run({"listing_id": ids[0]})
+    tools["research_listings"].run({"listing_ids": [ids[0], 999]})
+    assert f"{ids[0]}: Software Engineering Intern 0 at {COMPANY}" in asked[0].what
+    assert "$100 left" in asked[0].what
+    assert "999: no live listing" in asked[1].what
+
+
+def test_a_spent_budget_is_refused_before_anyone_is_asked(store):
+    conn, ids = store
+    asked: list[SaveRequest] = []
+    budget = Budget("0")
+    tools = _tools(conn, Rig(), approve=lambda r: asked.append(r) or True, budget=budget)
+    with pytest.raises(ToolError):
+        tools["research_listing"].run({"listing_id": ids[0]})
+    assert asked == []
+
+
+def test_extract_leaves_out_people_who_opted_out(store):
+    conn, ids = store
+    rig = Rig()
+    everyone = _tools(conn, rig)
+    everyone["fetch_site"].run({"listing_id": ids[0]})
+    names = {
+        c["name"] for c in everyone["extract_contacts"].run({"listing_id": ids[0]})["contacts"]
+    }
+    gone = sorted(names)[0]
+
+    tools = _tools(conn, rig, suppressed={gone})
+    tools["fetch_site"].run({"listing_id": ids[0]})
+    left = {c["name"] for c in tools["extract_contacts"].run({"listing_id": ids[0]})["contacts"]}
+    assert gone not in left and left == names - {gone}

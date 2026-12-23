@@ -188,8 +188,15 @@ def _extract(session: _Session) -> Tool:
         listing_id = args["listing_id"]
         if listing_id not in session.pages:
             raise ToolError("fetch the site first")
-        client = session.tools_for(listing_id).client
-        found = [c for page in session.pages[listing_id] for c in extract_contacts(page, client)]
+        tools = session.tools_for(listing_id)
+        company = session.posting(listing_id).company or ""
+        found = [
+            contact
+            for page in session.pages[listing_id]
+            for contact in extract_contacts(page, tools.client)
+            # Opted-out people never reach the agent. A failed check raises and shows nobody.
+            if not tools.is_suppressed(PersonKey(name=contact.name, company=company))
+        ]
         session.contacts[listing_id] = found
         return {"contacts": [asdict(contact) for contact in found]}
 
@@ -231,6 +238,23 @@ def _score(session: _Session) -> Tool:
     )
 
 
+def _named(session: _Session, listing_id: int) -> str:
+    """A listing as the person approving knows it: id, title and company. Never a person."""
+    try:
+        posting = session.posting(listing_id)
+    except ToolError:
+        return f"{listing_id}: no live listing"
+    title, company = posting.title or "untitled", posting.company or "an unnamed company"
+    return f"{listing_id}: {title} at {company}"
+
+
+def _left(session: _Session) -> str:
+    """What is left of the budget. Raises first when nothing is, so nobody is asked in vain."""
+    if session.budget.remaining <= 0:
+        raise ToolError("the budget is spent")
+    return format(session.budget.remaining, "f")
+
+
 def _research_one(session: _Session) -> Tool:
     def run(args: dict[str, Any]) -> Result:
         result = run_batch(
@@ -252,8 +276,9 @@ def _research_one(session: _Session) -> Tool:
         run=run,
         saves=True,
         describe=lambda args: (
-            f"Research listing {args['listing_id']} and save at most three people for it "
-            "(one recruiter, two team members), each with an unverified email guess."
+            f"Research listing {_named(session, args['listing_id'])} and save at most three "
+            "people for it (one recruiter, two team members), each with an unverified email "
+            f"guess, within the budget (${_left(session)} left)."
         ),
     )
 
@@ -287,10 +312,10 @@ def _research_many(session: _Session) -> Tool:
     def describe(args: dict[str, Any]) -> str:
         # Checked here too, so a call that cannot run is refused before anyone is asked.
         ids = listing_ids(args)
-        left = format(session.budget.remaining, "f")
+        named = "; ".join(_named(session, listing_id) for listing_id in ids)
         return (
-            f"Research {len(ids)} listings ({', '.join(map(str, ids))}) and save at most three "
-            f"people for each, within the budget (${left} left)."
+            f"Research {len(ids)} listings ({named}) and save at most three people for each, "
+            f"within the budget (${_left(session)} left)."
         )
 
     return Tool(
