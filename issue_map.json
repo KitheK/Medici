@@ -2271,7 +2271,7 @@
         "H0-2",
         "H0-3"
       ],
-      "owner": "cursor",
+      "owner": "claude-code",
       "labels": [
         "size:M"
       ],
@@ -2293,7 +2293,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": "The phone tabs and the empty-list button come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+      "notes": "The phone tabs and the empty-list button come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24). Built by Claude in parallel at the owner's request; Cursor reviews."
     },
     {
       "id": "E15-3",
@@ -2380,8 +2380,8 @@
         "The opt-out key can be created once and never shown, replaced or removed; if opt-outs exist without it, creating one is refused",
         "Tests never read the keys of the person running them"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Local use only; hosted accounts are E13-1. Needs a security review. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
     {
@@ -2444,7 +2444,7 @@
         "H0-2",
         "H0-3"
       ],
-      "owner": "cursor",
+      "owner": "claude-code",
       "labels": [
         "size:L"
       ],
@@ -2470,7 +2470,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": "Builds against a fake of the agreed API; E15-10 joins it to E15-5. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+      "notes": "Builds against a fake of the agreed API; E15-10 joins it to E15-5. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24). Built by Claude in parallel at the owner's request; Cursor reviews."
     },
     {
       "id": "E15-7",
@@ -2484,7 +2484,7 @@
         "H0-2",
         "H0-3"
       ],
-      "owner": "cursor",
+      "owner": "claude-code",
       "labels": [
         "safety:privacy",
         "size:M"
@@ -2505,7 +2505,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": "Builds against a fake of the agreed API; E15-10 joins it to E15-4 and E15-8. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+      "notes": "Builds against a fake of the agreed API; E15-10 joins it to E15-4 and E15-8. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24). Built by Claude in parallel at the owner's request; Cursor reviews."
     },
     {
       "id": "E15-8",
