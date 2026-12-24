@@ -356,3 +356,91 @@ test("the stage buttons are one radio group: Tab reaches the chosen one, arrows 
   await fire(group, "keydown", { key: "ArrowLeft" });
   assert.equal(marks.stageOf(1), "closed");
 });
+
+/** A stand-in for matchMedia: is the page one column, as on a phone? */
+function screenWidth(matches) {
+  const listeners = new Set();
+  return {
+    matches,
+    addEventListener: (_, listener) => listeners.add(listener),
+    removeEventListener: (_, listener) => listeners.delete(listener),
+    become(next) {
+      this.matches = next;
+      listeners.forEach((listener) => listener());
+    },
+    get listeners() {
+      return listeners.size;
+    },
+  };
+}
+const tabs = () => all(root, (el) => el.getAttribute("role") === "tab");
+const panels = () => all(root, (el) => el.getAttribute("role") === "tabpanel");
+
+test("on a phone a role has People and Resume tabs, one open at a time", async () => {
+  const { api } = fakeApi({ listing: detail({ people: [person()] }) });
+  mount(api, { phone: screenWidth(true) });
+  await settle();
+  assert.equal(all(root, (el) => el.getAttribute("role") === "tablist").length, 1);
+  const [people, resume] = tabs();
+  assert.deepEqual([text(people), text(resume)], ["People", "Resume"]);
+  assert.equal(panels().length, 1);
+  assert.equal(panels()[0].getAttribute("id"), people.getAttribute("aria-controls"));
+  assert.equal(panels()[0].getAttribute("aria-labelledby"), people.getAttribute("id"));
+  assert.equal(cards().length, 1);
+  await fire(resume, "click");
+  assert.equal(resume.getAttribute("aria-selected"), "true");
+  assert.equal(people.getAttribute("aria-selected"), "false");
+  assert.equal(panels()[0].getAttribute("id"), resume.getAttribute("aria-controls"));
+  assert.equal(cards().length, 0);
+});
+
+test("the tabs work from the keyboard: arrows, Home and End, with one Tab stop", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  mount(api, { phone: screenWidth(true) });
+  await settle();
+  const [people, resume] = tabs();
+  const list = all(root, (el) => el.getAttribute("role") === "tablist")[0];
+  const press = (key) => fire(list, "keydown", { key });
+  const open = () => tabs().filter((tab) => tab.getAttribute("tabindex") === "0");
+  people.focus();
+  for (const [key, tab] of [
+    ["ArrowRight", resume],
+    ["ArrowRight", people],
+    ["ArrowLeft", resume],
+    ["Home", people],
+    ["End", resume],
+  ]) {
+    await press(key);
+    assert.ok(document.activeElement === tab, key);
+    assert.equal(tab.getAttribute("aria-selected"), "true", key);
+    assert.ok(open().length === 1 && open()[0] === tab, key);
+  }
+});
+
+test("on a phone, writing to a person opens the tab that holds the drafts", async () => {
+  const { api } = fakeApi({ listing: detail({ people: [person()] }) });
+  mount(api, { phone: screenWidth(true) });
+  await settle();
+  await click(root, "Write to Marisol Fennimore");
+  assert.equal(tabs()[1].getAttribute("aria-selected"), "true");
+  assert.equal(document.activeElement.getAttribute("aria-label"), "Drafts");
+});
+
+test("on a computer both parts show and there are no tabs, also after the window grows", async () => {
+  const { api } = fakeApi({ listing: detail({ people: [person()] }) });
+  const phone = screenWidth(false);
+  const screen = mount(api, { phone });
+  await settle();
+  assert.equal(tabs().length, 0);
+  assert.equal(panels().length, 0);
+  phone.become(true);
+  await fire(tabs()[1], "click");
+  assert.equal(cards().length, 0);
+  phone.become(false);
+  assert.equal(tabs().length, 0);
+  assert.equal(panels().length, 0);
+  assert.equal(cards().length, 1);
+  assert.ok(all(root, (el) => el.getAttribute("aria-label") === "People to contact").length);
+  screen.destroy();
+  assert.equal(phone.listeners, 0);
+});

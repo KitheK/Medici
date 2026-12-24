@@ -13,7 +13,9 @@ Browse, search and filter live listings, and paste a job in.
 ## Rules for this area
 
 - Show when each listing will be removed.
-- Link to the original posting.
+- Draw 15 roles at first; "Show more" adds 15. Search, filters and order cover every role.
+- Never redraw a row that has not changed, so the focus and the place in the list stay.
+- Rows stay short: the link to the original posting is on the role's own page.
 
 ## Tests
 

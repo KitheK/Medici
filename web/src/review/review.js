@@ -15,6 +15,8 @@ const importEditor = async () => (await import("../editor/index.js")).mountEdito
 
 const LIFETIME = 14;
 const MOST_PEOPLE = 3;
+// One column, as in styles/app.css. Without matchMedia both parts simply show.
+const onePhoneColumn = () => globalThis.matchMedia?.("(max-width: 56rem)") ?? null;
 
 const barStep = (value, total) =>
   total > 0 ? Math.round((Math.min(Math.max(value, 0), total) / total) * 20) : 0;
@@ -309,6 +311,73 @@ function descriptionPanel(listing) {
   );
 }
 
+/**
+ * On a phone, the two parts of a role become tabs. Wider, they stand side by side with no tabs, so
+ * their tab roles go too. `parts` holds [name, icon, element] for each.
+ */
+function roleTabs(parts, id, phone) {
+  let chosen = 0;
+  const tabs = parts.map(([name, iconName, panel], index) => {
+    panel.setAttribute("id", `role-panel-${id}-${index}`);
+    return h(
+      "button",
+      {
+        type: "button",
+        role: "tab",
+        class: "role-tab",
+        id: `role-tab-${id}-${index}`,
+        "aria-controls": `role-panel-${id}-${index}`,
+        onclick: () => open(index),
+      },
+      icon(iconName),
+      name,
+    );
+  });
+  const el = h("div", { class: "role-tabs", role: "tablist", "aria-label": "This role" }, tabs);
+
+  function draw() {
+    const narrow = Boolean(phone?.matches);
+    el.hidden = !narrow;
+    parts.forEach(([, , panel], index) => {
+      const on = index === chosen;
+      tabs[index].setAttribute("aria-selected", on ? "true" : "false");
+      tabs[index].setAttribute("tabindex", on ? "0" : "-1");
+      panel.hidden = narrow && !on;
+      if (narrow) {
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", `role-tab-${id}-${index}`);
+      } else {
+        panel.removeAttribute("role");
+        panel.removeAttribute("aria-labelledby");
+      }
+    });
+  }
+
+  function open(index) {
+    chosen = index;
+    draw();
+  }
+
+  el.addEventListener("keydown", (event) => {
+    const last = parts.length - 1;
+    const next = {
+      ArrowRight: chosen === last ? 0 : chosen + 1,
+      ArrowLeft: chosen === 0 ? last : chosen - 1,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    open(next);
+    tabs[next].focus();
+  });
+  phone?.addEventListener("change", draw);
+  draw();
+  return { el, open, destroy: () => phone?.removeEventListener("change", draw) };
+}
+
+const RESUME_TAB = 1; // the second of the two parts given to roleTabs
+
 export function mountListing(
   element,
   {
@@ -321,9 +390,11 @@ export function mountListing(
     marks = createMarks(),
     onMark,
     loadFacts = async () => null,
+    phone = onePhoneColumn(),
   },
 ) {
   let alive = true;
+  let tabs = null;
   let people = [];
   let editor = null;
   let mountEditor = null;
@@ -405,6 +476,7 @@ export function mountListing(
       },
       write: async () => {
         await openEditor(person.id);
+        tabs?.open(RESUME_TAB);
         drafts.scrollIntoView({ block: "start" });
         drafts.focus({ preventScroll: true });
       },
@@ -489,38 +561,41 @@ export function mountListing(
     match = matchSkills(listing.description, facts === FACTS_FAILED ? {} : (facts ?? {}));
     findButton();
     drawHead();
+    const peoplePart = h(
+      "section",
+      { class: "lane lane-people", "aria-label": "People to contact" },
+      h(
+        "div",
+        { class: "section-head" },
+        h(
+          "div",
+          { class: "section-titles" },
+          h("p", { class: "eyebrow with-icon" }, icon("recruiter"), "People to reach"),
+          h("h2", { class: "with-icon" }, icon("people"), "People to contact"),
+        ),
+        find,
+      ),
+      news,
+      cards,
+      map,
+    );
+    const resumePart = h(
+      "div",
+      { class: "lane" },
+      skillsPanel(match, facts),
+      drafts,
+      descriptionPanel(listing),
+    );
+    const parts = [
+      ["People", "people", peoplePart],
+      ["Resume", "resume", resumePart],
+    ];
+    tabs = roleTabs(parts, id, phone);
     element.replaceChildren(
       back,
       head,
-      h(
-        "div",
-        { class: "lanes role-layout" },
-        h(
-          "section",
-          { class: "lane lane-people", "aria-label": "People to contact" },
-          h(
-            "div",
-            { class: "section-head" },
-            h(
-              "div",
-              { class: "section-titles" },
-              h("p", { class: "eyebrow with-icon" }, icon("recruiter"), "People to reach"),
-              h("h2", { class: "with-icon" }, icon("people"), "People to contact"),
-            ),
-            find,
-          ),
-          news,
-          cards,
-          map,
-        ),
-        h(
-          "div",
-          { class: "lane" },
-          skillsPanel(match, facts),
-          drafts,
-          descriptionPanel(listing),
-        ),
-      ),
+      tabs.el,
+      h("div", { class: "lanes role-layout" }, peoplePart, resumePart),
       stageBar(listing, marks, onMark, savers),
       legalFooter(),
     );
@@ -534,6 +609,7 @@ export function mountListing(
     unsaved: () => editor?.unsaved?.() ?? false,
     destroy() {
       alive = false;
+      tabs?.destroy();
       editor?.flush();
       editor?.destroy();
     },

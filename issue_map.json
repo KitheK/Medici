@@ -2291,7 +2291,7 @@
         "On a phone an open role has People and Resume tabs that work from the keyboard",
         "An empty list offers Paste a job"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "The phone tabs and the empty-list button come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24). Built by Claude in parallel at the owner's request; Cursor reviews."
     },

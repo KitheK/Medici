@@ -24,7 +24,7 @@ const mount = (api, extra = {}) => {
 };
 const rows = () => all(root, "li").map((row) => text(row));
 
-test("each row links to its page and the original, and says when it goes", async () => {
+test("each row links to its page, and says when it goes", async () => {
   const { api } = fakeApi({
     listings: { listings: [listing({ contact_count: 3 })], refresh: refresh() },
   });
@@ -32,10 +32,7 @@ test("each row links to its page and the original, and says when it goes", async
   assert.match(text(root), /Loading/);
   await settle();
   assert.equal(button(root, "Data engineering intern").getAttribute("href"), "#/listing/1");
-  assert.equal(
-    button(root, "Original posting for Data engineering intern").getAttribute("href"),
-    "https://jobs.example.test/brightloom/1",
-  );
+  assert.match(rows()[0], /Toronto, ON/);
   assert.match(rows()[0], /Brightloom Analytics/);
   assert.match(rows()[0], /13 days left/);
   assert.match(rows()[0], /3 contacts/);
@@ -64,6 +61,8 @@ test("searching and filtering narrow the list, and can be cleared", async () => 
   assert.equal(rows().length, 0);
   assert.match(text(root), /No roles match these filters/);
   assert.match(text(root), /Active filters:/);
+  const panel = all(root, (el) => el.className === "empty")[0];
+  assert.equal(button(panel, "Paste a job").getAttribute("href"), "#/add");
   await click(root, "Clear search and filters");
   assert.equal(rows().length, 2);
   const found = field(root, "Found contacts");
@@ -81,6 +80,9 @@ test("an empty list says what to do", async () => {
   assert.match(text(root), /No roles yet/);
   assert.match(text(root), /Never refreshed/);
   button(root, "Refresh now");
+  // One offer, in the empty panel itself.
+  const panel = all(root, (el) => el.className === "empty")[0];
+  assert.equal(button(panel, "Paste a job").getAttribute("href"), "#/add");
   button(root, "Paste a job");
 });
 
@@ -230,4 +232,137 @@ test("the open role is marked in the list, with its applied mark", async () => {
   assert.equal(button(root, "Data engineering intern").getAttribute("aria-current"), null);
   assert.match(rows().find((row) => row.includes("Web co-op")), /Applied/);
   assert.doesNotMatch(rows().find((row) => row.includes("Data engineering")), /Applied/);
+});
+
+// 300 roles, newest first by number: role 1 is the newest.
+const HOUR = 60 * 60 * 1000;
+const many = (count = 300) =>
+  Array.from({ length: count }, (_, index) =>
+    listing({
+      id: index + 1,
+      title: `Role ${index + 1}`,
+      company: index === 249 ? "Larkspur Robotics" : "Brightloom Analytics",
+      posted_at: new Date(NOW - (index + 1) * HOUR).toISOString(),
+      days_left: index === 299 ? 1 : 13,
+    }),
+  );
+const mountMany = async (extra = {}, count = 300) => {
+  const { api } = fakeApi({ listings: { listings: many(count), refresh: refresh() } });
+  const handle = mount(api, extra);
+  await settle();
+  return handle;
+};
+// Compared by hand: printing two page elements when they differ takes more memory than a test has.
+const focusIs = (el) => assert.ok(document.activeElement === el, `focus is on "${text(document.activeElement)}"`);
+const counted = () => text(all(root, (el) => el.className.includes("count"))[0]);
+
+test("300 roles draw 15 rows, and Show more adds 15 and moves to the first new one", async () => {
+  await mountMany();
+  assert.equal(rows().length, 15);
+  assert.equal(counted(), "Showing 15 of 300, newest first");
+  const before = all(root, "li");
+  await click(root, "Show 15 more");
+  assert.equal(rows().length, 30);
+  assert.equal(counted(), "Showing 30 of 300, newest first");
+  focusIs(button(root, "Role 16"));
+  assert.ok(all(root, "li").slice(0, 15).every((row, index) => row === before[index]));
+});
+
+test("the last Show more adds what is left, then goes away", async () => {
+  await mountMany({}, 18);
+  await click(root, "Show 3 more");
+  assert.equal(rows().length, 18);
+  assert.equal(counted(), "Showing 18 of 18, newest first");
+  assert.throws(() => button(root, "Show 3 more"));
+  focusIs(button(root, "Role 16"));
+});
+
+test("search, filters and order cover every role and go back to the first 15", async () => {
+  await mountMany();
+  await click(root, "Show 15 more");
+  await type(field(root, "Search"), "larkspur");
+  assert.equal(rows().length, 1);
+  assert.match(rows()[0], /Role 250/);
+  assert.equal(counted(), "Showing 1 of 1 matching role, newest first");
+  await type(field(root, "Search"), "");
+  assert.equal(rows().length, 15);
+  await click(root, "Show 15 more");
+  const order = field(root, "Order");
+  order.value = "ending";
+  await fire(order, "change");
+  assert.equal(rows().length, 15);
+  assert.match(rows()[0], /Role 300/);
+  await click(root, "Show 15 more");
+  const place = field(root, "Place");
+  place.value = "Ontario";
+  await fire(place, "change");
+  assert.equal(rows().length, 15);
+});
+
+test("opening a role further down shows the list as far as that role", async () => {
+  const list = await mountMany();
+  const before = all(root, "li");
+  list.select(40);
+  assert.equal(rows().length, 40);
+  assert.equal(button(root, "Role 40").getAttribute("aria-current"), "page");
+  assert.ok(all(root, "li").slice(0, 15).every((row, index) => row === before[index]));
+  list.select(3);
+  assert.equal(rows().length, 40, "opening a role higher up takes nothing away");
+  assert.equal(button(root, "Role 40").getAttribute("aria-current"), null);
+});
+
+test("a role opened before the list has loaded is reached too", async () => {
+  await mountMany({ selected: 22 });
+  assert.equal(rows().length, 22);
+  assert.equal(button(root, "Role 22").getAttribute("aria-current"), "page");
+});
+
+test("saving a role keeps its row and the focus", async () => {
+  await mountMany({ marks: memoryMarks() });
+  const save = button(root, "Save Role 2");
+  save.focus();
+  await fire(save, "click");
+  assert.ok(button(root, "Saved — Role 2") === save);
+  assert.equal(save.getAttribute("aria-pressed"), "true");
+  assert.equal(save.isConnected, true);
+  focusIs(save);
+});
+
+test("taking a role off the saved list moves focus to the next one, then to the way back", async () => {
+  await mountMany({ marks: memoryMarks({ "medici-saved": "[2,3]" }) });
+  await click(root, "Saved (2)");
+  assert.equal(counted(), "Showing 2 of 2 saved roles, newest first");
+  await click(root, "Saved — Role 2");
+  focusIs(button(root, "Saved — Role 3"));
+  await click(root, "Saved — Role 3");
+  focusIs(button(root, "Browse all roles"));
+});
+
+test("a refresh keeps the rows already shown", async () => {
+  let count = 300;
+  const { api } = fakeApi({
+    listings: () => ({ listings: many(count), refresh: refresh() }),
+    refresh: { refresh: refresh({ running: true }) },
+    refreshState: () => {
+      count = 301;
+      return { refresh: refresh() };
+    },
+  });
+  mount(api);
+  await settle();
+  await click(root, "Show 15 more");
+  await click(root, "Refresh now");
+  await settle();
+  assert.equal(rows().length, 30);
+  assert.equal(counted(), "Showing 30 of 301, newest first");
+});
+
+test("a role in many places names two and counts the rest", async () => {
+  const locations = ["Toronto, ON", "Ottawa, ON", "Calgary, AB", "Halifax, NS"];
+  const { api } = fakeApi({
+    listings: { listings: [listing({ locations })], refresh: refresh() },
+  });
+  mount(api);
+  await settle();
+  assert.match(rows()[0], /Toronto, ON · Ottawa, ON and 2 more/);
 });
