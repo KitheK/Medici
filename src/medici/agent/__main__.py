@@ -25,6 +25,7 @@ from medici.batch.command import (
     open_database,
 )
 from medici.batch.runner import FetcherPool, MakeTools
+from medici.logging.safe import redact
 from medici.model import ModelClient
 from medici.model.config import client_from_env
 from medici.research.run import tools_from_env
@@ -74,6 +75,18 @@ def _describe(step: Step, tools: Mapping[str, Tool]) -> str:
     return f"{line}, people saved: {people}" if isinstance(people, int) else line
 
 
+def _without_people(run: AgentRun) -> str:
+    """The model's summary with names and addresses masked. A person is shown only with their
+    source and excerpt, and the app does that for everyone saved."""
+    shown = [
+        person["name"]
+        for step in run.steps
+        if step.call.tool == "score_contacts"
+        for person in step.result.get("people", ())
+    ]
+    return redact(printable(run.summary or ""), shown)
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -119,7 +132,7 @@ def _work(goal: str, planner: ModelPlanner, tools: Mapping[str, Tool], budget: B
         problem = f"Unexpected error ({type(error).__name__}), so the run was stopped."
     print()
     if run is not None and run.stopped == "finished":
-        print(f"The model's own summary, not checked: {printable(run.summary or '')}")
+        print(f"The model's own summary, not checked: {_without_people(run)}")
     elif run is not None:
         print(_ENDINGS[run.stopped])
     spent = format(budget.spent.cost, "f")

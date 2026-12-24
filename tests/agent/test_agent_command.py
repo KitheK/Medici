@@ -263,6 +263,29 @@ def test_a_run_prints_nobodys_name(path, terminal, capsys):
         assert name not in out + err
 
 
+@pytest.mark.privacy
+def test_the_models_summary_shows_no_one_without_their_source(path, terminal, capsys):
+    terminal()
+    listing = ids(path)[0]
+    steps = ("fetch_site", "extract_contacts", "score_contacts")
+
+    class Naming(Planner):
+        """Puts everyone it was shown, and an address, in the summary."""
+
+        def complete_json(self, prompt, schema):
+            if self.replies:
+                return super().complete_json(prompt, schema)
+            self.known = [name for name in PEOPLE if name in prompt]
+            return finish(f"Suspected: {', '.join(self.known)}, guess a.b@mail.example.test")
+
+    planner = Naming(*[call(tool, listing_id=listing) for tool in steps])
+    assert run(path, planner) == 0
+    out = capsys.readouterr().out
+    assert planner.known and "Suspected: " in out and "@" not in out
+    for name in planner.known:
+        assert not any(word in out for word in name.split())
+
+
 @pytest.mark.integration
 def test_the_module_runs_as_a_command_and_names_the_missing_keys(path):
     drop = {"ANTHROPIC_API_KEY", "MEDICI_SUPPRESSION_KEY", "MEDICI_MODEL_PROVIDER"}

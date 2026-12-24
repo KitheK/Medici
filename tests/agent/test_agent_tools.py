@@ -385,27 +385,53 @@ def test_someone_who_opted_out_by_email_alone_is_never_shown(store, form):
     assert gone not in _shown(conn, rig, ids[0], opted_out={address})
 
 
+class OnePerson:
+    """A company site whose one page is ``line``, and a model that reads ``name`` from it."""
+
+    def __init__(self, name: str, line: str) -> None:
+        self.name, self.line = name, line
+
+    def complete_json(self, prompt, schema):  # noqa: ARG002
+        row = {"name": self.name, "role_text": "Software Engineer", "excerpt": self.line}
+        return {"contacts": [row]}
+
+    def crawl(self, url, _fetcher):
+        return [Page(url=url, markdown=self.line, fetched_at=0.0)]
+
+    def rig(self) -> Rig:
+        rig = Rig(model=self)
+        plain = rig.make_tools
+        rig.make_tools = lambda conn, posting: replace(plain(conn, posting), crawl=self.crawl)
+        return rig
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize(
+    ("name", "local"),
+    [
+        ("Jörg Müller", "joerg.mueller"),
+        ("Jörg Müller", "jorg.muller"),
+        ("Zoë Reed", "zoe.reed"),
+        ("Mary Ann Lee", "mary.lee"),
+        ("Ana de Souza", "adesouza"),
+        ("Jean-Luc Moreau", "jeanluc.moreau"),
+        ("Jean-Luc Moreau", "jean-luc.moreau"),
+        ("Søren Holm", "soeren.holm"),
+    ],
+)
+def test_names_of_every_shape_are_checked_by_email(store, name, local):
+    conn, ids = store
+    rig = OnePerson(name, f"{name}, Software Engineer, Fleet Software.").rig()
+    domain = _tools(conn, rig)["read_listing"].run({"listing_id": ids[0]})["domain"]
+    assert _shown(conn, rig, ids[0]) == [name]
+    assert _shown(conn, rig, ids[0], opted_out={f"{local}@{domain}"}) == []
+
+
 @pytest.mark.privacy
 def test_an_excerpt_with_an_opted_out_address_is_never_shown(store):
     conn, ids = store
-    rig = Rig()
-    name = PEOPLE[0]
     address = "nickname@mail.example.test"  # not one any format would give
-
-    class Naming:
-        def complete_json(self, prompt, schema):  # noqa: ARG002
-            line = f"{name}, Software Engineer, Fleet Software. {address}"
-            if line not in prompt:
-                return {"contacts": []}
-            return {"contacts": [{"name": name, "role_text": "Engineer", "excerpt": line}]}
-
-    rig.model = Naming()
-
-    def crawl(url, _fetcher):
-        text = f"{name}, Software Engineer, Fleet Software. {address}"
-        return [Page(url=url, markdown=text, fetched_at=0.0)]
-
-    plain = rig.make_tools
-    rig.make_tools = lambda conn_, posting: replace(plain(conn_, posting), crawl=crawl)
+    name = PEOPLE[0]
+    rig = OnePerson(name, f"{name}, Software Engineer, Fleet Software. {address}").rig()
     assert _shown(conn, rig, ids[0]) == [name]
     assert _shown(conn, rig, ids[0], opted_out={address}) == []

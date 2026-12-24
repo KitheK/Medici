@@ -13,6 +13,7 @@ agent and the person approving; they are never logged.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
@@ -25,7 +26,6 @@ from medici.batch.budget import Budget, MeteredClient
 from medici.batch.runner import SHARED_POOL, FetcherPool, MakeTools, run_batch
 from medici.contacts import Contact, extract_contacts
 from medici.email.evidence import normalise_domain
-from medici.email.infer import parse_name
 from medici.email.public_format import REPORTED_FORMATS
 from medici.fetch import Page
 from medici.listings import store
@@ -219,19 +219,36 @@ def _fetch(session: _Session) -> Tool:
     )
 
 
+# Letters that are not a plain letter plus an accent, and the longer way some are written.
+_PLAIN = str.maketrans({"ø": "o", "ß": "ss", "æ": "ae", "œ": "oe", "ł": "l", "đ": "d"})
+_WRITTEN_OUT = _PLAIN | str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "å": "aa", "ø": "oe"})
+
+
+def _spellings(name: str) -> set[tuple[str, str]]:
+    """The first and last names an address could be built from, in plain letters: "Jörg" as jorg
+    and joerg, "de Souza" as souza and desouza, hyphens kept and dropped."""
+    found = set()
+    for table in (_PLAIN, _WRITTEN_OUT):
+        text = unicodedata.normalize("NFC", name).lower().translate(table)
+        letters = re.sub(r"[^a-z\s-]", "", unicodedata.normalize("NFKD", text))
+        words = [word for part in letters.split() if (word := part.strip("-"))]
+        if len(words) < 2:
+            continue
+        for last in (words[-1], "".join(words[1:])):
+            found.add((words[0], last))
+            found.add((words[0].replace("-", ""), last.replace("-", "")))
+    return found
+
+
 def _likely_addresses(name: str, domain: str | None) -> set[str]:
     """Every address the formats Medici knows would give this name. Only for opt-out checks:
     these are never shown or stored."""
-    person, host = parse_name(name), normalise_domain(domain or "")
-    if person is None or host is None:
+    host = normalise_domain(domain or "")
+    if host is None:
         return set()
-    plain = [
-        "".join(c for c in unicodedata.normalize("NFKD", word) if not unicodedata.combining(c))
-        for word in person
-    ]
     return {
         f"{form.format(first=first, last=last, f=first[0], l=last[0])}@{at}"
-        for first, last in (plain, [word.replace("-", "") for word in plain])
+        for first, last in _spellings(name)
         for form in REPORTED_FORMATS
         for at in {host, host.removeprefix("www.")}
     }

@@ -64,7 +64,7 @@ def _choose(
     live = [listing.id for listing in list_live(conn, now=now)]
     left = live if again else [n for n in live if not list_people(conn, n, now=now)]
     chosen = left[:limit]
-    done = f" ({len(live) - len(left)} already researched)" if len(left) < len(live) else ""
+    done = f" ({len(live) - len(left)} already with people)" if len(left) < len(live) else ""
     if chosen:
         print(f"Researching {len(chosen)} of {len(live)} live listings{done}.")
     else:

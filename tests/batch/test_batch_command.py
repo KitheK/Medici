@@ -101,7 +101,7 @@ def test_a_second_run_goes_on_to_listings_with_nobody_yet(path, capsys):
     run(path, "--budget", "5", "--limit", "1")
     run(path, "--budget", "5", "--limit", "1")
     assert [count > 0 for count in people(path)] == [True, True, False, False]
-    assert "1 already researched" in capsys.readouterr().out
+    assert "1 already with people" in capsys.readouterr().out
 
 
 def test_again_researches_listings_that_have_people(path, capsys):
