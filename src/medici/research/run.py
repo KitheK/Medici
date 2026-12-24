@@ -21,7 +21,7 @@ from medici.discovery.search import SearchClient
 from medici.email.infer import NoGuess
 from medici.email.label import EmailGuess
 from medici.email.public_format import FormatReport, PublicFormatGuess, guess_with_reports
-from medici.fetch import Fetcher, NotAllowed, Page
+from medici.fetch import DomainRefused, Fetcher, NotAllowed, Page, company_fetcher
 from medici.fetch.fetcher import ResponseTooLarge, TooManyRedirects
 from medici.listings import store
 from medici.listings.models import ListingPerson, RawListing
@@ -59,6 +59,17 @@ def posting_for(raw: RawListing) -> Posting:
     )
 
 
+def _fetcher_for(domain: str | None) -> Fetcher:
+    """The company's fetcher, or one that reads no company site when there is no domain or it is
+    refused: the posting is untrusted, and web search may still find people."""
+    if domain:
+        try:
+            return company_fetcher(domain)
+        except DomainRefused:
+            pass
+    return Fetcher()
+
+
 def tools_from_env(conn: sqlite3.Connection, posting: Posting) -> Tools:
     """The real tools. Raises before anything is fetched when the model or the opt-out key is
     missing, so research never runs without the opt-out check."""
@@ -69,11 +80,10 @@ def tools_from_env(conn: sqlite3.Connection, posting: Posting) -> Tools:
     from medici.store.suppression import suppression_key_from_env
 
     key = suppression_key_from_env()
-    hosts = frozenset({posting.domain}) if posting.domain else frozenset()
     return Tools(
         client=client_from_env(),
         search=AnthropicSearchClient.from_env(),
-        fetcher=Fetcher(company_hosts=hosts),
+        fetcher=_fetcher_for(posting.domain),
         is_suppressed=lambda person: is_person_suppressed(conn, person, key=key),
         mx_lookup=lookup_mx,
     )

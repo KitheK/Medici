@@ -8,10 +8,8 @@ write a one-page resume from the user's facts. Nothing is ever sent.
 from __future__ import annotations
 
 import argparse
-import ipaddress
 import json
 import os
-import re
 import sys
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -24,7 +22,8 @@ from medici.cli.resume import resume_maker
 from medici.cli.review import ReviewError, Stages, run_review
 from medici.email.label import guess_email
 from medici.email.mx import lookup_mx
-from medici.fetch import Fetcher
+from medici.fetch import DomainRefused, Fetcher
+from medici.fetch import company_fetcher as shared_company_fetcher
 from medici.model import ModelError
 from medici.model.anthropic_client import AnthropicModelClient
 from medici.optout.service import is_person_suppressed
@@ -59,42 +58,12 @@ def opt_out_database(path: Path) -> Path:
     return path
 
 
-# Sites Medici never reads, whatever a posting names (as the fetcher's own rules say).
-_NEVER_READ = ("linkedin.com",)
-
-
 def company_fetcher(domain: str) -> Fetcher:
-    """A fetcher allowed to read the company's own site, named by the posting, and nothing else.
-
-    The posting is untrusted text, so its domain is checked first: an IP address, a local name or
-    a site Medici never reads is refused. ``www.`` and the bare name count as the same site.
-    """
-    host = domain.strip().rstrip(".").lower()
+    """The shared fetcher for the company's own site, with a refusal the command can show."""
     try:
-        ipaddress.ip_address(host.strip("[]"))
-    except ValueError:
-        pass
-    else:
-        raise ReviewError(
-            "The posting names an IP address, not a company domain, so it is not read."
-        )
-    last = host.rsplit(".", 1)[-1]
-    if last.isdigit() or re.fullmatch(r"0x[0-9a-f]+", last):  # 127.1, 0x7f.1: an address
-        raise ReviewError(
-            "The posting names an IP address, not a company domain, so it is not read."
-        )
-    if (
-        "." not in host
-        or host == "localhost"
-        or host.endswith((".localhost", ".local", ".internal"))
-    ):
-        raise ReviewError(
-            "The posting names a local address, not a company domain, so it is not read."
-        )
-    if any(host == site or host.endswith("." + site) for site in _NEVER_READ):
-        raise ReviewError("Medici does not read that site.")
-    bare = host.removeprefix("www.")
-    return Fetcher(company_hosts=frozenset({bare, f"www.{bare}", host}))
+        return shared_company_fetcher(domain)
+    except DomainRefused as refused:
+        raise ReviewError(str(refused)) from None
 
 
 @contextmanager

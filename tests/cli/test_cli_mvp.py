@@ -16,6 +16,7 @@ from medici.cli import demo
 from medici.cli import resume as cli_resume
 from medici.cli.__main__ import main
 from medici.email.label import UNVERIFIED, EmailGuess
+from medici.model import FakeModelClient
 from medici.optout.service import opt_out
 from medici.resume.compile.compiler import CompileError, count_pages, find_engine
 from medici.store.db import connect, init_schema
@@ -209,7 +210,6 @@ def _review_of(excerpts: dict[str, str], opted_out):
     """run_review on one page holding these excerpts, with ``opted_out(PersonKey)`` as the list."""
     from medici.cli.review import Stages, run_review
     from medici.fetch import Page
-    from medici.model import FakeModelClient
 
     page = " ".join(excerpts.values())
     replies = [
@@ -296,12 +296,11 @@ def test_a_real_run_wires_ranking_opt_outs_guesses_and_the_resume(
     import json
 
     from medici.cli import __main__ as cli_main
-    from medici.model import FakeModelClient
 
     replies = demo._model_replies(POSTING.read_text(encoding="utf-8"))
     client = FakeModelClient(replies)
     monkeypatch.setattr(cli_main.AnthropicModelClient, "from_env", staticmethod(lambda: client))
-    monkeypatch.setattr(cli_main, "Fetcher", _FixtureSite)
+    monkeypatch.setattr(cli_main, "shared_company_fetcher", _FixtureSite)
     monkeypatch.setattr(cli_main, "lookup_mx", lambda _domain: True)
     monkeypatch.setenv(SUPPRESSION_KEY_ENV, KEY)
     facts = tmp_path / "facts.json"
@@ -331,7 +330,6 @@ def test_a_real_run_wires_ranking_opt_outs_guesses_and_the_resume(
 
 def test_a_facts_file_that_is_not_an_object_is_refused_plainly(tmp_path, capsys, monkeypatch):
     from medici.cli import __main__ as cli_main
-    from medici.model import FakeModelClient
 
     monkeypatch.setattr(
         cli_main.AnthropicModelClient, "from_env", staticmethod(lambda: FakeModelClient([]))
@@ -365,25 +363,16 @@ def test_a_real_run_may_read_the_postings_own_domain_and_no_other():
     from medici.cli import __main__ as cli_main
     from medici.fetch import NotAllowed
 
-    made = []
-
-    class Recording(cli_main.Fetcher):
-        def __init__(self, **kwargs):
-            made.append(kwargs)
-            super().__init__(**kwargs)
-
     args = SimpleNamespace(facts=None, out=Path("."), database=None)
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(cli_main, "Fetcher", Recording)
         patch.setattr(cli_main.AnthropicModelClient, "from_env", staticmethod(lambda: None))
         patch.setattr(cli_main, "opt_out_database", lambda path: Path(":memory:"))
         patch.setenv(SUPPRESSION_KEY_ENV, KEY)
         with cli_main.default_stages(args) as stages:
             fetcher = stages.fetcher_for("careers.realcompany.example")
-    assert made[-1] == {
-        "company_hosts": frozenset(
-            {"careers.realcompany.example", "www.careers.realcompany.example"}
-        )
+    assert fetcher._company_hosts == {  # noqa: SLF001
+        "careers.realcompany.example",
+        "www.careers.realcompany.example",
     }
     with pytest.raises(NotAllowed):
         fetcher.get("https://elsewhere.example/team/")
@@ -412,6 +401,57 @@ def test_a_posting_cannot_point_a_real_run_at_a_local_address_or_linkedin(domain
 
     with pytest.raises(ReviewError):
         company_fetcher(domain)
+
+
+def test_the_review_command_and_research_share_one_check():
+    from medici.cli import __main__ as cli_main
+    from medici.fetch import company
+    from medici.research import run
+
+    assert cli_main.shared_company_fetcher is company.company_fetcher
+    assert run.company_fetcher is company.company_fetcher
+
+
+@pytest.mark.parametrize("domain", ["127.0.0.1", "files.local", "linkedin.com"])
+def test_a_refused_domain_is_explained_and_nothing_is_looked_up(domain, monkeypatch):
+    """The whole review, with the fetcher a real run uses."""
+    from medici.cli.__main__ import company_fetcher
+    from medici.cli.review import ReviewError, Stages, run_review
+
+    def no_lookup(*_args, **_kwargs):
+        raise AssertionError("a name was looked up")
+
+    monkeypatch.setattr("medici.fetch.connect.socket.getaddrinfo", no_lookup)
+    fields = {"company": "", "domain": domain, "title": "", "team_text": "", "named_contact": ""}
+    stages = Stages(client=FakeModelClient([fields]), fetcher=None, fetcher_for=company_fetcher)
+    with pytest.raises(ReviewError, match="not read"):
+        run_review(f"Software intern. Apply at {domain}", stages)
+
+
+def test_a_public_name_that_leads_to_this_computer_is_not_read(monkeypatch):
+    import socket
+
+    from medici.cli.__main__ import company_fetcher
+    from medici.cli.review import ReviewError, Stages, run_review
+
+    def leads_here(_host, port, *_args, **_kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
+
+    def no_connection(*_args, **_kwargs):
+        raise AssertionError("connected")
+
+    monkeypatch.setattr("medici.fetch.connect.socket.getaddrinfo", leads_here)
+    monkeypatch.setattr("medici.fetch.connect.socket.create_connection", no_connection)
+    fields = {
+        "company": "",
+        "domain": "realcompany.example",
+        "title": "",
+        "team_text": "",
+        "named_contact": "",
+    }
+    stages = Stages(client=FakeModelClient([fields]), fetcher=None, fetcher_for=company_fetcher)
+    with pytest.raises(ReviewError, match="not fetched"):
+        run_review("Software intern at realcompany.example", stages)
 
 
 def test_www_and_the_bare_name_are_the_same_site():
