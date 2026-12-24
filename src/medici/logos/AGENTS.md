@@ -11,10 +11,17 @@ Find a company's logo and hand it to the web app.
 - Send the company's name and nothing else. Never a person, a role or the user's profile.
 - Serve only PNG, JPEG or WebP under a size limit, judged by content. Refuse SVG: it can hold scripts.
 - Any failure means "no logo". It never raises to the page and never delays the list.
-- The shared fetch rules hold: one fixed host, its robots.txt, at most 1 request a second, and no
-  redirect to another host.
-- Keep nothing on disk. Never log a company's name or the key.
-- Write Logo.dev's terms on credit and storage here before using it.
+- The shared fetch rules hold: fixed Logo.dev hosts, robots.txt, at most 1 request a second for
+  each host, and no redirect to another host.
+- Ask the API at `api.logo.dev` with the secret key, in a header. Its answer holds a signed download
+  address, reported to be under `img.logo.dev/assets/`: fetch that once, without the key, and keep the
+  file. Allow only these two hosts.
+- Never fetch an ordinary image address (`img.logo.dev/NAME?token=...`): a server that passes those
+  images on breaks Logo.dev's fair use rules.
+- Keep the image file on this computer, outside the repository and the database, and delete it once
+  no live listing has that company. Never log a company's name or the key.
+- Show the credit link wherever a logo is shown. The terms are summed up in `docs/frontend-plan.md`;
+  read the live pages before using the API, and correct both files if they differ.
 
 ## Tests
 
