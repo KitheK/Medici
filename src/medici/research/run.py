@@ -22,6 +22,7 @@ from medici.email.infer import NoGuess
 from medici.email.label import EmailGuess
 from medici.email.public_format import FormatReport, PublicFormatGuess, guess_with_reports
 from medici.fetch import DomainRefused, Fetcher, NotAllowed, Page, company_fetcher
+from medici.fetch.allowlist import company_host
 from medici.fetch.fetcher import ResponseTooLarge, TooManyRedirects
 from medici.listings import store
 from medici.listings.models import ListingPerson, RawListing
@@ -132,12 +133,13 @@ def research_listing(
 def _site_pages(posting: Posting, tools: Tools) -> Sequence[Page]:
     """The company's own pages, or none when there is no domain or the site cannot be read.
 
-    A site that cannot be read is not an error: web search may still find people.
+    A site that cannot be read, or whose name is refused, is not an error: web search may still
+    find people. The name is tidied first: it may have been copied with its full stop.
     """
     if not posting.domain:
         return []
     try:
-        return tools.crawl(f"https://{posting.domain}/", tools.fetcher)
+        return tools.crawl(f"https://{company_host(posting.domain)}/", tools.fetcher)
     except (NotAllowed, OSError, HTTPException, ResponseTooLarge, TooManyRedirects, ValueError):
         return []
 

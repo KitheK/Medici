@@ -6,6 +6,7 @@ import pytest
 
 from medici.fetch import DomainRefused, Fetcher, NotAllowed, company_fetcher
 from medici.fetch.allowlist import assert_allowed, company_host
+from medici.fetch.robots import RobotsCache
 
 IP_ADDRESSES = [
     "127.0.0.1",
@@ -90,3 +91,8 @@ def test_a_fetcher_built_directly_refuses_the_same_names(domain):
 def test_a_company_fetcher_has_no_switch_for_the_test_site():
     with pytest.raises(TypeError):
         company_fetcher("realcompany.example", allow_fixture_hosts=True)
+
+
+def test_robots_txt_is_never_read_with_an_unchecked_opener_by_default():
+    with pytest.raises(TypeError):
+        RobotsCache().can_fetch("https://realcompany.example/")

@@ -146,3 +146,14 @@ def test_www_and_the_bare_name_are_one_site_for_research_too(conn, search):
 
 def test_no_domain_allows_no_company_site(conn, search):
     assert tools_from_env(conn, _posting(None)).fetcher._company_hosts == frozenset()  # noqa: SLF001
+
+
+@pytest.mark.parametrize("domain", ["brightwater.example.", " BrightWater.example"])
+def test_a_domain_copied_with_its_full_stop_is_still_read(conn, search, domain):
+    started: list[str] = []
+    tools = replace(
+        tools_from_env(conn, _posting(domain)),
+        crawl=lambda url, _fetcher: started.append(url) or [],
+    )
+    research_listing(conn, _listing(conn, domain), now=NOW, tools=tools)
+    assert started == ["https://brightwater.example/"]
