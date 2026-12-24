@@ -182,7 +182,7 @@ JSON on `127.0.0.1`. The server takes its stages as arguments, so tests pass fak
 | `POST /api/listings/{id}/drafts/{email or resume}` | Create a draft |
 | `PUT /api/listings/{id}/drafts/{email or resume}` | Save edits; returns warnings |
 | `GET /api/listings/{id}/resume.pdf` | The edited resume |
-| `GET /api/facts`, `PUT /api/facts` | The user's own facts |
+| `GET /api/profile`, `PUT /api/profile/{section}` | The user's own facts and preferences |
 | `POST /api/refresh` | Refresh now |
 
 `web/src/editor/index.js` exports `mountEditor(element, {listingId, personId, api})`.

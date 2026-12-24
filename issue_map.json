@@ -2638,7 +2638,7 @@
         "Use my preferences filters the role list, and one click shows all roles again; the saved theme applies when Medici opens",
         "The demo has a working profile and never reads or changes real keys (tested, privacy)"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     }

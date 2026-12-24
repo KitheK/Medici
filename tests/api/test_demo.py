@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import threading
+from datetime import UTC, datetime
 
 import pytest
 
 from medici.api.demo import DemoDatabase, demo_stages
+from medici.api.logos import _logos_for
+from medici.api.service import Service
 from medici.settings import keys, keystore
 
 pytestmark = pytest.mark.integration
@@ -105,6 +108,8 @@ def test_the_demo_never_reads_changes_or_tests_a_real_key(start, monkeypatch, tm
     assert [r.status for r in replies] == [200, 409, 409, 200, 409, 409, 409, 422, 200, 404]
     assert "This is the demo" in replies[1].json["error"]["message"]
     assert "nothing was saved" in replies[7].json["error"]["message"]
+    with pytest.raises(RuntimeError):  # so nothing in the demo can delete the real logos either
+        _logos_for(Service(stages, clock=lambda: datetime.now(UTC)))
     people = replies[8].json["ready"][0]["missing"]
     assert [need["field"] for need in people] == ["anthropic"]
     # What was typed is kept nowhere: not in an answer, the output or the demo's own memory.

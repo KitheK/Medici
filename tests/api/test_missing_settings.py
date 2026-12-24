@@ -69,7 +69,8 @@ RESTART = "Set this where you start Medici, then start it again."
         ),
         (
             {"MEDICI_SUPPRESSION_KEY": "too-short"},
-            f"{ADD_KEY} MEDICI_SUPPRESSION_KEY is too short: it must be at least 32 bytes. {RESTART}",
+            f"{ADD_KEY} MEDICI_SUPPRESSION_KEY is too short: it must be at least 32 bytes."
+            f" {RESTART}",
         ),
         (
             {

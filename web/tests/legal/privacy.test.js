@@ -52,6 +52,20 @@ test("the notice says where keys and logos are kept", () => {
   assert.match(words, /logo is kept while a listing names that company/);
 });
 
+test("the notice covers the profile: preferences, filling it in, download and deletion", () => {
+  mountPrivacy(root);
+  const words = text(root);
+  assert.match(words, /preferences.*how your emails end.*theme/s);
+  assert.match(words, /Your preferences never leave this computer/);
+  assert.match(words, /takes out your name, email addresses, phone numbers and links.*shows you/s);
+  assert.match(words, /Only after you agree.*go to Anthropic.*does not keep the text/s);
+  assert.match(words, /never holds a key/);
+  assert.match(words, /Delete everything.*Opt-outs and their key stay/s);
+  const links = all(root, "a").map((a) => a.getAttribute("href"));
+  assert.ok(links.includes("#/profile/data") && links.includes("#/profile"));
+  assert.doesNotMatch(words, /Your facts page/);
+});
+
 test("the notice says the opt-out list keeps keyed hashes, never the addresses", () => {
   mountPrivacy(root);
   const words = text(root);

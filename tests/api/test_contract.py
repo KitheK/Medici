@@ -62,6 +62,8 @@ RESUME_KEYS = {
     "certificates",
     "spoken_languages",
 }
+
+
 def test_listings_payload(client):
     data = client.get("/api/listings").json
     assert set(data) == {"listings", "refresh"}

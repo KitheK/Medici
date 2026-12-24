@@ -1305,6 +1305,7 @@ blockquote::after {
   background: var(--fill);
 }
 .bar-value {
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--text);
   font-weight: 600;

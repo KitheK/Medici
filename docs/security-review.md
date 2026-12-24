@@ -1,7 +1,7 @@
 # Security review (E8-1)
 
 Reviewed 2026-12-23 against `setup/phase-0` at 9cbbc1a, and brought up to date on 2026-12-24 for
-the `saved_contact_checks` table (E6-2). This covers how Medici stores personal data and secrets,
+the `saved_contact_checks` table (E6-2) and the profile, keys and logos (E15). This covers how Medici stores personal data and secrets,
 the checks that hold it to that, and the move to Postgres: what is built, and what waits for
 hosting. Each check names its test. `tests/security/test_review_doc.py` fails if a
 named test is missing, or if a test in `tests/security/` is not named here.
@@ -23,9 +23,24 @@ accounts. `owner_id` keeps saved contacts apart in code, but nothing signs anyon
 | `listing_people` | name, role, excerpt, **email guess in clear** | deleted with its listing; opt-out removes it | 14 days (with the listing) |
 | `listing_wrong_emails` | **email and name in clear** | deleted with its listing; opt-out removes it | 14 days |
 | `listing_drafts` | drafted email and resume text | deleted with its listing | 14 days |
-| `user_facts` | the user's own resume facts | — | until the user changes them |
+| `user_facts` | the user's own resume facts | — | until the user changes or deletes them |
+| `user_profile` | the same facts as typed, and preferences (places, words, how emails end, theme) | — | until the user changes or deletes them |
 | `saved_contact_checks` | none (a contact id and a time) | deleted with its contact | as its contact |
 | `refresh_state`, `board_reads` | none | — | — |
+
+## What is kept outside the database
+
+- **Keys.** One file for each in the account's settings folder, encrypted with DPAPI on Windows and
+  readable only by its owner elsewhere (`src/medici/settings/keystore.py`). No answer ever holds a key
+  (`tests/api/test_keys.py`).
+- **Company logos.** Image files in the account's own folder, named by hash
+  (`src/medici/logos/folder.py`). They say which companies have open roles, and nothing about a person.
+- **The download** (E15-8) is a plain file wherever the browser puts it. It holds the user's facts and
+  the details of saved people, never a key. The page tells the user to keep it private.
+- **A pasted resume** (E15-9) is kept nowhere. It leaves the computer only after its contact details are
+  taken out and the user has seen the result. Cleaning is by pattern and can miss an unusual detail.
+- **The demo** has a database in memory and a key store that keeps nothing. It never reads, changes or
+  tests a real key, and never opens the logos folder (`tests/api/test_demo.py`).
 
 ## Checks in force
 

@@ -26,6 +26,8 @@ def _logos_for(service: Any) -> Logos:
     from medici.settings import keys
 
     stages, clock = service._stages, service._clock
+    if stages.demo:  # the folder holds the user's real logos
+        raise RuntimeError("the demo keeps no logos")
 
     def company_of(listing_id: int) -> str | None:
         with stages.connect() as conn:
@@ -49,7 +51,7 @@ def _logos_for(service: Any) -> Logos:
 
 def _image(service: Any, listing_id: int) -> tuple[str, bytes] | None:
     # The demo's companies are invented, so nobody is asked about them.
-    if service._stages.demo or service._stages.keys is None:
+    if service._stages.demo:
         return None
     with service._stages.connect() as conn:
         company = service._live(conn, listing_id).raw.company

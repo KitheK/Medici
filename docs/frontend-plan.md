@@ -236,4 +236,4 @@ preferences  {"places": [text], "remote": "any" | "remote" | "on_site", "show_wo
 - Tools saved before groups existed load as `other`.
 - `version` is one whole number for everything in the answer, and any save raises it.
 
-`GET` and `PUT /api/facts` stay until E15-10, so the current page keeps working meanwhile.
+E15-10 removed `GET` and `PUT /api/facts`. Everything uses the profile.

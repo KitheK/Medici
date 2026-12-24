@@ -28,11 +28,12 @@ work email, and a one-page resume. Two groups of people are affected:
 | Addresses the user marked as wrong for a listing | `listing_wrong_emails` table | `src/medici/listings/schema.py` |
 | People the user saves by clicking Save: name, company, role, the public page and the excerpt that names them, and keyed hashes of their email. The guessed address itself is not kept here. | `contacts` table; pages found gone are marked in `saved_contact_checks` | `src/medici/network/save.py` (`save_on_click`), `src/medici/network/verify.py`, `src/medici/api/service.py` (`_save_person`) |
 | Email and resume drafts | `listing_drafts` table | `src/medici/listings/schema.py` |
-| The user's own facts (for drafts and resumes) | `user_facts` table | `src/medici/listings/schema.py` |
+| The user's own facts (for drafts and resumes) | `user_facts` table, and as typed on the Profile page in `user_profile` | `src/medici/listings/schema.py`, `src/medici/profile/store.py` |
+| The user's preferences: places, remote work, words to show or hide in the role list, how their emails end, and the theme | `user_profile` table | `src/medici/profile/sections.py`, `src/medici/profile/store.py` |
 | Keys the user adds, and the opt-out key Medici can create | one file for each in the account's settings folder: encrypted with DPAPI on Windows, readable only by its owner elsewhere. Never in the database | `src/medici/settings/keystore.py`, `src/medici/settings/keys.py` |
 | Company logos, only with a Logo.dev key | image files in the account's own folder, named by hash | `src/medici/logos/folder.py` |
 | Opt-outs | `suppressions` table, keyed hashes only | `src/medici/store/suppression.py` |
-| In the browser: light or dark theme, time of last visit, saved listings and how far each application got (listing numbers only) | the browser's `localStorage` | `web/src/app/theme.js`, `web/src/app/marks.js` |
+| In the browser: light or dark theme, a copy of the saved theme preference, time of last visit, saved listings and how far each application got (listing numbers only) | the browser's `localStorage` | `web/src/app/theme.js`, `web/src/app/marks.js` |
 
 The database is a SQLite file on the user's computer (`src/medici/api/stages.py`, `_connector`).
 The server listens only on the user's own computer (`src/medici/api/app.py`).
@@ -51,6 +52,17 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
   - Drafts: `src/medici/drafts/email.py`.
   - Resumes: `src/medici/resume/prompt/generate.py`.
   - Postings: `src/medici/posting/parser.py`.
+  - A resume the user pastes to fill their profile, in two steps. First Medici takes out their name,
+    email addresses, phone numbers and links, and shows the user what is left
+    (`src/medici/profile/resume_text.py`). Nothing has been sent yet. Only when the user agrees does
+    that text go to Anthropic, and the server refuses to send text that cleaning would still change
+    (`src/medici/api/profile.py`, `suggest`). The text is never stored or logged. Suggestions that
+    are not word for word in it are dropped (`src/medici/profile/suggest.py`), and only what the user
+    ticks is saved. Cleaning works by pattern, so a detail written in an unusual way can be missed.
+    That is why the user is shown the text first.
+- **Preferences are not sent.** They filter the role list in the browser
+  (`web/src/listings/filter.js`). The user's own line at the end of an email is added after the model
+  has answered (`src/medici/drafts/email.py`).
 - **Logo.dev**, only when the user has added a key for it. Medici sends the company's
   name for each live listing whose logo the page asks for, and nothing about a person, a role or the user (`src/medici/logos/source.py`).
 - **Key tests.** Pressing Test asks Anthropic or Logo.dev one fixed question with that key. It sends
@@ -72,9 +84,9 @@ written (`src/medici/logging/safe.py`). The server writes no access log (`src/me
 | What | How long | Code |
 | --- | --- | --- |
 | A listing, with its people, wrong-address marks and drafts | **14 days** after Medici adds it. Then the rows are deleted, and a hash of the posting is kept so it is not added again. | `src/medici/listings/store.py` (`LISTING_LIFE`, `_remove_expired`); `ON DELETE CASCADE` in `src/medici/listings/schema.py`; `removed_listings` keeps "nothing but a hash" |
-| The user's facts | Until the user changes or removes them | `src/medici/listings/store.py` (`save_facts`) |
-| Keys | Until the user removes them. The opt-out key cannot be removed | `src/medici/settings/keys.py` |
-| Company logos | Until no live listing names the company. Checked hourly while Medici is open and showing roles, so a file can outlast its listing while Medici is closed | `src/medici/logos/worker.py` |
+| The user's facts and preferences | Until the user changes or deletes them | `src/medici/listings/store.py` (`write_profile`), `src/medici/profile/data.py` |
+| Keys | Until the user removes them, or deletes everything. The opt-out key cannot be removed | `src/medici/settings/keys.py` |
+| Company logos | Until no live listing names the company, or the user deletes everything. Checked hourly while Medici is open and showing roles, so a file can outlast its listing while Medici is closed | `src/medici/logos/worker.py` |
 | Browser marks | Until their listing goes | `web/src/app/marks.js` |
 | Opt-outs | Kept, so the person stays left out | `src/medici/store/suppression.py` |
 | People the user saved | **180 days** after their page was last checked, or until the user deletes them or they opt out | `src/medici/store/contacts.py` (`SAVED_RETENTION_DAYS`), `src/medici/network/save.py` (`delete_saved`, `delete_all_saved`) |
@@ -85,6 +97,18 @@ the list and starts nothing. The user runs this command, or schedules it themsel
 no schedule. Expired rows are deleted when the saved list or a listing is next opened
 (`src/medici/api/stages.py`, `_saved`) or when that command runs. Until then they stay in the file,
 but no screen shows them (`list_contacts`).
+
+**The user's copy, and deletion.** "Your data" in the profile (`src/medici/api/data.py`,
+`src/medici/profile/data.py`) does three things:
+
+- **Download** gives one file with the user's facts, preferences, drafts and saved people. It never
+  holds a key. It does hold other people's details: those of saved people, and of anyone a draft names.
+  The page says so.
+- **Delete my facts** removes the user's facts. Preferences, drafts, saved people and keys stay.
+- **Delete everything** removes the facts, preferences, drafts, saved people, keys saved in Medici,
+  company logos and the browser's marks. Opt-outs and the opt-out key stay, because without them
+  Medici would suggest those people again. Open listings stay with the people found for them, until
+  their 14 days are up. A key set in the terminal is not Medici's to delete.
 
 The store also has a **30 day** rule for contacts nobody saved. The app never stores such contacts,
 so its Privacy page does not mention that rule, and a test (`web/tests/legal/privacy.test.js`)

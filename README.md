@@ -25,8 +25,14 @@ python -m medici.agent "Research listing 12" --budget 0.50    # asks before ever
 python -m medici.network        # check your saved people's pages again
 ```
 
-Finding people needs `ANTHROPIC_API_KEY` and `MEDICI_SUPPRESSION_KEY`; a missing one is named
-before anything is fetched. The budget is Medici's own estimate, not the real bill. `refresh` and
+Add your keys in the app, under Profile, then Keys: no restart is needed. They are kept in your
+account's settings folder, never in the database. Finding people needs an Anthropic key and the opt-out
+key, which Medici makes for you; a missing one is named before anything is fetched. You can set
+`ANTHROPIC_API_KEY`, `MEDICI_SUPPRESSION_KEY` and `MEDICI_LOGO_KEY` in the terminal instead, and those
+win. Your profile also holds the facts and preferences Medici uses, with a download and a delete button
+for all of it. The demo keeps no keys and contacts nobody.
+
+The budget is Medici's own estimate, not the real bill. `refresh` and
 `network` print a schedule with `--schedule` and install nothing.
 
 ## Building with agents

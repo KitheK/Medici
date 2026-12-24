@@ -35,7 +35,11 @@ export function mountPrivacy(element) {
           "saved",
           "The people you save, with their company, role, the page and the words that name them. Someone is saved only when you click Save on their card.",
         ),
-        item("facts", "The facts about you that you enter for drafts and resumes."),
+        item("facts", "The facts about you that you enter in your profile, for drafts and resumes."),
+        item(
+          "filters",
+          "Your preferences: places, remote work, words to show or hide in the role list, how your emails end, and the theme.",
+        ),
       ),
       h("h2", { class: "with-icon" }, icon("search"), "What leaves this computer"),
       h(
@@ -49,6 +53,11 @@ export function mountPrivacy(element) {
           "lock",
           "To search the web, read those pages and write drafts, it sends the posting, text from those pages and, for drafts, your facts to Anthropic's model service.",
         ),
+        item(
+          "facts",
+          "If you fill your profile from a resume you paste, Medici first takes out your name, email addresses, phone numbers and links, and shows you what is left. Only after you agree does that text go to Anthropic, to be sorted into sections. Check it first: a detail written in an unusual way can be missed. Medici does not keep the text, and saves only the suggestions you tick.",
+        ),
+        item("filters", "Your preferences never leave this computer. Medici adds the end of an email itself."),
         item(
           "roles",
           "If you add a Logo.dev key, here or in the terminal, Medici sends Logo.dev the company's name for each role it shows, to find the logo. Never a person, a role or your facts. Without the key it asks nothing.",
@@ -70,7 +79,7 @@ export function mountPrivacy(element) {
           "saved",
           "Someone you saved is deleted 180 days after their page was last checked, or as soon as you delete them or they opt out. Medici checks pages again only when you run that command.",
         ),
-        item("facts", "Your facts stay until you change or remove them on the Your facts page."),
+        item("facts", "Your facts and preferences stay until you change or delete them in your profile."),
         item(
           "lock",
           "Any keys you add stay in your account's own settings folder on this computer, not in the database, until you remove them. The key behind the opt-out list always stays.",
@@ -81,7 +90,29 @@ export function mountPrivacy(element) {
         ),
         item(
           "lock",
-          "This browser keeps your light or dark choice, the time of your last visit, and which listings you saved and how far each application got. Those marks hold listing numbers only and go when their listing does.",
+          "This browser keeps your light or dark choice, the theme from your preferences, the time of your last visit, and which listings you saved and how far each application got. Those marks hold listing numbers only and go when their listing does.",
+        ),
+      ),
+      h("h2", { class: "with-icon" }, icon("download"), "Your copy, and deleting it"),
+      h(
+        "p",
+        {},
+        h("a", { href: "#/profile/data" }, "Your data"),
+        " in ",
+        h("a", { href: "#/profile" }, "your profile"),
+        " counts what is stored, and does the rest:",
+      ),
+      h(
+        "ul",
+        {},
+        item(
+          "download",
+          "Download gives you one file with your facts, preferences, drafts and saved people. It never holds a key. It does hold other people's details, so keep it private.",
+        ),
+        item("remove", "Delete my facts removes the facts about you, and nothing else."),
+        item(
+          "remove",
+          "Delete everything removes your facts, preferences, drafts, saved people, the keys saved here, company logos and this browser's marks. Opt-outs and their key stay, so that nobody who asked to be left out is suggested again. Open roles stay too, with the people found for them, for the rest of their 14 days.",
         ),
       ),
       h("h2", { class: "with-icon" }, icon("remove"), "Removing someone"),
