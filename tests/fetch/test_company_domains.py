@@ -33,7 +33,7 @@ NOT_NAMES = [
     "",
     "acme.example/path",
     "acme.example:22",
-    "acme.example@127.0.0.1",
+    "acme.example@other.example.test",
     "acme..example",
     "acme.example\r\nHost: x.example",
     "a b.example",
@@ -46,7 +46,7 @@ def test_a_name_that_is_not_a_company_site_is_refused(domain):
         company_fetcher(domain)
 
 
-@pytest.mark.parametrize("domain", ["127.0.0.1", "files.local", "linkedin.com", "a@b.example"])
+@pytest.mark.parametrize("domain", ["127.0.0.1", "files.local", "linkedin.com", "a@b.example.test"])
 def test_the_refusal_is_safe_to_show(domain):
     """The posting is untrusted text, so its own words are not repeated."""
     with pytest.raises(DomainRefused) as caught:
