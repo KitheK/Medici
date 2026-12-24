@@ -116,8 +116,8 @@ Connections to Postgres (`src/medici/store/postgres.py`):
   default. A server that is not on this computer must be reached with `sslmode=verify-full`,
   which means an encrypted connection and a certificate checked against the host name.
   `require`, `verify-ca`, a later `sslmode` that weakens an earlier one, an extra remote host,
-  `host=` or `hostaddr=` pointing elsewhere, an empty host (which would fall back to `PGHOST`) and
-  `service=` are all refused before anything is opened. Errors never show the address: when a connection fails, the
+  `host=` or `hostaddr=` pointing elsewhere and an empty host (which would fall back to `PGHOST`)
+  are refused without it, and `service=` always, before anything is opened. Errors never show the address: when a connection fails, the
   driver's own message is dropped and only the kind of error is named. The driver,
   psycopg 3, is the optional extra `medici[postgres]`: the local app still has no dependencies.
   - `tests/security/test_postgres_connection.py::test_local_or_verified_addresses_are_accepted`
