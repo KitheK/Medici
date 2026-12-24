@@ -2255,8 +2255,8 @@
         "The role list and the profile each have their own style file, and nothing looks different apart from scrolling",
         "Keys, logos and the profile each have their own API file, so later issues share none"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Today .rail and main never scroll, and overscroll-behavior: contain stops the wheel reaching the page. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
     {
@@ -2319,21 +2319,24 @@
         "web/styles/logos.css",
         "tests/logos/**",
         "tests/api/test_logos.py",
-        "web/tests/app/monogram.test.js"
+        "web/tests/app/monogram.test.js",
+        "web/index.html",
+        "docs/frontend-plan.md"
       ],
       "acceptance": [
         "$ npm test --prefix web",
         "$ pytest tests/logos tests/api -q",
-        "Logo.dev's current terms on credit and storage are checked first and written in src/medici/logos/AGENTS.md; the credit link is shown if they need it",
+        "Logo.dev's live terms are read first and src/medici/logos/AGENTS.md corrected if they differ; the credit link is shown wherever a logo is",
         "Only the company name is sent out, and never for a role whose listing is gone",
         "Only PNG, JPEG and WebP images under a size limit are served, judged by their content; SVG is refused",
         "No key, no logo, a timeout or a wrong answer shows the two letters and never delays the list",
-        "The browser contacts no other site, and nothing is kept on disk",
-        "The shared fetch rules hold: one fixed host, its robots.txt, at most 1 request a second, and no redirect to another host (tested)"
+        "Logos come from api.logo.dev with the secret key, never img.logo.dev; the browser contacts no other site",
+        "The shared fetch rules hold: fixed Logo.dev hosts, robots.txt, at most 1 request a second for each host, and no redirect to another host (tested)",
+        "The image file is kept on this computer outside the repository and the database, and deleted once no live listing has that company (tested)"
       ],
       "status": "todo",
       "passes": false,
-      "notes": "Owner chose Logo.dev. Until E15-4 the key comes from MEDICI_LOGO_KEY. The styles for a logo over the letters come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+      "notes": "Owner chose Logo.dev. Needs www.logo.dev and api.logo.dev allowed on the builder's network. Until E15-4 the key comes from MEDICI_LOGO_KEY. The styles for a logo over the letters come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
     {
       "id": "E15-4",
@@ -2365,7 +2368,8 @@
         "tests/api/test_missing_settings.py",
         "tests/model/**",
         "tests/store/**",
-        "tests/discovery/test_discovery_search.py"
+        "tests/discovery/test_discovery_search.py",
+        "tests/conftest.py"
       ],
       "acceptance": [
         "$ pytest tests/settings tests/api tests/model tests/store -q",
@@ -2373,7 +2377,8 @@
         "On Windows keys are encrypted with DPAPI for the account; elsewhere the file is readable by its owner only; keys are never in the database",
         "A key set in the terminal wins, and a stored key works without a restart",
         "Testing a key sends nothing personal and runs no model",
-        "The opt-out key can be created once and never shown, replaced or removed; if opt-outs exist without it, creating one is refused"
+        "The opt-out key can be created once and never shown, replaced or removed; if opt-outs exist without it, creating one is refused",
+        "Tests never read the keys of the person running them"
       ],
       "status": "todo",
       "passes": false,

@@ -23,12 +23,18 @@ and order cover all roles, not only those shown, and go back to the first 15. Af
 keyboard focus moves to the first new role. Opening a role that is further down shows the list as far
 as that role. Rows get shorter: logo, title, company, place, one line of tags, Save.
 
-**Logos.** Medici's own server asks Logo.dev and hands the image to the page, so the browser still
-talks only to Medici. If there is no logo, or no logo key, the two letters stay. Only the company's
-name is sent: never a person, a role or your profile. Medici keeps no copy on disk, because Logo.dev's
-licence to store logos seems to need a paid plan. E15-3 confirms the terms, including the credit link,
-before writing code. The shared rule of one request a second also applies, so logos fill in one by one
-the first time.
+**Logos.** Medici's own server gets each logo from Logo.dev's API with your secret key, keeps the file
+on this computer, and hands it to the page, so the browser still talks only to Medici. If there is no
+logo, or no logo key, the two letters stay. Only the company's name is sent: never a person, a role or
+your profile. The shared rule of one request a second applies, so logos fill in one by one the first
+time. Logo.dev's terms, read from search results of its own pages on 2026-12-24 because the site was
+blocked where this was written:
+
+- A server that fetches its image network (`img.logo.dev`) and passes images on is **not** fair use.
+- Files from its API (`api.logo.dev`, secret key) may be stored and served, on every plan. The answer
+  holds a download address that expires, so the file is kept, not the address.
+- A commercial project on the free plan must show a credit link on a page anyone can open. Medici
+  shows it wherever a logo is shown.
 
 **From PR 122.** Its colours, fonts, giraffe logo and themes are already in the app. Three things are
 still worth taking: the styles for a logo sitting over the letters until it loads (E15-3), the People
@@ -88,7 +94,7 @@ sensitive detail.
 | Key | For | You can |
 |---|---|---|
 | Anthropic | Finding people, writing emails and resumes | Add, replace, test, remove |
-| Logo.dev | Company logos | Add, replace, test, remove |
+| Logo.dev (the secret key, `sk_`) | Company logos | Add, replace, test, remove |
 | Opt-outs | Remembering who asked to be left out | Create once |
 
 Each card says what the key is for, what works without it, where to get one, roughly what it costs,
