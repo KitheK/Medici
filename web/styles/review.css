@@ -73,6 +73,25 @@
   padding-top: 0.6rem;
   border-top: 1px solid var(--line);
 }
+/* People and Resume, on a phone only: review.js hides them wherever both parts fit. */
+.role-tabs {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--sunken);
+}
+.role-tab {
+  flex: 1;
+  color: var(--muted);
+  font-weight: 600;
+}
+.role-tab[aria-selected="true"] {
+  border-color: var(--control);
+  background: var(--surface);
+  color: var(--text);
+}
 .lanes {
   display: grid;
   gap: clamp(1.25rem, 2.5vw, 2rem);

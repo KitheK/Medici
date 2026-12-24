@@ -1,7 +1,7 @@
 // Every live listing, with search, filters and "Refresh now".
 
-import { dayAndTime, daysLeft, postedOrAdded } from "../app/dates.js";
-import { failed, field, h, link, loading, plural, wait } from "../app/dom.js";
+import { dayAndTime, daysLeft } from "../app/dates.js";
+import { failed, field, h, loading, plural, wait } from "../app/dom.js";
 import { companyMonogram } from "../app/monogram.js";
 import { createMarks, STAGES } from "../app/marks.js";
 import { icon } from "../app/icons.js";
@@ -18,6 +18,8 @@ import {
 
 const STAGE_NAMES = Object.fromEntries(STAGES);
 const LIFETIME = 14;
+/** How many roles are drawn at first, and how many each "Show more" adds. */
+const PAGE = 15;
 
 const FAILED_NAMES = { ...SOURCES, boards: "job boards", refresh: "all sources" };
 
@@ -74,72 +76,67 @@ export function spotlightListingCard(listing, now, { marks, onMark }) {
   );
 }
 
-function listingRow(listing, now, { selected, marks, onMark }) {
-  const { id, title, company, locations, source, contact_count: contacts } = listing;
-  const saved = marks.has("saved", id);
-  const bookmark = h(
-    "button",
-    {
-      type: "button",
-      class: saved ? "bookmark-btn is-on" : "bookmark-btn",
-      "aria-pressed": saved ? "true" : "false",
-      "aria-label": saved ? `Saved — ${title}` : `Save ${title}`,
-      title: saved ? "Saved" : "Save",
-      onclick: () => onMark("saved", id),
-    },
-    icon("saved", { filled: saved }),
-    saved ? "Saved" : "Save",
-  );
-  const stage = marks.stageOf?.(id) ?? (marks.has("applied", id) ? "applied" : null);
-  const left = listing.days_left;
-  return h(
+const PLACES_SHOWN = 2;
+
+/** The first places, then how many more. The role's own page names them all. */
+function placeText(locations) {
+  if (locations.length === 0) return "Place not given";
+  const more = locations.length - PLACES_SHOWN;
+  const named = locations.slice(0, PLACES_SHOWN).join(" \u00b7 ");
+  return more > 0 ? `${named} and ${more} more` : named;
+}
+
+/**
+ * One role in the list. The row is made once and `update` changes it in place, so saving or opening
+ * a role never takes away the element that has the focus. `el` is the row, `open` its link.
+ */
+function listingRow(listing, now, { marks, onMark }) {
+  const { id, title, company, locations, contact_count: contacts, days_left: left } = listing;
+  const open = h("a", { href: `#/listing/${id}` }, title);
+  const save = h("button", { type: "button", class: "bookmark-btn", onclick: () => onMark("saved", id) });
+  const newTag = isNew(listing, now) ? h("span", { class: "tag accent" }, "New") : null;
+  const stageTag = h("span", { class: "tag stage" });
+  const el = h(
     "li",
-    { class: selected ? "job is-selected" : "job" },
+    { class: "job" },
+    companyMonogram(company, { id }),
     h(
       "div",
-      { class: "job-top" },
-      companyMonogram(company, { id }),
+      { class: "job-main" },
+      h("h2", {}, open),
       h("p", { class: "company" }, company),
-      ring(left, LIFETIME, {
-        text: String(left),
-        label: daysLeft(left),
-        tone: left <= 3 ? "warn" : "accent",
-      }),
+      h("div", { class: "job-foot" }, h("p", {}, placeText(locations)), save),
     ),
-    h(
-      "h2",
-      {},
-      h("a", { href: `#/listing/${id}`, "aria-current": selected ? "page" : null }, title),
-    ),
-    h("p", { class: "muted with-icon" }, icon("place"), locations.join(" \u00b7 ") || "Place not given"),
     h(
       "p",
       { class: "job-tags" },
-      isNew(listing, now) ? h("span", { class: "tag accent tag-live" }, icon("new"), "New") : null,
-      contacts ? h("span", { class: "tag good" }, icon("people"), plural(contacts, "contact")) : null,
-      stage ? h("span", { class: "tag stage" }, icon(stage), STAGE_NAMES[stage]) : null,
-    ),
-    h(
-      "p",
-      { class: "job-meta" },
-      h("span", {}, icon("posted"), postedOrAdded(listing, now)),
-      h(
-        "span",
-        { class: left <= 3 ? "urgent tag-live-warn" : "" },
-        icon(left <= 3 ? "ending" : "time"),
-        daysLeft(left),
-      ),
-      h("span", {}, icon("source"), SOURCES[source] ?? source),
-    ),
-    h(
-      "div",
-      { class: "job-foot" },
-      link(listing.url, ["Original posting", icon("external")], {
-        "aria-label": `Original posting for ${title}`,
-      }),
-      bookmark,
+      h("span", { class: left <= 3 ? "urgent" : "" }, daysLeft(left)),
+      newTag,
+      contacts ? h("span", { class: "tag good" }, plural(contacts, "contact")) : null,
+      stageTag,
     ),
   );
+  let drawn = null;
+
+  function update(selected) {
+    const saved = marks.has("saved", id);
+    const stage = marks.stageOf?.(id) ?? (marks.has("applied", id) ? "applied" : null);
+    const state = `${selected} ${saved} ${stage}`;
+    if (state === drawn) return;
+    drawn = state;
+    el.classList.toggle("is-selected", selected);
+    if (selected) open.setAttribute("aria-current", "page");
+    else open.removeAttribute("aria-current");
+    save.classList.toggle("is-on", saved);
+    save.setAttribute("aria-pressed", saved ? "true" : "false");
+    save.setAttribute("aria-label", saved ? `Saved — ${title}` : `Save ${title}`);
+    save.replaceChildren(icon("saved", { filled: saved }), saved ? "Saved" : "Save");
+    stageTag.hidden = !stage;
+    stageTag.replaceChildren(...(stage ? [STAGE_NAMES[stage]] : []));
+    // Once you have applied, "New" says little, and the tags must fit one line.
+    if (newTag) newTag.hidden = Boolean(stage);
+  }
+  return { el, open, save, update };
 }
 
 /** `filters` belongs to the caller, so a search is still there when the user comes back. */
@@ -157,6 +154,8 @@ export function mountListings(
   let alive = true;
   let listings = [];
   let chosen = selected;
+  let limit = PAGE;
+  let rows = new Map();
 
   const heading = h("h1", { tabindex: "-1" }, "Open roles in Canada");
   const lastRun = h("p", { class: "muted" });
@@ -172,6 +171,9 @@ export function mountListings(
   const body = h("div", {});
   const count = h("p", { class: "muted count", role: "status" });
   const list = h("ul", { class: "jobs" });
+  const moreButton = h("button", { type: "button", class: "quiet show-more", onclick: showMore });
+  const pasteLink = () => h("a", { class: "button main", href: "#/add" }, icon("plus"), "Paste a job");
+  const headPaste = pasteLink();
   const allButton = h("button", { type: "button", class: "pill with-icon", onclick: () => only(false) });
   const savedButton = h("button", {
     type: "button",
@@ -184,12 +186,19 @@ export function mountListings(
 
   function only(saved) {
     filters.saved = saved;
-    draw();
+    drawFromTop();
   }
 
   function mark(kind, id) {
+    const index = matching().findIndex((listing) => listing.id === id);
     marks.toggle(kind, id);
     draw();
+    const left = matching();
+    if (index < 0 || left.some((listing) => listing.id === id)) return;
+    // The role has left the saved list, and the focused button with it: go on from the same place.
+    const next = left[Math.min(index, limit - 1, left.length - 1)];
+    if (next) rows.get(next.id).save.focus();
+    else nothing.childNodes[1].focus();
   }
   const nothing = h("div", { class: "empty", hidden: true });
 
@@ -202,7 +211,7 @@ export function mountListings(
         "div",
         { class: "actions" },
         refreshButton,
-        h("a", { class: "button main", href: "#/add" }, icon("plus"), "Paste a job"),
+        headPaste,
       ),
     ),
     news,
@@ -250,29 +259,79 @@ export function mountListings(
     );
   }
 
+  /** Every role the search, filters and order leave, whether or not it is drawn yet. */
+  function matching() {
+    const found = filterListings(listings, filters, now());
+    return filters.saved ? found.filter((listing) => marks.has("saved", listing.id)) : found;
+  }
+
+  function countText(drawn, found) {
+    const order = (ORDERS[filters.order] ?? ORDERS.newest).toLowerCase();
+    if (found === 0) return "No roles to show";
+    const narrowed = found < listings.length;
+    const of = filters.saved
+      ? plural(found, "saved role")
+      : narrowed
+        ? plural(found, "matching role")
+        : String(found);
+    return `Showing ${drawn} of ${of}, ${order}`;
+  }
+
+  /**
+   * Put these rows in the list. Rows already in place are left alone: moving one would drop the
+   * focus and could move the list under the reader.
+   */
+  function placeRows(wanted) {
+    const keep = new Set(wanted);
+    for (const child of [...list.childNodes]) if (!keep.has(child)) child.remove();
+    const there = [...list.childNodes];
+    if (there.every((child, index) => child === wanted[index])) list.append(...wanted.slice(there.length));
+    else list.replaceChildren(...wanted);
+  }
+
   function draw() {
-    const matching = filterListings(listings, filters, now());
-    const shown = filters.saved
-      ? matching.filter((listing) => marks.has("saved", listing.id))
-      : matching;
+    const found = matching();
+    const drawn = found.slice(0, limit);
     allButton.replaceChildren(icon("roles"), `All (${listings.length})`);
     savedButton.replaceChildren(icon("saved", { filled: filters.saved }), `Saved (${marks.count("saved")})`);
     allButton.setAttribute("aria-pressed", filters.saved ? "false" : "true");
     savedButton.setAttribute("aria-pressed", filters.saved ? "true" : "false");
-    const options = { marks, onMark: mark };
-    list.replaceChildren(
-      ...shown.map((listing) =>
-        listingRow(listing, now(), { ...options, selected: listing.id === chosen }),
-      ),
+    placeRows(
+      drawn.map((listing) => {
+        if (!rows.has(listing.id)) rows.set(listing.id, listingRow(listing, now(), { marks, onMark: mark }));
+        const row = rows.get(listing.id);
+        row.update(listing.id === chosen);
+        return row.el;
+      }),
     );
-    const order = (ORDERS[filters.order] ?? ORDERS.newest).toLowerCase();
-    count.textContent =
-      shown.length === listings.length
-        ? ORDERS[filters.order] ?? ORDERS.newest
-        : `Showing ${shown.length} of ${listings.length}, ${order}`;
-    nothing.hidden = shown.length > 0;
+    // Set only when it changes, so a screen reader is not told the same count again.
+    const said = countText(drawn.length, found.length);
+    if (count.textContent !== said) count.textContent = said;
+    const rest = found.length - drawn.length;
+    moreButton.hidden = rest === 0;
+    moreButton.replaceChildren(icon("chevronDown"), `Show ${Math.min(PAGE, rest)} more`);
+    nothing.hidden = found.length > 0;
     drawActiveSummary(clearAllFilters);
     if (!nothing.hidden) drawEmptyState();
+  }
+
+  /** After a new search, filter or order: the first roles of the new list. */
+  function drawFromTop() {
+    limit = PAGE;
+    draw();
+  }
+
+  function showMore() {
+    const first = matching()[limit];
+    limit += PAGE;
+    draw();
+    // The first new role is where the button was, so the list need not move.
+    if (first) rows.get(first.id).open.focus({ preventScroll: true });
+  }
+
+  /** Show the list at least as far as the open role, if the filters leave it in. */
+  function reach() {
+    limit = Math.max(limit, matching().findIndex((listing) => listing.id === chosen) + 1);
   }
 
   function controls() {
@@ -280,7 +339,7 @@ export function mountListings(
     if (!places.includes(filters.place)) filters.place = "";
     const set = (key, value) => {
       filters[key] = value;
-      draw();
+      drawFromTop();
     };
     const search = field({
       label: "Search",
@@ -341,7 +400,7 @@ export function mountListings(
       within.input.value = "0";
       order.input.value = "newest";
       found.input.checked = false;
-      draw();
+      drawFromTop();
       search.input.focus();
     }
     clearAllFilters = clear;
@@ -400,17 +459,21 @@ export function mountListings(
         icon("no"),
         "Clear search and filters",
       ),
+      h("p", { class: "muted" }, "Found a role somewhere else?"),
+      pasteLink(),
     );
   }
 
   function show(data) {
     listings = data.listings;
+    rows = new Map();
+    headPaste.hidden = listings.length === 0;
     marks.keepOnly(listings.map((listing) => listing.id));
     showRefresh(data.refresh);
     if (listings.length === 0) {
       heading.textContent = "No roles yet";
       const hint = "Refresh to fill the list, or paste in a job you have found.";
-      body.replaceChildren(h("p", { class: "empty" }, hint));
+      body.replaceChildren(h("div", { class: "empty" }, h("p", {}, hint), pasteLink()));
       return;
     }
     heading.textContent = `${plural(listings.length, "open role")} in Canada`;
@@ -420,7 +483,8 @@ export function mountListings(
       : 0;
     since.hidden = fresh === 0;
     since.textContent = `${plural(fresh, "role")} added since your last visit`;
-    body.replaceChildren(views, controls(), activeFilters, count, list, nothing);
+    body.replaceChildren(views, controls(), activeFilters, count, list, moreButton, nothing);
+    reach();
     draw();
   }
 
@@ -483,6 +547,7 @@ export function mountListings(
       within: 0,
       order: "newest",
     });
+    limit = PAGE;
     if (listings.length) draw();
   }
 
@@ -490,7 +555,9 @@ export function mountListings(
     /** Highlight the listing that is open beside the list. */
     select(id) {
       chosen = id;
-      if (listings.length) draw();
+      if (listings.length === 0) return;
+      reach();
+      draw();
     },
     /** Redraw after a mark changed elsewhere, for example on the listing itself. */
     redraw: () => listings.length && draw(),
@@ -504,14 +571,14 @@ export function mountListings(
     showSavedOnly() {
       resetFilters();
       filters.saved = true;
-      draw();
+      drawFromTop();
       savedButton.focus();
     },
     showPostedWithin(days) {
       resetFilters();
       filters.within = days;
       filters.order = "newest";
-      draw();
+      drawFromTop();
       heading.focus();
     },
     focusList() {
