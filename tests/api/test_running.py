@@ -39,6 +39,8 @@ def wait_for(check, seconds: float = 10.0):
         ("draft_resume", "POST", "/api/listings/{id}/drafts/resume"),
         ("opt_out", "POST", "/api/people/{person}/opt-out"),
         ("refresh", "POST", "/api/refresh"),
+        ("saved", "GET", "/api/saved"),
+        ("saved", "POST", "/api/people/{person}/save"),
     ],
 )
 def test_a_missing_stage_says_so(start, stage, method, path):

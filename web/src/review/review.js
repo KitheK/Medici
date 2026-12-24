@@ -389,6 +389,11 @@ export function mountListing(
         const tryNext = status === "wrong" && next.email;
         drawPeople(next.id, tryNext ? "Marked as wrong. Try this one next." : "");
       },
+      save: async () => {
+        await api.savePerson(person.id);
+        people = people.map((other) => (other.id === person.id ? { ...other, saved: true } : other));
+        drawPeople(person.id, "Saved to this computer.");
+      },
       remove: async () => {
         await api.optOut(person.id);
         people = people.filter((other) => other.id !== person.id);

@@ -82,7 +82,7 @@ function evidence(person) {
   );
 }
 
-/** `actions` are { copy, mark, remove, write }. When one fails, its message is shown here. */
+/** `actions` are { copy, mark, save, remove, write }. When one fails, its message is shown here. */
 export function personCard(person, actions, { note = "" } = {}) {
   const status = h("p", { class: "status", role: "status", tabindex: "-1" }, note);
 
@@ -230,6 +230,18 @@ export function personCard(person, actions, { note = "" } = {}) {
         icon("write"),
         "Write an email",
       ),
+      person.saved
+        ? h(
+            "a",
+            { href: "#/saved", class: "button quiet small" },
+            icon("saved", { filled: true }),
+            "On your saved list",
+          )
+        : action("Save", actions.save, {
+            style: "quiet small",
+            name: `Save ${person.name}`,
+            mark: "saved",
+          }),
       removal(),
     ),
   );
