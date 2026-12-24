@@ -1,6 +1,6 @@
 # Draft email
 
-Issues: E12-1. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E12-1, E15-5. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 

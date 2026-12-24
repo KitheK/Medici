@@ -25,6 +25,7 @@ EPICS = {
     "E8": "Launch checks", "E9": "Batch runner", "E10": "Job listings",
     "E11": "People search", "E12": "Drafts and editor", "E13": "Production",
     "E14": "Wiring and clean-up",
+    "E15": "Frontend and profile",
 }
 GUIDED_ROOTS = ("src/medici/", "web/src/", "templates/", "migrations/")
 MARKER = "<!-- medici-issue-id: {id} -->"
