@@ -1989,8 +1989,8 @@
         "`python -m medici.network` rechecks saved people and prints how to schedule itself; it installs nothing",
         "Opting a person out removes them from the saved list"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
     },
     {
