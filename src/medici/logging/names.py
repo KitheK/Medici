@@ -12,7 +12,7 @@ from medici.listings.store import get_facts
 from medici.store.db import connect
 
 # A record may be made while a refresh is writing: do not hold the work up for long.
-WAIT_MS = 100
+WAIT_BRIEFLY = "PRAGMA busy_timeout = 100"  # milliseconds
 
 
 def saved_names(database: Path) -> set[str]:
@@ -24,7 +24,7 @@ def saved_names(database: Path) -> set[str]:
     if not database.is_file():
         return names
     with closing(connect(database)) as conn:
-        conn.execute(f"PRAGMA busy_timeout = {WAIT_MS}")
+        conn.execute(WAIT_BRIEFLY)
         # One read lock for all of it, so a locked database is waited for once, not per table.
         conn.execute("BEGIN")
         conn.execute("SELECT name FROM sqlite_master").fetchall()
