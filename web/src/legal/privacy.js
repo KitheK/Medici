@@ -20,7 +20,7 @@ export function mountPrivacy(element) {
         "p",
         { class: "lead with-icon" },
         icon("lock"),
-        "Medici runs on this computer. What it finds stays in its own database here.",
+        "Medici runs on this computer. What it finds stays on this computer too.",
       ),
       h("h2", { class: "with-icon" }, icon("facts"), "What Medici collects"),
       h(
@@ -50,6 +50,10 @@ export function mountPrivacy(element) {
           "To search the web, read those pages and write drafts, it sends the posting, text from those pages and, for drafts, your facts to Anthropic's model service.",
         ),
         item(
+          "roles",
+          "If you add a Logo.dev key, here or in the terminal, Medici sends Logo.dev the company's name for each role it shows, to find the logo. Never a person, a role or your facts. Without the key it asks nothing.",
+        ),
+        item(
           "no",
           "To guess an address it asks DNS whether the company's domain takes mail. It never contacts a mail server or the person.",
         ),
@@ -67,6 +71,14 @@ export function mountPrivacy(element) {
           "Someone you saved is deleted 180 days after their page was last checked, or as soon as you delete them or they opt out. Medici checks pages again only when you run that command.",
         ),
         item("facts", "Your facts stay until you change or remove them on the Your facts page."),
+        item(
+          "lock",
+          "Any keys you add stay in your account's own settings folder on this computer, not in the database, until you remove them. The key behind the opt-out list always stays.",
+        ),
+        item(
+          "roles",
+          "A company's logo is kept while a listing names that company, and deleted within an hour of Medici next showing roles after that.",
+        ),
         item(
           "lock",
           "This browser keeps your light or dark choice, the time of your last visit, and which listings you saved and how far each application got. Those marks hold listing numbers only and go when their listing does.",

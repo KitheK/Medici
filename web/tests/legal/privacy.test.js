@@ -41,7 +41,15 @@ test("the notice says what leaves this computer", () => {
   assert.match(words, /public web pages/);
   assert.match(words, /robots\.txt/);
   assert.match(words, /Anthropic/);
+  assert.match(words, /add a Logo\.dev key.*company's name.*Never a person, a role or your facts/s);
   assert.match(words, /never contacts a mail server/);
+});
+
+test("the notice says where keys and logos are kept", () => {
+  mountPrivacy(root);
+  const words = text(root);
+  assert.match(words, /keys you add stay in your account's own settings folder/);
+  assert.match(words, /logo is kept while a listing names that company/);
 });
 
 test("the notice says the opt-out list keeps keyed hashes, never the addresses", () => {

@@ -29,6 +29,8 @@ work email, and a one-page resume. Two groups of people are affected:
 | People the user saves by clicking Save: name, company, role, the public page and the excerpt that names them, and keyed hashes of their email. The guessed address itself is not kept here. | `contacts` table; pages found gone are marked in `saved_contact_checks` | `src/medici/network/save.py` (`save_on_click`), `src/medici/network/verify.py`, `src/medici/api/service.py` (`_save_person`) |
 | Email and resume drafts | `listing_drafts` table | `src/medici/listings/schema.py` |
 | The user's own facts (for drafts and resumes) | `user_facts` table | `src/medici/listings/schema.py` |
+| Keys the user adds, and the opt-out key Medici can create | one file for each in the account's settings folder: encrypted with DPAPI on Windows, readable only by its owner elsewhere. Never in the database | `src/medici/settings/keystore.py`, `src/medici/settings/keys.py` |
+| Company logos, only with a Logo.dev key | image files in the account's own folder, named by hash | `src/medici/logos/folder.py` |
 | Opt-outs | `suppressions` table, keyed hashes only | `src/medici/store/suppression.py` |
 | In the browser: light or dark theme, time of last visit, saved listings and how far each application got (listing numbers only) | the browser's `localStorage` | `web/src/app/theme.js`, `web/src/app/marks.js` |
 
@@ -49,6 +51,10 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
   - Drafts: `src/medici/drafts/email.py`.
   - Resumes: `src/medici/resume/prompt/generate.py`.
   - Postings: `src/medici/posting/parser.py`.
+- **Logo.dev**, only when the user has added a key for it. Medici sends the company's
+  name for each live listing whose logo the page asks for, and nothing about a person, a role or the user (`src/medici/logos/source.py`).
+- **Key tests.** Pressing Test asks Anthropic or Logo.dev one fixed question with that key. It sends
+  nothing about the user and runs no model (`src/medici/settings/keys.py`, `test`).
 - **DNS.** To judge an email guess, Medici asks DNS whether the company's domain takes mail. It
   never contacts a mail server or the person (`src/medici/email/mx.py`: "DNS only: this never
   contacts a mail server").
@@ -67,6 +73,8 @@ written (`src/medici/logging/safe.py`). The server writes no access log (`src/me
 | --- | --- | --- |
 | A listing, with its people, wrong-address marks and drafts | **14 days** after Medici adds it. Then the rows are deleted, and a hash of the posting is kept so it is not added again. | `src/medici/listings/store.py` (`LISTING_LIFE`, `_remove_expired`); `ON DELETE CASCADE` in `src/medici/listings/schema.py`; `removed_listings` keeps "nothing but a hash" |
 | The user's facts | Until the user changes or removes them | `src/medici/listings/store.py` (`save_facts`) |
+| Keys | Until the user removes them. The opt-out key cannot be removed | `src/medici/settings/keys.py` |
+| Company logos | Until no live listing names the company. Checked hourly while Medici is open and showing roles, so a file can outlast its listing while Medici is closed | `src/medici/logos/worker.py` |
 | Browser marks | Until their listing goes | `web/src/app/marks.js` |
 | Opt-outs | Kept, so the person stays left out | `src/medici/store/suppression.py` |
 | People the user saved | **180 days** after their page was last checked, or until the user deletes them or they opt out | `src/medici/store/contacts.py` (`SAVED_RETENTION_DAYS`), `src/medici/network/save.py` (`delete_saved`, `delete_all_saved`) |
@@ -144,6 +152,6 @@ These points need a decision or a check. They are not settled here.
 4. **Notice to the people found.** They are not told when Medici finds them. Whether this needs a
    notice, and on what lawful basis their public details are processed, is for the legal read.
 5. **Anthropic's handling** of what Medici sends (retention, region, training) follows the user's
-   own Anthropic account terms. The notice does not describe those terms.
+   own Anthropic account terms. The notice does not describe those terms. The same goes for Logo.dev.
 6. **Backups.** No backup feature exists yet. A later issue says backups must follow the same 14,
    30 and 180 day rules and that opt-outs must reach them (`issue_map.json`).
