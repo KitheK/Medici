@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from medici.api.stages import load_stages
@@ -37,7 +39,8 @@ def real(start, tmp_path, monkeypatch):
         raise AssertionError("research fetched a page before checking the settings")
 
     monkeypatch.setattr(Fetcher, "get", no_web)
-    client = start(load_stages(tmp_path / "medici.db"))
+    # A server with the real refresh would start reading the live lists as it opens.
+    client = start(replace(load_stages(tmp_path / "medici.db"), refresh=None))
     added = client.post("/api/listings", JOB)
     assert added.status == 201, added.body
     return client, added.json["listing"]["id"]
