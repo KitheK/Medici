@@ -28,11 +28,28 @@ jobs:
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # A disposable Postgres for tests/security/test_postgres_migrations.py. Its password is a
+    # throwaway for this service only; no real data or secret ever reaches it.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: medici
+          POSTGRES_PASSWORD: ci-only-throwaway
+          POSTGRES_DB: medici_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U medici -d medici_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      MEDICI_TEST_DATABASE_URL: postgresql://medici@localhost:5432/medici_test
+      PGPASSWORD: ci-only-throwaway
+      MEDICI_REQUIRE_POSTGRES: "1"  # fail, never skip, when the service or driver is missing
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
-      - run: make install
+      - run: make install-postgres
       - run: make test-integration
 
   e2e:

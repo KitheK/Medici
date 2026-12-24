@@ -7,6 +7,8 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=9.2.0", "ruff>=0.17.6", "pyyaml>=6"]
+# Only to run on Postgres (src/medici/store/postgres.py); the local app needs no driver.
+postgres = ["psycopg[binary]>=3.2,<4"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

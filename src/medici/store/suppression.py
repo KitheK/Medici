@@ -9,28 +9,22 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import os
 import sqlite3
 from collections.abc import Iterable
 from datetime import UTC, datetime
+
+from medici.store.secret_source import read_secret
 
 SUPPRESSION_KEY_ENV = "MEDICI_SUPPRESSION_KEY"
 MIN_SUPPRESSION_KEY_BYTES = 32
 
 
 def suppression_key_from_env() -> bytes:
-    raw = os.environ.get(SUPPRESSION_KEY_ENV)
-    if not raw:
-        msg = f"{SUPPRESSION_KEY_ENV} must be set for suppression operations"
-        raise RuntimeError(msg)
-    key = raw.encode("utf-8")
-    if len(key) < MIN_SUPPRESSION_KEY_BYTES:
-        msg = (
-            f"{SUPPRESSION_KEY_ENV} must be at least {MIN_SUPPRESSION_KEY_BYTES} bytes; "
-            "refusing a guessable default"
-        )
-        raise RuntimeError(msg)
-    return key
+    """The key from MEDICI_SUPPRESSION_KEY, or from the file MEDICI_SUPPRESSION_KEY_FILE names.
+
+    Raises RuntimeError when it is missing or shorter than 32 bytes; there is no default.
+    """
+    return read_secret(SUPPRESSION_KEY_ENV, min_bytes=MIN_SUPPRESSION_KEY_BYTES)
 
 
 def identifier_hmac(identifier: str, key: bytes) -> str:

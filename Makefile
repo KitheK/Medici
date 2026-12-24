@@ -1,9 +1,13 @@
 PY ?= python3
 
-.PHONY: install lint test test-unit test-integration test-e2e privacy ci serve-fixtures validate-map next hooks
+.PHONY: install install-postgres lint test test-unit test-integration test-e2e privacy ci serve-fixtures validate-map next hooks
 
 install:
 	$(PY) -m pip install -e ".[dev]"
+
+# With the Postgres driver, for the Postgres migration test (CI's integration job).
+install-postgres:
+	$(PY) -m pip install -e ".[dev,postgres]"
 
 lint:
 	$(PY) -m ruff check .
