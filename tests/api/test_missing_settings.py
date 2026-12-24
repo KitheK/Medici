@@ -83,9 +83,11 @@ def test_research_names_every_setting_it_needs(real, monkeypatch, capfd, given, 
     error = reply.json["error"]
     assert error["code"] == "not_set_up"
     for words in named:
-        assert error["message"].count(words) == 1, error["message"]
+        assert words in error["message"]
     for words in not_named:
         assert words not in error["message"]
+    problems = error["message"].partition(": ")[2].partition(". Set this")[0].split("; ")
+    assert len(problems) == len(set(problems)), "each problem is said once"
     assert "try again" not in error["message"].lower()
     shown = reply.body.decode() + "".join(capfd.readouterr())
     for value in given.values():
