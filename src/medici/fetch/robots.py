@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request
 from urllib.robotparser import RobotFileParser
 
 USER_AGENT = "Medici/0.0.1 (respects robots.txt; job-posting research helper)"
@@ -37,16 +37,14 @@ class RobotsCache:
         self,
         url: str,
         *,
-        urlopen_fn=urlopen,
+        urlopen_fn: Callable,
         before_fetch: Callable[[str], None] | None = None,
     ) -> bool:
         parsed = urlparse(url)
         if not parsed.scheme or not parsed.netloc:
             return False
         host = parsed.netloc
-        parser = self._parser_for(
-            host, parsed, urlopen_fn=urlopen_fn, before_fetch=before_fetch
-        )
+        parser = self._parser_for(host, parsed, urlopen_fn=urlopen_fn, before_fetch=before_fetch)
         path = parsed.path or "/"
         if parsed.query:
             path = f"{path}?{parsed.query}"
