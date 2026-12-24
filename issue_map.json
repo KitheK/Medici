@@ -2239,6 +2239,8 @@
         "web/src/app/**",
         "web/src/profile/**",
         "web/src/listings/listings.js",
+        "web/src/review/review.js",
+        "web/src/applications/applications.js",
         "web/tests/**",
         "web/DESIGN.md",
         "src/medici/api/**",
