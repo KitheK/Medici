@@ -2503,7 +2503,7 @@
         "Delete everything needs DELETE typed, and says that opt-outs stay and why",
         "The download warns that it holds other people's details"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Builds against a fake of the agreed API; E15-10 joins it to E15-4 and E15-8. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24). Built by Claude in parallel at the owner's request; Cursor reviews."
     },
