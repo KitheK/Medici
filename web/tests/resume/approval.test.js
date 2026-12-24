@@ -4,13 +4,11 @@ import { beforeEach, test } from "node:test";
 import { applyDecisions, approvalScreen, changedBullets } from "../../src/resume/approval.js";
 import { all, button, click, installDom, text } from "../support/dom.js";
 
-// Invented facts and an invented draft written from them.
-const FACTS = {
-  employers: [
+// An invented profile and an invented draft written from them.
+const PROFILE = {
+  experience: [
     { name: "Oakmoss Labs", title: "Intern", bullets: ["Built a tool to sort invoices", "Fixed bugs in the billing page"] },
   ],
-  schools: [],
-  tools: ["Python"],
   projects: [{ name: "Tidewatch", tools: ["Python"], bullets: ["Wrote a tide table reader"] }],
 };
 const DRAFT = {
@@ -38,7 +36,7 @@ beforeEach(() => {
 });
 
 test("only reworded bullets are changes, each paired with the bullet it came from", () => {
-  const changes = changedBullets(FACTS, DRAFT);
+  const changes = changedBullets(PROFILE, DRAFT);
   assert.deepEqual(
     changes.map(({ section, entry, bullet, original, draft }) => [section, entry, bullet, original, draft]),
     [
@@ -49,15 +47,15 @@ test("only reworded bullets are changes, each paired with the bullet it came fro
   assert.equal(changes[0].where, "Experience: Oakmoss Labs");
 });
 
-test("an entry not in your facts makes every bullet a change with nothing to go back to", () => {
+test("an entry not in your profile makes every bullet a change with nothing to go back to", () => {
   const draft = { ...DRAFT, experience: [{ ...DRAFT.experience[0], employer: "Elsewhere Co" }], projects: [] };
-  const changes = changedBullets(FACTS, draft);
+  const changes = changedBullets(PROFILE, draft);
   assert.equal(changes.length, 2);
   assert.ok(changes.every((change) => change.original === null));
 });
 
 test("accepting keeps the draft, rejecting restores your words or leaves the bullet out", () => {
-  const changes = changedBullets(FACTS, DRAFT);
+  const changes = changedBullets(PROFILE, DRAFT);
   const out = applyDecisions(DRAFT, changes, ["reject", "reject"]);
   assert.deepEqual(out.experience[0].bullets, ["Fixed bugs in the billing page", "Built a tool to sort invoices"]);
   assert.deepEqual(out.projects[0].bullets, ["Wrote a tide table reader"]);
@@ -67,19 +65,19 @@ test("accepting keeps the draft, rejecting restores your words or leaves the bul
 });
 
 test("applying with any bullet undecided is refused", () => {
-  const changes = changedBullets(FACTS, DRAFT);
+  const changes = changedBullets(PROFILE, DRAFT);
   assert.throws(() => applyDecisions(DRAFT, changes, ["accept", null]), /every changed bullet/);
 });
 
 test("the screen shows each change side by side and waits for every decision", async () => {
   let used = null;
-  const screen = approvalScreen({ facts: FACTS, resume: DRAFT, onDone: (resume) => { used = resume; } });
+  const screen = approvalScreen({ profile: PROFILE, resume: DRAFT, onDone: (resume) => { used = resume; } });
   root.append(screen.el);
 
   const rows = all(root, (el) => el.tagName === "LI");
   assert.equal(rows.length, 2);
-  assert.match(text(rows[0]), /Your facts Built a tool to sort invoices Draft Built a Python tool that sorts invoices/);
-  assert.match(text(rows[1]), /Not in your facts\. Rejecting leaves it out\. Draft Led a team of five/);
+  assert.match(text(rows[0]), /Your profile Built a tool to sort invoices Draft Built a Python tool that sorts invoices/);
+  assert.match(text(rows[1]), /Not in your profile\. Rejecting leaves it out\. Draft Led a team of five/);
   assert.match(text(root), /2 changed bullets still to decide/);
   assert.equal(button(root, "Use these bullets").disabled, true);
 
@@ -99,7 +97,7 @@ test("the screen shows each change side by side and waits for every decision", a
 
 test("a decision can be changed before it is used", async () => {
   let used = null;
-  root.append(approvalScreen({ facts: FACTS, resume: DRAFT, onDone: (resume) => { used = resume; } }).el);
+  root.append(approvalScreen({ profile: PROFILE, resume: DRAFT, onDone: (resume) => { used = resume; } }).el);
   await click(root, "Accept bullet 1");
   await click(root, "Reject bullet 1");
   assert.equal(button(root, "Accept bullet 1").getAttribute("aria-pressed"), "false");

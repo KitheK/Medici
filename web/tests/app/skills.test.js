@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { matchSkills, skillsOf } from "../../src/app/skills.js";
 
 const facts = {
-  tools: ["Python", "Flask", "SQL", "Git"],
+  skills: { languages: ["Python"], frameworks: ["Flask"], tools: [], other: ["SQL", "Git"], certificates: ["First Aid"] },
   projects: [{ name: "Board", tools: ["python", "Docker"] }],
 };
 
@@ -22,9 +22,9 @@ test("counts the skills the posting names, in the order it names them", () => {
 });
 
 test("a skill must stand as a word: C is not found in C++, CSS or Cloud", () => {
-  const result = matchSkills("Experience with C++, CSS and Cloud tools.", { tools: [] });
+  const result = matchSkills("Experience with C++, CSS and Cloud tools.", {});
   assert.deepEqual(result.missing, ["C++", "CSS"]);
-  assert.deepEqual(matchSkills("Strong C and Go skills.", { tools: [] }).missing, ["C", "Go"]);
+  assert.deepEqual(matchSkills("Strong C and Go skills.", {}).missing, ["C", "Go"]);
 });
 
 test("no posting text or no facts gives an empty tally, not an error", () => {
@@ -33,7 +33,7 @@ test("no posting text or no facts gives an empty tally, not an error", () => {
 });
 
 test("skills that are also words count only as written: Go, not go", () => {
-  const result = matchSkills("You will go far and rest well. We use Go and Rust.", { tools: [] });
+  const result = matchSkills("You will go far and rest well. We use Go and Rust.", {});
   assert.deepEqual(result.missing, ["Go", "Rust"]);
-  assert.deepEqual(matchSkills("Get some rest.", { tools: [] }).missing, []);
+  assert.deepEqual(matchSkills("Get some rest.", {}).missing, []);
 });

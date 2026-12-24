@@ -1,0 +1,209 @@
+// Drives the real app in Chromium for tests/e2e/test_browser_app.py: node app.cjs ORIGIN KEY PERSON
+// Prints one JSON line with what it saw. It never opens anything but ORIGIN.
+const { chromium } = require("playwright");
+
+const [origin, key, person] = process.argv.slice(2);
+const seen = { problems: [], outside: [], scrolled: {}, screens: 0 };
+
+async function open(browser, width, height, colorScheme = "light") {
+  const page = await browser.newPage({ viewport: { width, height }, colorScheme });
+  page.setDefaultTimeout(15_000);
+  page.on("console", (message) => {
+    if (["error", "warning"].includes(message.type())) seen.problems.push(message.text());
+  });
+  page.on("pageerror", (error) => seen.problems.push(error.message));
+  await page.route("**/*", (route) => {
+    const url = route.request().url();
+    if (url.startsWith(origin) || url.startsWith("blob:")) return route.continue();
+    seen.outside.push(url);
+    return route.abort();
+  });
+  return page;
+}
+
+const tops = (page) =>
+  page.evaluate(() => [window.scrollY, document.getElementById("rail").scrollTop]);
+
+/** Turn the wheel with the pointer at one place, from the top, and say what moved. */
+async function wheel(page, name, x, y) {
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    document.getElementById("rail").scrollTop = 0;
+  });
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, 400);
+  await page.waitForFunction(
+    () => window.scrollY > 0 || document.getElementById("rail").scrollTop > 0,
+    undefined,
+    { timeout: 3000 },
+  ).catch(() => {});
+  await page.waitForTimeout(150);
+  const [window_, list] = await tops(page);
+  seen.scrolled[name] = { page: window_ > 0, list: list > 0 };
+}
+
+/** What is wider than the window. The page clips it, so its scroll width would not show it. */
+const sideways = (page) =>
+  page.evaluate(() => {
+    const wide = document.documentElement.clientWidth + 1;
+    const cut = (el) => {
+      for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+        if (getComputedStyle(up).overflowX !== "visible") return true;
+      }
+      return false;
+    };
+    return [...document.body.querySelectorAll("*")]
+      .filter((el) => el.checkVisibility() && el.getBoundingClientRect().right > wide && !cut(el))
+      .map((el) => `${el.tagName}.${el.getAttribute("class") ?? ""}`);
+  });
+
+const SCREENS = [
+  "", "listing/1", "applications", "saved", "add", "privacy", "opt-out", "profile",
+  ...["about", "education", "experience", "projects", "skills", "import", "preferences", "keys", "data"]
+    .map((name) => `profile/${name}`),
+];
+
+/** The Resume tab of a role that has drafts: the longest screen, and the narrowest boxes. */
+async function resumeOnAPhone(browser) {
+  const page = await open(browser, 375, 760);
+  await page.goto(`${origin}/#/listing/1`);
+  await page.getByRole("tab", { name: "Resume" }).click();
+  await page.locator(".resume-form").waitFor();
+  const wide = await sideways(page);
+  if (wide.length) seen.problems.push(`Resume on a phone is too wide: ${wide}`);
+  seen.resume = await page.locator(".resume-form").getByLabel("Awards").inputValue();
+  await page.close();
+}
+
+async function everyScreen(browser, width, height, theme) {
+  const page = await open(browser, width, height, theme);
+  for (const screen of SCREENS) {
+    await page.goto(`${origin}/#/${screen}`);
+    await page
+      .waitForFunction(() => {
+        const main = document.getElementById("main");
+        return main.querySelector("h1") && !/Loading|Counting/.test(main.innerText);
+      }, undefined, { timeout: 5000 })
+      .catch(() => seen.problems.push(`${screen} did not finish loading at ${width} ${theme}`));
+    const wide = await sideways(page);
+    const now = await page.evaluate(() => document.documentElement.dataset.theme);
+    const place = `${screen || "home"} ${width} ${theme}`;
+    if (wide.length) seen.problems.push(`${place} is too wide: ${wide}`);
+    if (now !== theme) seen.problems.push(`${place} is ${now}`);
+    seen.screens += 1;
+  }
+  await page.close();
+}
+
+async function scrolling(browser, width, height) {
+  const page = await open(browser, width, height);
+  await page.goto(`${origin}/#/`);
+  await page.locator(".jobs li").first().waitFor();
+  if (width < 600) await wheel(page, `${width} list`, width / 2, height / 2);
+  await page.locator(".jobs li a").first().click();
+  await page.locator(".listing-head").waitFor();
+  await page.locator(".editor").waitFor({ state: "attached" });
+  const box = await page.locator("#main").boundingBox();
+  await wheel(page, `${width} page`, box.x + box.width / 2, height / 2);
+  await wheel(page, `${width} margin`, 2, height / 2);
+  if (width > 600) {
+    const rail = await page.locator("#rail").boundingBox();
+    await wheel(page, `${width} list`, rail.x + rail.width / 2, height / 2);
+    // At its end the list hands the wheel on to the page.
+    await page.evaluate(() => {
+      const rail = document.getElementById("rail");
+      rail.scrollTop = rail.scrollHeight;
+    });
+    await page.mouse.move(rail.x + rail.width / 2, height / 2 + 5);
+    await page.waitForTimeout(400);
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(400);
+    seen.scrolled[`${width} list at its end`] = { page: (await tops(page))[0] > 0 };
+  }
+  await page.close();
+}
+
+/** Add keys in the page, then find people for a role. The page and the server stay as they are. */
+async function keyThenResearch(browser) {
+  const page = await open(browser, 1440, 900);
+  await page.goto(`${origin}/#/`);
+  await page.evaluate(() => (window.sameVisit = true));
+  await page.locator(".jobs li a").first().click();
+  await page.getByRole("button", { name: "Find contacts" }).click();
+  await page.locator(".notice.problem").waitFor();
+  seen.withoutKeys = await page.locator(".notice.problem").first().innerText();
+  // The browser notes the refusal itself. Anything else noted so far is a problem.
+  seen.problems = seen.problems.filter((text) => !/status of 503/.test(text));
+  await page.getByRole("link", { name: "Open Keys" }).click();
+  const card = page.locator(".key-card").filter({ hasText: "Anthropic key" });
+  await card.getByLabel("Key", { exact: true }).fill(key);
+  await card.getByRole("button", { name: "Add key" }).click();
+  await card.getByText("Set here").waitFor();
+  await page.getByRole("button", { name: "Create key" }).click();
+  await page.getByText("Key created.").waitFor();
+  seen.keyLeftInPage = (await page.content()).includes(key);
+  await page.locator(".jobs li a").first().click();
+  await page.getByRole("button", { name: "Find contacts" }).click();
+  await page.getByRole("heading", { name: person }).first().waitFor();
+  seen.found = true;
+  seen.sameVisit = await page.evaluate(() => window.sameVisit === true);
+  await page.close();
+}
+
+/** On a phone, going back from a role returns to the same place in the list. */
+async function backOnAPhone(browser) {
+  const page = await open(browser, 375, 760);
+  await page.goto(`${origin}/#/`);
+  const role = page.locator(".jobs li a").nth(9);
+  await role.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 120));
+  const [before] = await tops(page);
+  await role.click();
+  await page.locator(".listing-head").waitFor();
+  const [onRole] = await tops(page);
+  await page.goBack();
+  await page.locator(".jobs li").first().waitFor();
+  const [back] = await tops(page);
+  await role.click();
+  await page.locator(".listing-head").waitFor();
+  await page.getByRole("link", { name: "All listings" }).click();
+  await page.locator(".jobs li").first().waitFor();
+  const [link] = await tops(page);
+  seen.phone = { before, onRole, back, link };
+  await page.close();
+}
+
+async function oldLink(browser) {
+  const page = await open(browser, 1440, 900);
+  await page.goto(`${origin}/#/facts`);
+  await page.getByRole("heading", { name: "Ready for" }).waitFor();
+  const tab = () => page.locator('.top nav [aria-current="page"]').innerText();
+  seen.oldLink = { title: await page.title(), tab: await tab() };
+  await page.goto(`${origin}/#/profile/skills`);
+  await page.getByRole("heading", { name: "Skills", exact: true }).waitFor();
+  seen.section = { title: await page.title(), tab: await tab() };
+  await page.close();
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    await keyThenResearch(browser);
+    await oldLink(browser);
+    for (const [width, height] of [[1440, 900], [1024, 768], [375, 760]]) {
+      await scrolling(browser, width, height);
+    }
+    await backOnAPhone(browser);
+    await resumeOnAPhone(browser);
+    for (const theme of ["light", "dark"]) {
+      await everyScreen(browser, 1440, 900, theme);
+      await everyScreen(browser, 375, 760, theme);
+    }
+  } finally {
+    await browser.close();
+  }
+  console.log(JSON.stringify(seen));
+})().catch((error) => {
+  console.error(`${error.message}\nseen so far: ${JSON.stringify(seen)}`);
+  process.exit(1);
+});

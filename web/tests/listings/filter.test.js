@@ -5,8 +5,10 @@ import {
   activeFilterParts,
   filterListings,
   filtersAreNarrowed,
+  fitsPreferences,
   isNew,
   placesOf,
+  preferenceParts,
 } from "../../src/listings/filter.js";
 import { listing } from "../support/data.js";
 
@@ -80,4 +82,55 @@ test("a role is new for two days after it was posted", () => {
   const now = new Date("2026-12-21T12:00:00Z");
   assert.equal(isNew(listing({ posted_at: "2026-12-20T00:00:00Z" }), now), true);
   assert.equal(isNew(listing({ posted_at: "2026-12-18T00:00:00Z" }), now), false);
+});
+
+const fits = (over, preferences) => fitsPreferences(listing(over), preferences);
+
+test("a saved place is a city, a province or both, in any way of writing it", () => {
+  const at = (...locations) => ({ locations });
+  for (const place of ["Toronto, ON", "toronto", "Ontario", "ON", "Toronto, Ontario", "Canada"]) {
+    assert.equal(fits(at("Toronto, ON"), { places: [place] }), true, place);
+  }
+  for (const place of ["Ottawa", "Ottawa, ON", "BC", "British Columbia", "Toronto, BC"]) {
+    assert.equal(fits(at("Toronto, ON"), { places: [place] }), false, place);
+  }
+  assert.equal(fits(at("Montréal, QC"), { places: ["Montreal"] }), true);
+  assert.equal(fits(at("St. John's, NL"), { places: ["Newfoundland"] }), true);
+  assert.equal(fits(at("Ottawa, ON", "Vancouver, BC"), { places: ["Vancouver"] }), true);
+});
+
+test("a role that names no place is not left out by a place", () => {
+  assert.equal(fits({ locations: [] }, { places: ["Toronto"] }), true);
+  assert.equal(fits({ locations: ["Canada"] }, { places: ["Toronto"] }), true);
+  assert.equal(fits({ locations: [] }, { remote: "on_site" }), true);
+});
+
+test("remote roles fit any place, unless only one kind is wanted", () => {
+  const remote = { locations: ["Remote in Canada"] };
+  const both = { locations: ["Remote", "Halifax, NS"] };
+  assert.equal(fits(remote, { places: ["Toronto"], remote: "any" }), true);
+  assert.equal(fits(remote, { places: ["Toronto"], remote: "remote" }), true);
+  assert.equal(fits(remote, { remote: "on_site" }), false);
+  assert.equal(fits(both, { places: ["Halifax"], remote: "on_site" }), true);
+  assert.equal(fits(both, { places: ["Toronto"], remote: "on_site" }), false);
+  assert.equal(fits({ locations: ["Toronto, ON"] }, { remote: "remote" }), false);
+});
+
+test("words to look for may go on, words to hide are whole", () => {
+  const title = (words) => ({ title: words });
+  assert.equal(fits(title("Data Engineering Internship"), { show_words: ["intern"] }), true);
+  assert.equal(fits(title("HTML developer"), { show_words: ["ML"] }), false);
+  assert.equal(fits(title("C++ developer"), { show_words: ["data", "c++"] }), true);
+  assert.equal(fits(title("Senior developer"), { hide_words: ["senior"] }), false);
+  assert.equal(fits(title("Leadership program"), { hide_words: ["lead"] }), true);
+  assert.equal(fits(title("Tech Leads"), { show_words: ["tech"], hide_words: ["lead"] }), false);
+});
+
+test("the preferences that leave roles out are said in words", () => {
+  assert.deepEqual(preferenceParts({ remote: "any", sign_off: "Best,", theme: "dark" }), []);
+  assert.deepEqual(
+    preferenceParts({ places: ["Toronto, ON"], remote: "any", show_words: ["data"], hide_words: ["senior"] }),
+    ["Toronto, ON; or remote", "titles with data", "no titles with senior"],
+  );
+  assert.deepEqual(preferenceParts({ places: ["Toronto, ON"], remote: "remote" }), ["remote only"]);
 });

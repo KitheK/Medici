@@ -150,7 +150,9 @@ def test_saving_needs_the_opt_out_key(real, monkeypatch):
     monkeypatch.delenv("MEDICI_SUPPRESSION_KEY")
     reply = real.save()
     assert (reply.status, reply.json["error"]["code"]) == (503, "key_needed")
-    assert "MEDICI_SUPPRESSION_KEY" in reply.json["error"]["message"]
+    assert reply.json["error"]["message"] == (
+        "Under Keys in your profile, create the opt-out key. Nobody was saved."
+    )
     assert real.saved() == []
 
 

@@ -211,8 +211,9 @@ GET    /api/data/export           a JSON file
 POST   /api/data/delete           {"what": "facts" | "everything"}  ->  {"deleted": true}
 POST   /api/profile/suggest       {"text", "name", "send": false}  ->  {"will_send": "..."}, no model
                                   {"text": that text, "name", "send": true}  ->  {"suggestions":
-                                  [{"section", "value", "from"}]}; refused if cleaning it again
-                                  would change it. "value" is one item in the shape below
+                                  [{"section", "value", "from"}], "dropped": <count>}; refused if
+                                  cleaning it again would change it. "value" is one item in the
+                                  shape below. "dropped" counts the pieces left out
 ```
 
 **The profile's shapes.** Every key is always present in an answer: `""`, `[]` or `false` when empty.
@@ -236,4 +237,4 @@ preferences  {"places": [text], "remote": "any" | "remote" | "on_site", "show_wo
 - Tools saved before groups existed load as `other`.
 - `version` is one whole number for everything in the answer, and any save raises it.
 
-`GET` and `PUT /api/facts` stay until E15-10, so the current page keeps working meanwhile.
+E15-10 removed `GET` and `PUT /api/facts`. Everything uses the profile.

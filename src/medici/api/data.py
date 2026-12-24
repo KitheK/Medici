@@ -18,56 +18,47 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
 _KEYS = {"anthropic": "the Anthropic key", "logos": "the Logo.dev key"}  # never the opt-out key
 
 
-@contextmanager
-def _database(service: Any) -> Iterator[Any]:
-    with service._stages.connect() as conn:
-        if conn is None:  # the demo keeps its facts in memory, with no database
-            raise not_available("Your data")
-        yield conn
-
-
-def _has_files(service: Any) -> bool:
-    """The demo has no key store. It must not count or delete the user's real keys and logos."""
-    return service._stages.keys is not None
+def _data(service: Any) -> Any:
+    if service._stages.data is None:
+        raise not_available("Your data")
+    return service._stages.data
 
 
 def summary(service: Any, _body: Any) -> Any:
     from medici.api.service import Answer
-    from medici.profile.data import counts
-    from medici.settings import keys
 
-    with _database(service) as conn:
-        found = counts(conn, now=service._clock())
-    held = sum(map(keys.is_kept, keys.NAMES)) if _has_files(service) else 0
+    with service._stages.connect() as conn:
+        found = _data(service).counts(conn, now=service._clock())
+    keys = service._stages.keys
+    held = 0 if keys is None else sum(map(keys.is_kept, keys.names))
     return Answer(200, {**found, "keys": held})
 
 
 def export(service: Any, _body: Any) -> Any:
     from medici.api.service import Answer
-    from medici.profile.data import export as export_from
 
-    with _database(service) as conn:
-        return Answer(200, export_from(conn, now=service._clock()))
+    with service._stages.connect() as conn:
+        return Answer(200, _data(service).export(conn, now=service._clock()))
 
 
 def delete(service: Any, body: Any) -> Any:
     from medici.api.service import Answer
-    from medici.profile.data import delete_everything, delete_facts
 
-    with _database(service) as conn:
+    data = _data(service)
+    with service._stages.connect() as conn:
         if body not in ({"what": "facts"}, {"what": "everything"}):
             raise ApiError(422, "invalid", "Say what to delete: facts or everything.")
         everything = body["what"] == "everything"
         try:
             if everything:
                 with _no_draft_being_written(service):
-                    delete_everything(conn)
+                    data.delete_everything(conn)
             else:
-                delete_facts(conn)
+                data.delete_facts(conn)
         except sqlite3.Error:  # the one transaction was undone
             message = "Medici could not change its database, so nothing was deleted. Try again."
             raise ApiError(500, "not_deleted", message) from None
-    left = _delete_files(service) if everything and _has_files(service) else []
+    left = _delete_files(service) if everything and service._stages.keys is not None else []
     if left:
         raise ApiError(
             500,
@@ -114,5 +105,5 @@ def _delete_files(service: Any) -> list[str]:
     except OSError:
         left.append("the company logos")
     except RuntimeError:
-        pass  # there is no folder to keep logos in
+        pass  # there is no folder to keep logos in, or this is the demo
     return left

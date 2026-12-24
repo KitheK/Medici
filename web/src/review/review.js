@@ -6,9 +6,10 @@ import { createMarks, STAGES } from "../app/marks.js";
 import { companyMonogram } from "../app/monogram.js";
 import { icon } from "../app/icons.js";
 import { ring } from "../app/ring.js";
-import { matchSkills } from "../app/skills.js";
+import { matchSkills, skillsOf } from "../app/skills.js";
 import { legalFooter } from "../legal/links.js";
 import { mountMindMap } from "../map/index.js";
+import { toProfile } from "../profile/link.js";
 import { personCard } from "./card.js";
 
 const importEditor = async () => (await import("../editor/index.js")).mountEditor;
@@ -64,7 +65,7 @@ function saveToggle(listing, marks, onMark, savers, where) {
 }
 
 /**
- * How much of what the posting names is in your facts, in three plain words. It describes the
+ * How much of what the posting names is in your profile, in three plain words. It describes the
  * overlap of words, not your chances.
  */
 export function overlap(have, named) {
@@ -88,7 +89,7 @@ function tally(listing, people, match) {
           { class: `verdict tone-${level.tone}` },
           ring(match.have.length, match.named, {
             text: `${match.have.length}/${match.named}`,
-            label: `${match.have.length} of ${match.named} skills in the posting are in your facts`,
+            label: `${match.have.length} of ${match.named} skills in the posting are in your profile`,
             size: "lg",
             tone: level.tone,
           }),
@@ -145,11 +146,11 @@ function listingHead(listing, now, { marks, onMark, people, match, savers }) {
   );
 }
 
-/** Skills named in the posting: the ones in your facts, then the ones that are not. */
-const FACTS_FAILED = Symbol("facts could not be read");
+/** Skills named in the posting: the ones in your profile, then the ones that are not. */
+const PROFILE_FAILED = Symbol("the profile could not be read");
 
-function skillsPanel(match, facts) {
-  if (facts === FACTS_FAILED) {
+function skillsPanel(match, profile) {
+  if (profile === PROFILE_FAILED) {
     return h(
       "section",
       { class: "panel skills", "aria-label": "Skills" },
@@ -158,11 +159,11 @@ function skillsPanel(match, facts) {
         "p",
         { class: "muted with-icon", role: "status" },
         icon("caution"),
-        "Medici could not read Your facts, so it cannot compare skills. Open this role again to retry.",
+        "Medici could not read your profile, so it cannot compare skills. Open this role again to retry.",
       ),
     );
   }
-  if (!facts) {
+  if (!skillsOf(profile).length) {
     return h(
       "section",
       { class: "panel skills", "aria-label": "Skills" },
@@ -171,9 +172,9 @@ function skillsPanel(match, facts) {
         "p",
         { class: "muted with-icon" },
         icon("info"),
-        "Add your skills on Your facts to see which ones this posting names.",
+        "Add your skills to your profile to see which ones this posting names.",
       ),
-      h("a", { href: "#/facts", class: "with-icon" }, icon("facts"), "Your facts"),
+      h("a", { href: "#/profile/skills", class: "with-icon" }, icon("facts"), "Your skills"),
     );
   }
   if (match.named === 0) return null;
@@ -191,19 +192,19 @@ function skillsPanel(match, facts) {
       "p",
       { class: "muted with-icon" },
       icon("info"),
-      `${match.have.length} of ${match.named} skills named in the posting are in your facts.`,
+      `${match.have.length} of ${match.named} skills named in the posting are in your profile.`,
     ),
-    match.have.length ? h("h3", { class: "with-icon" }, icon("have"), "Matched in your facts") : null,
+    match.have.length ? h("h3", { class: "with-icon" }, icon("have"), "Matched in your profile") : null,
     match.have.length ? chips(match.have, "good", "have") : null,
-    match.missing.length ? h("h3", { class: "with-icon" }, icon("lack"), "Missing from your facts") : null,
+    match.missing.length ? h("h3", { class: "with-icon" }, icon("lack"), "Missing from your profile") : null,
     match.missing.length ? chips(match.missing, "warn", "lack") : null,
     h(
       "p",
       { class: "hint" },
       match.missing.length
         ? "If you have used one of these, add it on "
-        : "Keep Your facts up to date on ",
-      h("a", { href: "#/facts", class: "with-icon" }, icon("facts"), "Your facts"),
+        : "Keep your profile up to date on ",
+      h("a", { href: "#/profile/skills", class: "with-icon" }, icon("facts"), "Your skills"),
       match.missing.length ? ". Medici only uses what you enter." : ".",
     ),
   );
@@ -389,7 +390,7 @@ export function mountListing(
     loadEditor = importEditor,
     marks = createMarks(),
     onMark,
-    loadFacts = async () => null,
+    loadProfile = async () => null,
     phone = onePhoneColumn(),
   },
 ) {
@@ -401,7 +402,7 @@ export function mountListing(
 
   const back = h("p", { class: "back" }, h("a", { href: "#/" }, icon("back"), "All listings"));
   let listing = null;
-  let facts = null;
+  let profile = null;
   let match = { have: [], missing: [], named: 0 };
   const head = h("div", { class: "head-slot" });
   const savers = new Map();
@@ -513,7 +514,8 @@ export function mountListing(
   function searchFailed(problem) {
     if (!alive) return;
     findButton();
-    news.replaceChildren(h("p", { class: "notice problem", role: "alert" }, problem.message));
+    const said = [h("p", {}, problem.message), toProfile(problem)];
+    news.replaceChildren(h("div", { class: "notice problem", role: "alert" }, said));
   }
 
   async function research() {
@@ -554,11 +556,11 @@ export function mountListing(
       return;
     }
     mountEditor ??= await loadEditor().catch(() => null);
-    facts = await loadFacts().catch(() => FACTS_FAILED);
+    profile = await loadProfile().catch(() => PROFILE_FAILED);
     if (!alive) return;
     people = data.people;
     listing = data.listing;
-    match = matchSkills(listing.description, facts === FACTS_FAILED ? {} : (facts ?? {}));
+    match = matchSkills(listing.description, profile === PROFILE_FAILED ? null : profile);
     findButton();
     drawHead();
     const peoplePart = h(
@@ -582,7 +584,7 @@ export function mountListing(
     const resumePart = h(
       "div",
       { class: "lane" },
-      skillsPanel(match, facts),
+      skillsPanel(match, profile),
       drafts,
       descriptionPanel(listing),
     );

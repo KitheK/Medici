@@ -229,7 +229,7 @@ def test_command_prints_the_address():
 
 
 def test_a_rejected_draft_shows_why_and_logs_nothing(start, capfd):
-    def reject(*_args):
+    def reject(*_args, **_options):
         raise DraftRejected(("names a tool that is not in your facts: Fortran",))
 
     client = start(replace(demo_stages(delay=0), draft_email=reject))
@@ -249,6 +249,9 @@ def test_a_rejected_draft_shows_why_and_logs_nothing(start, capfd):
         ('Education 1, degree: "MSc" is not in your facts.', ("education", 0, None)),
         ("Project 4, name: this is empty.", ("projects", 3, None)),
         ('Skill 2: "Cobol" is not in your facts.', ("skills", 1, None)),
+        ('Education 1, award 2: "X" is not in your saved facts.', ("education", 0, None)),
+        ('Certificate 2: "X" is not in your saved facts.', ("certificates", 1, None)),
+        ('Spoken language 1: "X" is not in your saved facts.', ("spoken_languages", 0, None)),
         ("The resume has no education.", (None, None, None)),
     ],
 )

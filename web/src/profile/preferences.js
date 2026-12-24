@@ -1,7 +1,7 @@
 // Places, words to look for, how emails end, and the theme (E15-7).
 
 import { failed, field, h, loading } from "../app/dom.js";
-import { applyTheme, loadTheme, saveTheme } from "../app/theme.js";
+import { useTheme as useThemeNow } from "../app/theme.js";
 
 export const ready = true;
 
@@ -20,7 +20,7 @@ const FIELDS = {
   places: {
     label: "Places",
     rows: 3,
-    hint: "One per line, such as Toronto, ON.",
+    hint: "One per line, such as Toronto, ON, or a province.",
     // A place holds a comma, so only a new line separates two.
     read: (text) => split(text, "\n"),
     show: (list) => (list ?? []).join("\n"),
@@ -38,13 +38,13 @@ const FIELDS = {
   show_words: {
     label: "Words to look for in job titles",
     rows: 2,
-    hint: "Separate with commas or new lines.",
+    hint: "Separate with commas or new lines. “intern” also finds “internship”.",
     ...words,
   },
   hide_words: {
     label: "Words to hide in job titles",
     rows: 2,
-    hint: "Separate with commas or new lines.",
+    hint: "Separate with commas or new lines. Whole words only.",
     ...words,
   },
   sign_off: {
@@ -65,17 +65,6 @@ const FIELDS = {
     show: (value) => value || "system",
   },
 };
-
-/** "system" is not a colour theme.js keeps, so it goes back to following the computer. */
-function useThemeNow(mode) {
-  saveTheme(mode);
-  const wanted = mode === "system" ? loadTheme() : mode;
-  if (document.documentElement.dataset.theme === wanted) return;
-  // The button at the top holds the theme in use. Pressing it keeps its words right.
-  document.getElementById("theme")?.click();
-  applyTheme(wanted);
-  saveTheme(mode);
-}
 
 export function mount(element, { api, useTheme = useThemeNow }) {
   let open = true;
@@ -142,7 +131,7 @@ export function mount(element, { api, useTheme = useThemeNow }) {
       Object.entries(fields).map(([name, { input, read }]) => [name, read(input.value)]),
     );
     const profile = await api.saveProfile("preferences", version, value);
-    if (theme) useTheme(theme);
+    if (theme) useTheme(theme, "preferences");
     if (!open) return;
     closeClash();
     if (edits === sent) {
@@ -214,7 +203,7 @@ export function mount(element, { api, useTheme = useThemeNow }) {
         h(
           "p",
           { class: "lead" },
-          "What you look for in a role, kept on this computer. A preference never deletes a role.",
+          "What you look for in a role, kept on this computer. Use my preferences, above the role list, applies the first four. It never deletes a role.",
         ),
         h(
           "form",

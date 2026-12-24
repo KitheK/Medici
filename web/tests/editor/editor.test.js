@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
 
 import { mountEditor } from "../../src/editor/index.js";
 import { detail, fakeApi, person, Problem } from "../support/data.js";
@@ -14,11 +14,9 @@ const RESUME = {
   projects: [],
   skills: ["Python"],
 };
-// The user's own facts: the draft above uses their bullets word for word.
-const FACTS = {
-  employers: [{ name: "Oakmoss Labs", title: "Intern", bullets: ["Built a tool", "Fixed bugs"] }],
-  schools: [],
-  tools: ["Python"],
+// The user's own profile: the draft above uses their bullets word for word.
+const PROFILE = {
+  experience: [{ name: "Oakmoss Labs", title: "Intern", bullets: ["Built a tool", "Fixed bugs"] }],
   projects: [],
 };
 const EMAIL = { subject: "About the role", body: "Hi Marisol,\n\nThanks,\n[Your name]", person_id: 11 };
@@ -30,6 +28,7 @@ beforeEach(() => {
   root = document.createElement("div");
   document.body.append(root);
   copied = [];
+  revoked = [];
 });
 
 /** A fake server that keeps what is saved, so a second mount shows it. */
@@ -68,15 +67,18 @@ function server({
       return { draft: { content: made, warnings: [] } };
     },
     resumePdf: () => new Blob(["%PDF-1.4"], { type: "application/pdf" }),
-    facts: { facts: FACTS },
+    profile: PROFILE,
     ...answers,
   });
   return { api, calls, saved, warnings };
 }
 
 const urls = [];
-const mount = (api, extra = {}) =>
-  mountEditor(root, {
+let revoked = [];
+const open = [];
+afterEach(() => open.splice(0).forEach((editor) => editor.destroy()));
+const mount = (api, extra = {}) => {
+  const editor = mountEditor(root, {
     listingId: 1,
     personId: 11,
     api,
@@ -86,8 +88,12 @@ const mount = (api, extra = {}) =>
       urls.push(blob);
       return `blob:demo-${urls.length}`;
     },
+    revokeUrl: (url) => revoked.push(url),
     ...extra,
   });
+  open.push(editor);
+  return editor;
+};
 const saves = (calls, kind) => calls.filter(([name, , which]) => name === "saveDraft" && which === kind);
 
 test("says that drafts go with the listing", async () => {
@@ -331,7 +337,7 @@ test("a new draft that rewords a bullet waits for each decision before the edito
   await settle();
   await click(root, "Draft a resume");
   assert.match(text(root), /Check the changed bullets/);
-  assert.match(text(root), /Your facts Built a tool Draft Built a Python tool for the team/);
+  assert.match(text(root), /Your profile Built a tool Draft Built a Python tool for the team/);
   assert.equal(all(root, (el) => el.tagName === "BUTTON" && text(el) === "Download PDF").length, 0);
   assert.equal(calls.filter(([name]) => name === "resumePdf").length, 0);
   assert.throws(() => field(root, "Experience 1, Employer"));
@@ -352,21 +358,86 @@ test("a draft that only uses your own bullets goes straight to the editor", asyn
   button(root, "Download PDF"); // the start screen gave the button back to the editor
 });
 
-test("when Your facts cannot be read the draft is not shown until they can", async () => {
+test("when the profile cannot be read the draft is not shown until they can", async () => {
   let fails = true;
   const reworded = structuredClone(RESUME);
   reworded.experience[0].bullets = ["Built a Python tool for the team"];
   const { api } = server({
     resume: null,
     drafted: reworded,
-    answers: { facts: () => (fails ? new Problem("offline") : { facts: FACTS }) },
+    answers: { profile: () => (fails ? new Problem("offline") : PROFILE) },
   });
   mount(api);
   await settle();
   await click(root, "Draft a resume");
-  assert.match(text(root), /could not read Your facts/);
+  assert.match(text(root), /could not read your profile/);
   assert.throws(() => field(root, "Experience 1, Employer"));
   fails = false;
   await click(root, "Try again");
   assert.match(text(root), /Check the changed bullets/);
+});
+
+test("the resume editor keeps awards, courses, links, certificates and languages", async () => {
+  const full = structuredClone(RESUME);
+  Object.assign(full.education[0], { awards: ["Entrance Award, 2023"], courses: ["Databases", "Networks"] });
+  full.projects = [{ name: "Tidepool", dates: "2026", link: "https://example.test/tidepool", tools: [], bullets: [] }];
+  full.certificates = ["First Aid"];
+  full.spoken_languages = ["French"];
+  const { api, saved } = server({ resume: full });
+  mount(api);
+  await settle();
+  assert.equal(field(root, "Education 1, Relevant courses").value, "Databases\nNetworks");
+  await type(field(root, "Education 1, Awards"), "Entrance Award, 2023\n\n Second Award ");
+  await type(field(root, "Project 1, Link"), "https://example.test/tide");
+  await type(field(root, "Spoken language 1"), "English");
+  await click(root, "Add a certificate");
+  await type(field(root, "Certificate 2"), "Food Handler");
+  await click(root, "Remove Certificate 1");
+  assert.deepEqual(saved.resume.education[0].awards, ["Entrance Award, 2023", "Second Award"]);
+  assert.deepEqual(saved.resume.education[0].courses, ["Databases", "Networks"]);
+  assert.equal(saved.resume.projects[0].link, "https://example.test/tide");
+  assert.deepEqual(saved.resume.certificates, ["Food Handler"]);
+  assert.deepEqual(saved.resume.spoken_languages, ["English"]);
+});
+
+test("a resume saved before those existed opens, and can be given them", async () => {
+  const { api, saved } = server(); // RESUME has none of them
+  mount(api);
+  await settle();
+  assert.equal(field(root, "Education 1, Awards").value, "");
+  await click(root, "Add a spoken language");
+  await type(field(root, "Spoken language 1"), "French");
+  assert.deepEqual(saved.resume.spoken_languages, ["French"]);
+  assert.deepEqual(saved.resume.certificates, []);
+  assert.equal(saved.resume.experience[0].employer, "Oakmoss Labs");
+});
+
+test("closing the editor leaves no timer: what waits is saved, and the PDF's memory is given back", async (t) => {
+  const { api, calls, saved } = server();
+  const editor = mount(api, { delay: 5000 });
+  await settle();
+  await click(root, "Download PDF");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await type(field(root, "Subject"), "Typed just now");
+  await click(root, "Copy subject");
+  const before = calls.length;
+  editor.flush();
+  editor.destroy();
+  t.mock.timers.tick(120_000);
+  t.mock.timers.reset();
+  await settle();
+  assert.equal(saved.email.subject, "Typed just now");
+  assert.equal(calls.length, before + 1, "one save, and no preview after it");
+  assert.equal(new Set(revoked).size, 2);
+});
+
+test("a missing key leads to Keys in the profile", async () => {
+  const { api } = server({
+    email: null,
+    answers: { createDraft: new Problem("The model is not set up.", { code: "model_not_set_up" }) },
+  });
+  mount(api);
+  await settle();
+  await click(root, "Draft an email to Marisol Fennimore");
+  assert.equal(button(root, "Open Keys").getAttribute("href"), "#/profile/keys");
 });

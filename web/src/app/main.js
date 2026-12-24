@@ -13,7 +13,7 @@ import { brand } from "./brand.js";
 import { failed, h, loading } from "./dom.js";
 import { icon } from "./icons.js";
 import { createMarks, liveCounts } from "./marks.js";
-import { applyTheme, loadTheme, saveTheme } from "./theme.js";
+import { useTheme, watchTheme } from "./theme.js";
 import { isNew } from "../listings/filter.js";
 
 const api = createApi();
@@ -26,26 +26,25 @@ const go = (hash) => {
 
 document.getElementById("brand").replaceWith(brand());
 
-const NAV_ICONS = { "#/": "roles", "#/applications": "board", "#/saved": "people", "#/facts": "facts", "#/privacy": "privacy" };
+const NAV_ICONS = { "#/": "roles", "#/applications": "board", "#/saved": "people", "#/profile": "facts", "#/privacy": "privacy" };
 for (const tab of document.querySelectorAll(".top nav a")) {
   tab.prepend(icon(NAV_ICONS[tab.getAttribute("href")]));
 }
 const localChip = document.querySelector(".local-chip");
 if (localChip) localChip.prepend(icon("shield"));
 
-let theme = loadTheme();
+let theme = null;
 const themeButton = document.getElementById("theme");
-function showTheme() {
-  applyTheme(theme);
-  themeButton.replaceChildren(icon(theme === "dark" ? "sun" : "moon"), theme === "dark" ? "Light" : "Dark");
-  themeButton.setAttribute("aria-label", theme === "dark" ? "Use light colours" : "Use dark colours");
-}
-themeButton.addEventListener("click", () => {
-  theme = theme === "dark" ? "light" : "dark";
-  saveTheme(theme);
-  showTheme();
+watchTheme((mode) => {
+  theme = mode;
+  themeButton.replaceChildren(icon(mode === "dark" ? "sun" : "moon"), mode === "dark" ? "Light" : "Dark");
+  themeButton.setAttribute("aria-label", mode === "dark" ? "Use light colours" : "Use dark colours");
 });
-showTheme();
+themeButton.addEventListener("click", () => useTheme(theme === "dark" ? "light" : "dark", "button"));
+api.profile().then(
+  ({ preferences }) => useTheme(preferences.theme, "start"),
+  () => {}, // The theme can wait; a screen that needs the profile says what went wrong.
+);
 
 const rail = mountListings(document.getElementById("rail"), { api, filters, marks });
 const applicationsLink = document.getElementById("applications-link");
@@ -152,7 +151,7 @@ function welcome(element) {
           h(
             "div",
             { class: "actions" },
-            h("a", { class: "button btn-ghost", href: "#/facts" }, icon("facts"), "Your facts"),
+            h("a", { class: "button btn-ghost", href: "#/profile" }, icon("facts"), "Profile"),
             h("a", { class: "button btn-ghost", href: "#/privacy" }, icon("privacy"), "Privacy"),
           ),
         ),
@@ -188,9 +187,21 @@ function welcome(element) {
   };
 }
 
+const LISTING = /^#\/listing\/(\d+)$/;
+
+// Preferences saved on their page are used in the role list at once.
+const profileApi = {
+  ...api,
+  saveProfile: async (section, ...rest) => {
+    const profile = await api.saveProfile(section, ...rest);
+    if (section === "preferences") rail.preferencesSaved(profile.preferences);
+    return profile;
+  },
+};
+
 const SCREENS = [
   [
-    /^#\/listing\/(\d+)$/,
+    LISTING,
     "Listing",
     (el, id) =>
       mountListing(el, {
@@ -198,13 +209,13 @@ const SCREENS = [
         id: Number(id),
         marks,
         onMark: marked,
-        loadFacts: async () => (await api.facts()).facts,
+        loadProfile: () => api.profile(),
       }),
   ],
   [/^#\/applications$/, "Applications", (el) => mountApplications(el, { api, marks, onChange: marked })],
   [/^#\/saved$/, "Saved people", (el) => mountSaved(el, { api })],
   [/^#\/add$/, "Paste a job", (el) => mountPaste(el, { api, go })],
-  [/^#\/(?:facts|profile(?:\/([a-z]+))?)$/, "Your facts", (el, name) => mountProfile(el, { api, go, name })],
+  [/^#\/(?:facts|profile(?:\/([a-z]+))?)$/, "Profile", (el, name) => mountProfile(el, { api: profileApi, go, name })],
   [/^#\/privacy$/, "Privacy", (el) => mountPrivacy(el)],
   [/^#\/opt-out$/, "Opt out", (el) => mountOptOut(el, { api })],
   [/^(#\/?)?$/, "Roles", (el) => welcome(el)],
@@ -215,13 +226,17 @@ const NAV = {
   "Paste a job": "#/",
   Applications: "#/applications",
   "Saved people": "#/saved",
-  "Your facts": "#/facts",
+  Profile: "#/profile",
   Privacy: "#/privacy",
   "Opt out": "#/privacy",
 };
 
 let screen = null;
 let shown = null;
+// Where the role list was, on a phone. There the list is a screen of its own.
+let listPlace = 0;
+const onPhone = globalThis.matchMedia("(max-width: 56rem)");
+history.scrollRestoration = "manual"; // open() below decides where each screen starts.
 
 // The skip link moves focus to the open screen. It must not change the address: an address
 // that is not a screen would open Roles in place of the role you were reading.
@@ -242,6 +257,8 @@ function open() {
     history.replaceState(null, "", shown || "#/");
     return;
   }
+  if (document.body.className === "at-home" && shown !== null) listPlace = window.scrollY;
+  const from = LISTING.exec(shown ?? "")?.[1];
   screen?.destroy();
   const first = shown === null;
   shown = hash;
@@ -257,7 +274,9 @@ function open() {
     if (tab.getAttribute("href") === NAV[title]) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
-  window.scrollTo(0, 0);
+  const backToList = title === "Roles" && onPhone.matches;
+  window.scrollTo(0, backToList ? listPlace : 0);
+  if (backToList && from && rail.focusRole(Number(from))) return;
   if (!first) (element.querySelector("h1") ?? main).focus({ preventScroll: true });
 }
 

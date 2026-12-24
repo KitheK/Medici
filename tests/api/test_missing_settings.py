@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import replace
 
 import pytest
@@ -51,16 +52,25 @@ def _research(real):
     return client.post(f"/api/listings/{listing_id}/research")
 
 
+ADD_KEY = "Under Keys in your profile, add your Anthropic key."
+MAKE_KEY = "Under Keys in your profile, create the opt-out key."
+RESTART = "Set this where you start Medici, then start it again."
+
+
 @pytest.mark.parametrize(
-    ("given", "named", "not_named"),
+    ("given", "named"),
     [
-        ({}, ["MEDICI_SUPPRESSION_KEY", "ANTHROPIC_API_KEY"], []),
-        ({"ANTHROPIC_API_KEY": MODEL_KEY}, ["MEDICI_SUPPRESSION_KEY"], ["ANTHROPIC_API_KEY"]),
-        ({"MEDICI_SUPPRESSION_KEY": OPT_OUT_KEY}, ["ANTHROPIC_API_KEY"], ["SUPPRESSION"]),
+        ({}, "Under Keys in your profile, add your Anthropic key and create the opt-out key."),
+        ({"ANTHROPIC_API_KEY": MODEL_KEY}, MAKE_KEY),
+        ({"MEDICI_SUPPRESSION_KEY": OPT_OUT_KEY}, ADD_KEY),
         (
             {"MEDICI_SUPPRESSION_KEY": "too-short", "ANTHROPIC_API_KEY": MODEL_KEY},
-            ["MEDICI_SUPPRESSION_KEY", "at least 32 bytes"],
-            ["ANTHROPIC_API_KEY"],
+            f"MEDICI_SUPPRESSION_KEY is too short: it must be at least 32 bytes. {RESTART}",
+        ),
+        (
+            {"MEDICI_SUPPRESSION_KEY": "too-short"},
+            f"{ADD_KEY} MEDICI_SUPPRESSION_KEY is too short: it must be at least 32 bytes."
+            f" {RESTART}",
         ),
         (
             {
@@ -69,26 +79,28 @@ def _research(real):
                 "MEDICI_MODEL": "tiny",
                 "MEDICI_LOCAL_MODEL_API_KEY": MODEL_KEY,
             },
-            ["MEDICI_MODEL_PROVIDER"],
-            ["ANTHROPIC_API_KEY"],
+            f"web search needs MEDICI_MODEL_PROVIDER to be anthropic. {RESTART}",
         ),
     ],
-    ids=["nothing-set", "no-opt-out-key", "no-model-key", "short-opt-out-key", "no-web-search"],
+    ids=[
+        "nothing-set",
+        "no-opt-out-key",
+        "no-model-key",
+        "short-opt-out-key",
+        "short-and-missing",
+        "no-web-search",
+    ],
 )
-def test_research_names_every_setting_it_needs(real, monkeypatch, capfd, given, named, not_named):
+def test_research_says_how_to_fix_each_thing_it_needs(real, monkeypatch, capfd, given, named):
+    """A key is added in the app; what was set in the terminal is corrected there."""
     for name, value in given.items():
         monkeypatch.setenv(name, value)
     reply = _research(real)
     assert reply.status == 503
-    error = reply.json["error"]
-    assert error["code"] == "not_set_up"
-    for words in named:
-        assert words in error["message"]
-    for words in not_named:
-        assert words not in error["message"]
-    problems = error["message"].partition(": ")[2].partition(". Set this")[0].split("; ")
-    assert len(problems) == len(set(problems)), "each problem is said once"
-    assert "try again" not in error["message"].lower()
+    assert reply.json["error"] == {
+        "code": "not_set_up",
+        "message": f"Finding contacts is not set up. {named} Nothing was looked up.",
+    }
     shown = reply.body.decode() + "".join(capfd.readouterr())
     for value in given.values():
         if value not in ("local", "tiny"):
@@ -114,8 +126,28 @@ def test_with_every_setting_research_starts(real, monkeypatch):
     assert started == [JOB["company"]]
 
 
-def test_drafts_and_opt_outs_name_their_missing_setting(real):
+def test_an_opt_out_points_to_the_key_it_needs(real):
     client, _listing_id = real
     reply = client.post("/api/opt-out", {"name": "Dorian Pellwick", "company": "Brightloom"})
     assert (reply.status, reply.json["error"]["code"]) == (503, "key_needed")
-    assert "MEDICI_SUPPRESSION_KEY" in reply.json["error"]["message"]
+    assert reply.json["error"]["message"] == f"{MAKE_KEY} Nothing was recorded."
+
+
+def test_a_lost_opt_out_key_is_never_answered_with_make_a_new_one(real, tmp_path):
+    client, _listing_id = real
+    with sqlite3.connect(tmp_path / "medici.db") as conn:
+        conn.execute("INSERT INTO suppressions VALUES ('0' || hex(randomblob(8)), '2026-12-01')")
+    conn.close()
+    message = _research(real).json["error"]["message"]
+    assert "put the lost opt-out key back" in message
+    assert "create" not in message
+
+
+def test_a_draft_points_to_the_key_it_needs(real, monkeypatch):
+    from medici.api.schemas import ApiError
+    from medici.api.stages import _model_client
+
+    with pytest.raises(ApiError) as refused:
+        _model_client()
+    assert (refused.value.status, refused.value.code) == (503, "model_not_set_up")
+    assert refused.value.message == f"The model is not set up. {ADD_KEY}"

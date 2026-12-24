@@ -6,6 +6,8 @@ from datetime import datetime
 
 import pytest
 
+from medici.api.demo import demo_stages
+
 pytestmark = pytest.mark.integration
 
 LISTING_KEYS = {
@@ -52,11 +54,13 @@ RESUME = {
     "skills": ["Python"],
     "projects": [],
 }
-FACTS = {
-    "employers": [{"name": "Oakmoss Labs", "title": "Developer intern", "start": "2025"}],
-    "schools": [{"name": "Fernhill College", "degree": "BSc", "start": "2023", "end": "2027"}],
-    "tools": ["Python"],
-    "projects": [],
+RESUME_KEYS = {
+    "education",
+    "experience",
+    "skills",
+    "projects",
+    "certificates",
+    "spoken_languages",
 }
 
 
@@ -198,7 +202,7 @@ def test_resume_draft_round_trip_and_pdf(client, fresh):
     path = f"/api/listings/{fresh}/drafts/resume"
     made = client.post(path)
     assert made.status == 201
-    assert set(made.json["draft"]["content"]) == {"education", "experience", "skills", "projects"}
+    assert set(made.json["draft"]["content"]) == RESUME_KEYS
     assert client.put(path, RESUME).status == 200
     stored = client.get(f"/api/listings/{fresh}").json["drafts"]["resume"]["content"]
     assert stored["experience"][0]["bullets"] == ["Built a tool"]
@@ -210,7 +214,6 @@ def test_resume_draft_round_trip_and_pdf(client, fresh):
 
 def test_warnings_say_which_item_they_concern(client, fresh):
     path = f"/api/listings/{fresh}/drafts/resume"
-    client.put("/api/facts", FACTS)
     entry = RESUME["experience"][0]
     odd = {
         **RESUME,
@@ -232,7 +235,6 @@ def test_warnings_say_which_item_they_concern(client, fresh):
 
 def test_unfinished_resume_entries_are_saved_as_typed(client, fresh):
     path = f"/api/listings/{fresh}/drafts/resume"
-    client.put("/api/facts", FACTS)
     unfinished = {
         **RESUME,
         "experience": [{"employer": "", "title": "", "dates": "", "location": "", "bullets": [""]}],
@@ -281,26 +283,6 @@ def test_pdf_without_a_draft_is_404(client, fresh):
     assert client.get(f"/api/listings/{fresh}/resume.pdf").status == 404
 
 
-def test_facts_round_trip(client):
-    assert client.put("/api/facts", FACTS).status == 200
-    got = client.get("/api/facts").json
-    assert set(got) == {"facts"}
-    assert got["facts"]["employers"][0]["name"] == "Oakmoss Labs"
-    assert got["facts"]["tools"] == ["Python"]
-
-
-def test_facts_name_what_is_missing(client):
-    reply = client.put("/api/facts", {**FACTS, "schools": [{"name": " ", "degree": "BSc"}]})
-    assert reply.status == 422
-    assert reply.json["error"]["fields"] == {"schools.0.name": "Enter a name"}
-
-
-def test_facts_with_an_unknown_field_say_so_plainly(client):
-    reply = client.put("/api/facts", {**FACTS, "skills": ["Python"]})
-    assert reply.status == 422
-    assert reply.json["error"]["message"] == "The facts form has a field Medici does not know."
-
-
 def test_refresh_payload(client):
     reply = client.post("/api/refresh")
     assert reply.status == 202
@@ -308,39 +290,51 @@ def test_refresh_payload(client):
     assert set(client.get("/api/refresh").json) == {"refresh"}
 
 
-CONTACT = {
-    "name": "Wren Talbot-Ashe",
-    "email": "wren@example.test",
-    "phone": "+1 555 0100",
-    "links": ["https://example.test/wren"],
-}
+def test_the_apps_resume_holds_everything_from_the_profile(client, fresh):
+    made = client.post(f"/api/listings/{fresh}/drafts/resume").json["draft"]
+    assert made["warnings"] == []
+    content = made["content"]
+    profile = client.get("/api/profile").json
+    school, project = content["education"][0], content["projects"][0]
+    assert school["awards"] == profile["education"][0]["awards"] != []
+    assert school["courses"] == profile["education"][0]["courses"] != []
+    assert project["link"] == profile["projects"][0]["link"] != ""
+    assert content["certificates"] == profile["skills"]["certificates"] != []
+    assert content["spoken_languages"] == profile["skills"]["spoken"] != []
 
 
-def test_contact_details_round_trip_and_head_the_pdf(client, fresh):
-    assert client.put("/api/facts", {**FACTS, "contact": CONTACT}).status == 200
-    assert client.get("/api/facts").json["facts"]["contact"] == CONTACT
+def test_edits_to_the_newer_fields_are_kept_and_checked(client, fresh):
     path = f"/api/listings/{fresh}/drafts/resume"
-    client.post(path)
-    client.put(path, RESUME)
-    pdf = client.get(f"/api/listings/{fresh}/resume.pdf")
-    assert pdf.status == 200
-    assert b"Wren Talbot-Ashe" in pdf.body
+    content = client.post(path).json["draft"]["content"]
+    content["education"][0]["awards"].append("Invented Medal")
+    content["certificates"].append("Forklift licence")
+    content["spoken_languages"].append("Klingon")
+    content["projects"][0]["link"] = "https://elsewhere.example.test"
+    warnings = client.put(path, content).json["warnings"]
+    assert [(w["section"], w["index"]) for w in warnings] == [
+        ("education", 0),
+        ("projects", 0),
+        ("certificates", 1),
+        ("spoken_languages", 2),
+    ]
+    stored = client.get(f"/api/listings/{fresh}").json["drafts"]["resume"]["content"]
+    assert stored == content
+    pdf = client.get(f"/api/listings/{fresh}/resume.pdf").body
+    for words in (b"Invented Medal", b"Forklift licence", b"Klingon", b"Rowan Ellery-Marsh"):
+        assert words in pdf
 
 
-def test_contact_details_name_what_is_wrong(client):
-    reply = client.put(
-        "/api/facts",
-        {**FACTS, "contact": {"email": "nope", "links": ["javascript:alert(1)"]}},
-    )
-    assert reply.status == 422
-    assert reply.json["error"]["fields"] == {
-        "contact.name": "Enter your name",
-        "contact.email": "Enter an address like name@example.com",
-        "contact.links": "Each link must start with https:// or http://",
-    }
+def test_a_resume_saved_before_the_newer_fields_still_opens(start, fresh):
+    stages = demo_stages(delay=0)
+    old = {**RESUME, "projects": [{"name": "Tidepool", "dates": "2026"}]}
+    stages.store.save_draft(None, 1, "resume", old)
+    client = start(stages)
+    draft = client.get("/api/listings/1").json["drafts"]["resume"]
+    assert draft["content"] == old
+    assert client.get("/api/listings/1/resume.pdf").status == 200
+    assert client.put("/api/listings/1/drafts/resume", old).status == 200
 
 
-def test_blank_contact_details_are_no_contact(client):
-    blank = {"name": " ", "email": "", "phone": "", "links": [""]}
-    assert client.put("/api/facts", {**FACTS, "contact": blank}).status == 200
-    assert "contact" not in client.get("/api/facts").json["facts"]
+def test_the_first_facts_form_is_gone(client):
+    for reply in (client.get("/api/facts"), client.put("/api/facts", {})):
+        assert (reply.status, reply.json["error"]["code"]) == (404, "not_found")

@@ -1,23 +1,34 @@
-"""Fake stages with invented companies and people, for `--demo` and the tests. Nothing is saved."""
+"""Fake stages with invented companies and people, for `--demo` and the tests.
+
+Everything is in memory and ends with the program. Nothing here contacts anyone or touches the
+user's own keys, files or database.
+"""
 
 from __future__ import annotations
 
 import re
+import sqlite3
 import threading
 import time
+import weakref
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from itertools import count
 from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlsplit
 
 from medici.api.schemas import RESUME_FIELDS
 from medici.api.stages import Stages
+from medici.drafts import NAME_PLACEHOLDER as NO_NAME
+from medici.drafts.email import SIGN_OFF
+from medici.listings.store import get_facts, init_listings, write_profile
 from medici.network import LOCAL_OWNER
 from medici.network.save import export_contacts, person_key
 from medici.posting.models import Posting
+from medici.profile import data as profile_data
 from medici.resume.prompt.generate import facts_to_resume_document
 from medici.resume.schema.facts import (
     EducationEntry,
@@ -26,7 +37,10 @@ from medici.resume.schema.facts import (
     ResumeDocument,
     UserFacts,
 )
+from medici.settings.keys import NAMES, OPT_OUTS, Key, KeyRefused
+from medici.settings.keystore import KeyStoreError
 from medici.store.contacts import StoredContact, expires_at_for
+from medici.store.db import init_schema
 
 LIFE = timedelta(days=14)
 
@@ -190,6 +204,13 @@ _ABOUT = (
     " language."
 )
 _FACTS = {
+    "contact": {
+        "name": "Rowan Ellery-Marsh",
+        "email": "rowan@example.test",
+        "phone": "+1 555 0142",
+        "city": "Guelph, ON",
+        "links": ["https://example.test/rowan"],
+    },
     "employers": [
         {
             "name": "Fernhill Public Library",
@@ -197,6 +218,7 @@ _FACTS = {
             "location": "Guelph, ON",
             "start": "May 2025",
             "end": "Aug 2025",
+            "kind": "internship",
             "bullets": [
                 "Rebuilt the events page in Python and Flask",
                 "Cut the time to post an event from 20 minutes to 5",
@@ -210,9 +232,15 @@ _FACTS = {
             "location": "Guelph, ON",
             "start": "Sep 2023",
             "end": "Apr 2027",
+            "expected": True,
+            "awards": ["Fernhill Entrance Award"],
+            "courses": ["Databases", "Operating Systems"],
         },
     ],
-    "tools": ["Python", "Flask", "SQL", "Git"],
+    "tools": ["Python", "SQL", "Flask", "Git"],
+    "tool_groups": {"languages": ["Python", "SQL"], "frameworks": ["Flask"], "tools": ["Git"]},
+    "certificates": ["Standard First Aid"],
+    "spoken_languages": ["English", "French"],
     "projects": [
         {
             "name": "Bus arrivals board",
@@ -220,6 +248,7 @@ _FACTS = {
             "end": "Mar 2026",
             "tools": ["Python", "SQL"],
             "bullets": ["Shows arrival times for 12 stops"],
+            "link": "https://example.test/bus-board",
         },
     ],
 }
@@ -278,12 +307,110 @@ def _people(listing: Listing) -> list[Person]:
     return out
 
 
+class DemoDatabase:
+    """The user's profile, in a real database that is only in this program's memory.
+
+    Each request opens its own connection, as in the app: a connection must stay on its thread.
+    The first one is kept open, because the database is gone once nobody has it open.
+    """
+
+    _numbers = count(1)
+
+    def __init__(self, facts: UserFacts | None) -> None:
+        self._address = f"file:/medici-demo-{next(self._numbers)}?vfs=memdb"
+        self._first = self._open()
+        weakref.finalize(self, self._first.close)
+        init_schema(self._first)
+        init_listings(self._first)
+        if facts is not None:
+            write_profile(self._first, facts, {})
+
+    def _open(self) -> sqlite3.Connection:
+        # Not checked: the first is opened on one thread and may be closed on another.
+        conn = sqlite3.connect(self._address, uri=True, timeout=20, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        conn = self._open()
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+
+DEMO_KEY = "demo-key"
+
+
+class DemoKeys:
+    """Stands in for `medici.settings.keys`. It never sees a real key, stored or in the terminal.
+
+    It takes one made-up key and refuses every other, so a real one pasted here by mistake is not
+    kept, and says so. No service is ever asked about a key.
+    """
+
+    names = NAMES
+    refused = KeyRefused
+    store_error = KeyStoreError
+
+    def __init__(self) -> None:
+        self._set = set(NAMES) - {"logos"}  # one is left to add, to try the page
+
+    def state(self, name: str, *, opt_outs_exist: bool = False) -> Key:
+        if name not in NAMES:
+            raise KeyRefused("unknown", "Medici has no key with this name.")
+        return Key(name, "set", "medici") if name in self._set else Key(name, "not_set", None)
+
+    def save(self, name: str, value: object) -> Key:
+        self._may_change(name)
+        if value != DEMO_KEY:
+            raise KeyRefused(
+                "invalid",
+                f"This is the demo: it keeps no real key, so nothing was saved. Type {DEMO_KEY} to"
+                " see what this page does.",
+            )
+        self._set.add(name)
+        return self.state(name)
+
+    def is_kept(self, name: str) -> bool:
+        return name in self._set
+
+    def create(self, name: str, *, opt_outs_exist: bool) -> Key:
+        if name == OPT_OUTS:
+            raise KeyRefused("already_set", "There is already an opt-out key.")
+        self.state(name)
+        raise KeyRefused("fixed", "This key comes from the service. Medici cannot make one.")
+
+    def delete(self, name: str) -> Key:
+        self._may_change(name)
+        self._set.discard(name)
+        return self.state(name)
+
+    def test(self, name: str) -> str:
+        self._may_change(name)
+        raise KeyRefused(
+            "demo",
+            "This is the demo: it keeps no keys and asks no service, so nothing was tested. Open"
+            " Medici without --demo to use your own.",
+        )
+
+    def has_opt_outs(self, _conn: Any) -> bool:
+        return False
+
+    def _may_change(self, name: str) -> None:
+        self.state(name)
+        if name == OPT_OUTS:
+            raise KeyRefused("fixed", "The opt-out key cannot be changed here.")
+
+
 class DemoStore:
-    """The functions of `medici.listings.store`, in memory. The connection is not used."""
+    """The functions of `medici.listings.store`, in memory. The connection is for facts only."""
 
     RawListing = RawListing
+    get_facts = staticmethod(get_facts)
 
-    def __init__(self, now: datetime, *, with_facts: bool) -> None:
+    def __init__(self, now: datetime) -> None:
         self._lock = threading.RLock()
         self._listings: dict[int, Listing] = {}
         self._people: dict[int, list[Person]] = {}
@@ -291,7 +418,6 @@ class DemoStore:
         self._opted_out: set[str] = set()
         self._saved: list[StoredContact] = []
         self._next_id = 0
-        self._facts = UserFacts.from_dict(_FACTS) if with_facts else None
         for job in _JOBS:
             self.add_listings(None, [_raw(job, now)], now=now - timedelta(days=job[6], hours=1))
         second = self._listings[2]
@@ -357,12 +483,6 @@ class DemoStore:
     def get_draft(self, _conn: Any, listing_id: int, kind: str) -> dict[str, Any] | None:
         with self._lock:
             return self._drafts.get((listing_id, kind))
-
-    def save_facts(self, _conn: Any, facts: UserFacts) -> None:
-        self._facts = facts
-
-    def get_facts(self, _conn: Any) -> UserFacts | None:
-        return self._facts
 
     def opt_out(self, _conn: Any, person: Person, _company: str) -> None:
         with self._lock:
@@ -439,6 +559,51 @@ class DemoSaved:
         return export_contacts((row for row, _stale in self.list(conn, now=now)), now=now)
 
 
+class DemoData:
+    """`medici.profile.data` for the demo: the facts are in its database, the rest in its store."""
+
+    delete_facts = staticmethod(profile_data.delete_facts)
+
+    def __init__(self, store: DemoStore) -> None:
+        self._store, self._saved = store, DemoSaved(store)
+
+    def counts(self, conn: Any, *, now: datetime) -> dict[str, int]:
+        return {
+            "facts": profile_data.counts(conn, now=now)["facts"],
+            "drafts": len(self._drafts(now)),
+            "saved_people": len(self._saved.list(conn, now=now)),
+            "opt_outs": len(self._store._opted_out),
+        }
+
+    def export(self, conn: Any, *, now: datetime) -> dict[str, Any]:
+        return {
+            **profile_data.export(conn, now=now),
+            "drafts": self._drafts(now),
+            "saved_people": self._saved.export(conn, now=now)["contacts"],
+        }
+
+    def delete_everything(self, conn: Any) -> None:
+        profile_data.delete_everything(conn)
+        with self._store._lock:
+            self._store._drafts.clear()
+            self._store._saved = []
+
+    def _drafts(self, now: datetime) -> list[dict[str, Any]]:
+        with self._store._lock:
+            held = sorted(self._store._drafts.items())
+        return [
+            {
+                "company": role.raw.company,
+                "title": role.raw.title,
+                "url": role.raw.url,
+                "kind": kind,
+                "content": {k: v for k, v in content.items() if k != "person_id"},
+            }
+            for (listing_id, kind), content in held
+            if (role := self._store.get_listing(None, listing_id, now=now))
+        ]
+
+
 def _fold(text: str | None) -> str:
     return " ".join((text or "").split()).casefold()
 
@@ -497,12 +662,13 @@ def _document(data: dict[str, Any]) -> ResumeDocument:
         )
         for section, kind in entry.items()
     }
-    return ResumeDocument(skills=tuple(data.get("skills", [])), **sections)
+    lists = ("skills", "certificates", "spoken_languages")
+    return ResumeDocument(**{key: tuple(data.get(key, [])) for key in lists}, **sections)
 
 
 def _check_edits(doc: ResumeDocument, facts: UserFacts) -> list[str]:
     """A rough stand-in for `check_edits`, with its "Experience 2, bullet 1: ..." places."""
-    known = " ".join(str(value) for value in facts.to_dict().values()).casefold()
+    known = " ".join(map(str, facts.to_dict(with_contact=True).values())).casefold()
     warnings: list[str] = []
 
     def check(place: str, text: str | None) -> None:
@@ -517,15 +683,24 @@ def _check_edits(doc: ResumeDocument, facts: UserFacts) -> list[str]:
 
     for n, school in enumerate(doc.education, 1):
         check(f"Education {n}, school", school.school)
+        for m, award in enumerate(school.awards, 1):
+            check(f"Education {n}, award {m}", award)
+        for m, course in enumerate(school.courses, 1):
+            check(f"Education {n}, course {m}", course)
     for n, job in enumerate(doc.experience, 1):
         check(f"Experience {n}, employer", job.employer)
         check(f"Experience {n}, title", job.title)
         bullets(f"Experience {n}", job.bullets)
     for n, project in enumerate(doc.projects, 1):
         check(f"Project {n}, name", project.name)
+        check(f"Project {n}, link", project.link)
         bullets(f"Project {n}", project.bullets)
     for n, skill in enumerate(doc.skills, 1):
         check(f"Skill {n}", skill)
+    for n, certificate in enumerate(doc.certificates, 1):
+        check(f"Certificate {n}", certificate)
+    for n, language in enumerate(doc.spoken_languages, 1):
+        check(f"Spoken language {n}", language)
     return warnings
 
 
@@ -541,16 +716,22 @@ def _demo_pdf(doc: ResumeDocument, contact: Any = None) -> bytes:
         reach = [contact.phone, contact.email, *contact.links]
         if any(reach):
             lines.append((10, " | ".join(part for part in reach if part)))
-    data = doc.to_dict()
+    data = doc.to_dict(complete=True)
     for section in RESUME_FIELDS:
         if data[section]:
             lines.append((14, section.capitalize()))
         for entry in data[section]:
             head = [str(value) for value in entry.values() if isinstance(value, str)]
             lines.append((10, " | ".join(head)))
-            lines += [(10, f"   -  {bullet}") for bullet in entry.get("bullets", [])]
-    if doc.skills:
-        lines += [(14, "Skills"), (10, ", ".join(doc.skills))]
+            extras = [", ".join(entry[key]) for key in ("awards", "courses") if key in entry]
+            lines += [(10, f"   -  {line}") for line in (*extras, *entry.get("bullets", []))]
+    for title, items in (
+        ("Skills", doc.skills),
+        ("Certificates", doc.certificates),
+        ("Spoken languages", doc.spoken_languages),
+    ):
+        if items:
+            lines += [(14, title), (10, ", ".join(items))]
     if len(lines) > 44:
         raise PageLimitError("the demo resume is longer than one page")
     drawn, y = [], 740
@@ -577,11 +758,16 @@ def _demo_pdf(doc: ResumeDocument, contact: Any = None) -> bytes:
     return out + end % (len(objects) + 1, start)
 
 
-def _draft_email(posting: Posting, name: str, _role: str, facts: UserFacts) -> Any:
+def _draft_email(
+    posting: Posting, name: str, _role: str, facts: UserFacts, sign_off: str = ""
+) -> Any:
     lines = [f"Hi {name.split()[0]},", f"I am applying for the {posting.title} role."]
     if facts.projects:
-        lines.append(f"I recently built {facts.projects[0].name} with {facts.tools[0]}.")
+        project = facts.projects[0]
+        tools = f" with {project.tools[0]}" if project.tools else ""
+        lines.append(f"I recently built {project.name}{tools}.")
     lines += ["Could I ask you one question about the team?", "Thank you for your time."]
+    lines.append(f"{sign_off or SIGN_OFF}\n{(facts.contact and facts.contact.name) or NO_NAME}")
     return SimpleNamespace(
         subject=f"Question about the {posting.title} role", body="\n\n".join(lines)
     )
@@ -590,11 +776,8 @@ def _draft_email(posting: Posting, name: str, _role: str, facts: UserFacts) -> A
 def demo_stages(*, delay: float = 1.5, with_facts: bool = True) -> Stages:
     """`delay` stands in for the time real research, drafting and refreshing take."""
     now = datetime.now(UTC)
-    store = DemoStore(now, with_facts=with_facts)
-
-    @contextmanager
-    def connect() -> Iterator[None]:
-        yield None
+    store = DemoStore(now)
+    database = DemoDatabase(UserFacts.from_dict(_FACTS) if with_facts else None)
 
     def research(conn: Any, listing_id: int, *, now: datetime) -> list[Person]:
         time.sleep(delay)
@@ -602,16 +785,20 @@ def demo_stages(*, delay: float = 1.5, with_facts: bool = True) -> Stages:
         store.save_people(conn, listing_id, _people(listing), now=now)
         return store.list_people(conn, listing_id, now=now)
 
-    def draft_email(posting: Posting, name: str, role: str, facts: UserFacts) -> Any:
+    def draft_email(
+        posting: Posting, name: str, role: str, facts: UserFacts, *, sign_off: str = ""
+    ) -> Any:
         time.sleep(delay)
-        return _draft_email(posting, name, role, facts)
+        return _draft_email(posting, name, role, facts, sign_off)
 
     def draft_resume(facts: UserFacts, _posting: str) -> ResumeDocument:
         time.sleep(delay)
         return facts_to_resume_document(facts)
 
     return Stages(
-        connect=connect,
+        demo=True,
+        connect=database.connect,
+        keys=DemoKeys(),
         store=store,
         research=research,
         draft_email=draft_email,
@@ -627,4 +814,5 @@ def demo_stages(*, delay: float = 1.5, with_facts: bool = True) -> Stages:
         opt_out=store.opt_out,
         opt_out_request=store.opt_out_request,
         saved=DemoSaved(store),
+        data=DemoData(store),
     )

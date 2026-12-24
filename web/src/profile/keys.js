@@ -316,17 +316,7 @@ export function mount(element, { api }) {
       if (open) draw(keys);
     } catch (problem) {
       if (!open) return;
-      element.replaceChildren(
-        heading(),
-        problem.code === "not_available"
-          ? h(
-              "div",
-              { class: "notice" },
-              h("p", {}, problem.message),
-              h("p", {}, "In the demo this is on purpose: it never touches your real keys."),
-            )
-          : failed(problem.message, load),
-      );
+      element.replaceChildren(heading(), failed(problem.message, load));
     }
   }
 

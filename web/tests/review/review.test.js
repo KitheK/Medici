@@ -267,26 +267,26 @@ function memoryMarks() {
   return createMarks({ getItem: (key) => data[key] ?? null, setItem: (key, value) => (data[key] = value) });
 }
 
-test("the skills panel counts the posting's skills against your facts, and links to them", async () => {
+test("the skills panel counts the posting's skills against your profile, and links to them", async () => {
   const { api } = fakeApi({
     listing: detail({
       listing: { ...listing(), description: "You will use Python, SQL and Docker every day." },
     }),
   });
-  mount(api, { loadFacts: async () => ({ tools: ["Python", "SQL"] }), marks: memoryMarks() });
+  mount(api, { loadProfile: async () => ({ skills: { languages: ["Python", "SQL"] }, projects: [] }), marks: memoryMarks() });
   await settle();
   const words = text(root);
-  assert.match(words, /2 of 3 skills named in the posting are in your facts/);
-  assert.match(words, /Matched in your facts Python SQL Missing from your facts Docker/);
-  assert.equal(button(root, "Your facts").getAttribute("href"), "#/facts");
+  assert.match(words, /2 of 3 skills named in the posting are in your profile/);
+  assert.match(words, /Matched in your profile Python SQL Missing from your profile Docker/);
+  assert.equal(button(root, "Your skills").getAttribute("href"), "#/profile/skills");
   assert.doesNotMatch(words, /%/);
 });
 
-test("without your facts, the panel asks for them instead of guessing", async () => {
+test("without your skills, the panel asks for them instead of guessing", async () => {
   const { api } = fakeApi({ listing: detail() });
   mount(api, { marks: memoryMarks() });
   await settle();
-  assert.match(text(root), /Add your skills on Your facts/);
+  assert.match(text(root), /Add your skills to your profile/);
 });
 
 test("the stage bar can save the role beside the stage picker", async () => {

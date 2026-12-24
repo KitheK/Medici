@@ -50,9 +50,9 @@ def test_localhost_name_works(client):
 )
 def test_other_origins_are_refused(client, origin):
     assert client.get("/api/listings", Origin=origin).status == 403
-    before = client.get("/api/facts").json
-    assert client.put("/api/facts", {}, Origin=origin).status == 403
-    assert client.get("/api/facts").json == before
+    before = client.get("/api/profile").json
+    assert client.put("/api/profile/about", {}, Origin=origin).status == 403
+    assert client.get("/api/profile").json == before
 
 
 @pytest.mark.parametrize("site", ["cross-site", "same-site"])
@@ -78,14 +78,14 @@ def test_writes_need_json(client, kind):
 @pytest.mark.parametrize("body", [b"", b"{", b"\xff", b"[" * 100_000, b"[]", b'{"a": NaN}'])
 def test_bad_json_is_a_clear_400_or_422(client, body):
     headers = {"Content-Type": "application/json", "Origin": client.origin}
-    reply = client.raw("PUT", "/api/facts", body, headers)
+    reply = client.raw("PUT", "/api/profile/about", body, headers)
     assert reply.status in {400, 422}
     assert "error" in reply.json
 
 
 def test_large_bodies_are_refused(client):
     headers = {"Content-Type": "application/json", "Origin": client.origin}
-    assert client.raw("PUT", "/api/facts", b" " * 400_000, headers).status == 413
+    assert client.raw("PUT", "/api/profile/about", b" " * 400_000, headers).status == 413
 
 
 def _status_of(port: int, request: bytes) -> int:

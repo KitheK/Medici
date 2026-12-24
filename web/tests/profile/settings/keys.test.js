@@ -255,11 +255,7 @@ test("each card says what works without the key, and where to get one", async ()
   assert.ok(links.some((href) => href.startsWith("https://www.logo.dev")));
 });
 
-test("the demo says why there are no keys, and a real failure can be tried again", async () => {
-  await open([], {
-    keys: new Problem("Adding keys here is not available yet.", { code: "not_available" }),
-  });
-  assert.match(text(root), /never touches your real keys/);
+test("keys that cannot be listed can be asked for again", async () => {
   await open([], { keys: new Problem("Medici is not running.", { code: "offline" }) });
   assert.ok(button(root, "Try again"));
 });

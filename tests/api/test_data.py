@@ -226,9 +226,9 @@ def test_what_to_delete_must_be_said(full, body):
 
 @pytest.mark.privacy
 def test_without_a_key_store_no_real_file_is_counted_or_deleted(full, start, stages, tmp_path):
-    """The demo has none, and must never touch the keys and logos of whoever runs it."""
-    demo = start(replace(stages, keys=None))
-    assert demo.get("/api/data").json["keys"] == 0
-    assert remove(demo, "everything").status == 200
+    """Without one, the keys and logos of whoever runs Medici are never touched."""
+    bare = start(replace(stages, keys=None))
+    assert bare.get("/api/data").json["keys"] == 0
+    assert remove(bare, "everything").status == 200
     assert keys.stored("anthropic") == VALUES["anthropic"]
     assert logos_in(tmp_path)

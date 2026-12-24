@@ -122,3 +122,14 @@ test("server text is shown as text", async () => {
   assert.match(text(root), /<b>Bold<\/b>/);
   assert.equal(all(root, "b").length, 0);
 });
+
+test("closing the screen gives back the memory of the exported file", async () => {
+  let given = 0;
+  const { api } = fakeApi({ saved: { saved: [tobias] }, exportSaved: { contacts: [] } });
+  const screen = mountSaved(root, { api, now: () => NOW, download: () => () => (given += 1) });
+  await settle();
+  await click(root, "Export");
+  assert.equal(given, 0);
+  screen.destroy();
+  assert.equal(given, 1);
+});

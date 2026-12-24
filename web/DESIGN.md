@@ -8,12 +8,17 @@ unverified, no third-party fetches) override anything here.
 - `index.html`: the top bar (brand, tagline, pill navigation with icons, "Saved locally" chip with
   shield icon, theme toggle with sun or moon), then `.workspace`. That holds the role list in
   `aside#rail` and the open screen in `main#main`.
-- `src/app/main.js` routes by `location.hash` to `#/listing/N`, `#/applications`, `#/profile/NAME`, `#/facts`,
-  `#/privacy`, `#/add` and `#/` (home workspace on desktop).
+- `src/app/main.js` routes by `location.hash` to `#/listing/N`, `#/applications`, `#/profile/NAME`,
+  `#/privacy`, `#/add` and `#/` (home workspace on desktop). `#/facts` is an old address for the profile.
 - The page itself scrolls, so the wheel works over the screen, the margins and the top bar. The role
   list stays beside it, scrolls when the pointer is over it, and at its end hands the wheel on.
 - At 56rem and narrower it's one column: `body.at-home` shows the list, `body.at-page` the screen.
-  The home dashboard in `main` is desktop-only; phones land on the role rail.
+  The home dashboard in `main` is desktop-only; phones land on the role rail. Going back from a role
+  returns to the same place in the list.
+- "Use my preferences" above the role list applies places, remote work, and words to show or hide. The
+  list always says how many roles that leaves out, beside a button that shows them all.
+- The theme is changed only through `src/app/theme.js`, by the top button and by Preferences. The top
+  button counts for this browser. A theme saved in Preferences applies when the app opens.
 - The role page (`src/review/review.js`) has:
   - a header band (`.listing-head`) with the counts on the right (`.tally`);
   - two `.lanes`: people on one side; skills, drafts and the description on the other;
@@ -32,7 +37,7 @@ Tokens are in `styles/app.css` under `[data-theme="light"]` and `[data-theme="da
 - Don't add a fourth signal colour. Don't use colour alone: every signal also has a word.
 
 ## Numbers
-- Every number shown is a count: skills named in both the posting and Your facts, people found,
+- Every number shown is a count: skills named in both the posting and the profile, people found,
   days left.
 - No percentages, scores or predictions of anyone's chances (see `src/app/skills.js` and
   `overlap()` in `src/review/review.js`).
@@ -109,3 +114,5 @@ Reusable patterns keep screens feeling like one product:
 - Then `python3 -m medici.api --demo` in the browser:
   - desktop at 1440 px, light and dark;
   - phone at 375 px, with no sideways scrolling.
+- `tests/e2e/test_browser_app.py` drives the app in Chromium. CI skips it, because Playwright is not
+  installed there: run it yourself after changing the frame, scrolling, keys or research.

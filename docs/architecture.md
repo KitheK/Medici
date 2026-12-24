@@ -8,8 +8,9 @@ posting text ──► src/medici/posting ─┐
                                      ├─► src/medici/crawl ─► contacts ─► scoring ─► api ─► web/
 company domain ─► src/medici/fetch ──┘        (E3-1)         (E2-4)      (E3-2)    (E7-1)
                                                    └─► email (E4-1, E4-2) ─────────────┘
-user facts ─► resume/schema ─► resume/prompt ─► resume/render ─► resume/compile ─► web/src/resume
+profile ─► resume/schema ─► resume/prompt ─► resume/render ─► resume/compile ─► web/src/resume
                 (E5-1)           (E5-2)           (E5-3)           (E5-4)            (E5-5)
+profile (E15-5, E15-8, E15-9): facts, preferences, download, deletion · settings (E15-3): keys · logos (E15-4)
 store (E2-5) · optout (E3-4) · network (E6-x) · logging (E3-3) · batch (E9-x) · agent (E9-2)
 ```
 

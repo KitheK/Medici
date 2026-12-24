@@ -6,8 +6,8 @@ feature is whether it can be done honestly with the data Medici already has.
 
 | Feature | Jobright | Simplify | In Medici |
 | --- | --- | --- | --- |
-| Fit for a job | "Match Score" from experience, skills, seniority, industry and years; the skills part shows where the background aligns and where a gap may be | Roles "matched to your experience" | **Taken, as a count.** "3 of 5 skills named in the posting are in your facts", with the matched and missing skills listed. No percentage and no prediction: only words found in the posting and in Your facts. |
-| Keyword gap | Orion lists "Potential Gaps" | Copilot shows keywords missing from the resume | **Taken.** Skills the posting names that your facts do not, with a link to Your facts. Medici never adds them for you. |
+| Fit for a job | "Match Score" from experience, skills, seniority, industry and years; the skills part shows where the background aligns and where a gap may be | Roles "matched to your experience" | **Taken, as a count.** "3 of 5 skills named in the posting are in your facts", with the matched and missing skills listed. No percentage and no prediction: only words found in the posting and in the profile. |
+| Keyword gap | Orion lists "Potential Gaps" | Copilot shows keywords missing from the resume | **Taken.** Skills the posting names that your facts do not, with a link to your profile. Medici never adds them for you. |
 | Save a job | Like icon | Bookmark from 50+ boards | Already there (the star). |
 | Application tracker | Applied, Interviewing, Offer Received, Rejected, Archived; outside jobs can be added | Free tracker | **Taken.** An Applications page with Applied, Interviewing, Offer and Closed. Like every mark, it holds listing numbers only and leaves with the listing after 14 days. |
 | Filters | Location, remote, job type, salary, experience level | Location, job type, experience level, category | **Partly taken.** Added "Posted within" and "Ending soon" order to the existing place, source and contacts filters. Salary and level are not in the sources Medici reads. |

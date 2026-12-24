@@ -8,8 +8,6 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
 
-from medici.resume.schema.facts import EMAIL_SHAPE, MAX_CONTACT_LINKS, PHONE_SHAPE
-
 MAX_TEXT = 20_000
 MAX_ITEMS = 100
 MAX_LISTING_TEXT = 60_000
@@ -17,15 +15,11 @@ MAX_LISTING_TEXT = 60_000
 # section: (text fields, list-of-text fields)
 Spec = tuple[tuple[str, ...], tuple[str, ...]]
 RESUME_FIELDS: dict[str, Spec] = {
-    "education": (("school", "degree", "dates", "location"), ()),
+    "education": (("school", "degree", "dates", "location"), ("awards", "courses")),
     "experience": (("employer", "title", "dates", "location"), ("bullets",)),
-    "projects": (("name", "dates"), ("tools", "bullets")),
+    "projects": (("name", "dates", "link"), ("tools", "bullets")),
 }
-FACT_FIELDS: dict[str, Spec] = {
-    "employers": (("name", "title", "location", "start", "end"), ("bullets",)),
-    "schools": (("name", "degree", "location", "start", "end"), ()),
-    "projects": (("name", "start", "end"), ("tools", "bullets")),
-}
+RESUME_LISTS = ("skills", "certificates", "spoken_languages")
 
 
 class ApiError(Exception):
@@ -219,75 +213,20 @@ def parse_email_draft(data: Any) -> dict[str, Any]:
 
 
 def parse_resume_draft(data: Any) -> dict[str, Any]:
-    """Check the shape only. Unfinished entries are kept, so typed text is never lost."""
+    """Check the shape only. Unfinished entries are kept, so typed text is never lost.
+
+    A resume saved before awards, courses, certificates, languages and links existed has none.
+    """
     body = _object(data, "The resume")
-    _known_keys(body, (*RESUME_FIELDS, "skills"), "The resume")
+    _known_keys(body, (*RESUME_FIELDS, *RESUME_LISTS), "The resume")
     for section in ("education", "experience", "skills"):
         if section not in body:
             raise _invalid(f"The resume needs {section}.")
     out: dict[str, Any] = {
         section: _entries(body, section, spec) for section, spec in RESUME_FIELDS.items()
     }
-    out["skills"] = _texts(body["skills"], "skills")
-    return out
-
-
-def parse_facts(data: Any) -> dict[str, Any]:
-    body = _object(data, "The facts form")
-    _known_keys(body, (*FACT_FIELDS, "tools", "contact"), "The facts form")
-    out: dict[str, Any] = {
-        section: _entries(body, section, spec) for section, spec in FACT_FIELDS.items()
-    }
-    fields = {
-        f"{section}.{index}.name": "Enter a name"
-        for section in FACT_FIELDS
-        for index, entry in enumerate(out[section])
-        if not entry["name"].strip()
-    }
-    if fields:
-        raise _invalid("Some items need a name.", fields)
-    for section in FACT_FIELDS:
-        for entry in out[section]:
-            for key in ("tools", "bullets"):
-                if key in entry:
-                    entry[key] = [text.strip() for text in entry[key] if text.strip()]
-    out["tools"] = [tool.strip() for tool in _texts(body.get("tools"), "tools") if tool.strip()]
-    contact = _contact(body.get("contact"))
-    if contact:
-        out["contact"] = contact
-    return out
-
-
-CONTACT_FIELDS = ("name", "email", "phone")
-
-
-def _contact(raw: Any) -> dict[str, Any] | None:
-    """Your name and details for the resume heading. Blank means none."""
-    if raw is None:
-        return None
-    body = _object(raw, "Your contact details")
-    _known_keys(body, (*CONTACT_FIELDS, "links"), "Your contact details")
-    out: dict[str, Any] = {
-        key: _text(body.get(key), f"Your {key}", 200).strip() for key in CONTACT_FIELDS
-    }
-    links = [link.strip() for link in _texts(body.get("links"), "links") if link.strip()]
-    if not any(out.values()) and not links:
-        return None
-    fields: dict[str, str] = {}
-    if not out["name"]:
-        fields["contact.name"] = "Enter your name"
-    if out["email"] and not EMAIL_SHAPE.match(out["email"]):
-        fields["contact.email"] = "Enter an address like name@example.com"
-    if out["phone"] and not PHONE_SHAPE.match(out["phone"]):
-        fields["contact.phone"] = "Use only digits, spaces and + ( ) . -"
-    if len(links) > MAX_CONTACT_LINKS:
-        fields["contact.links"] = f"Up to {MAX_CONTACT_LINKS} links"
-    elif any(web_url(link) is None for link in links):
-        fields["contact.links"] = "Each link must start with https:// or http://"
-    if fields:
-        raise _invalid("Some contact details need fixing.", fields)
-    out["links"] = links
-    return {key: value for key, value in out.items() if value}
+    names = {key: key.replace("_", " ") for key in RESUME_LISTS}
+    return out | {key: _texts(body.get(key), name) for key, name in names.items()}
 
 
 def parse_pasted_job(data: Any) -> dict[str, Any]:
