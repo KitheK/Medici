@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
@@ -214,6 +215,107 @@ def test_the_first_facts_form_still_works_beside_it(real):
     assert after["preferences"] == SECTIONS["preferences"]
 
 
-def test_the_preview_waits_for_its_own_issue(real):
-    for reply in (real.get("/api/profile/preview.pdf"),):
-        assert (reply.status, reply.json["error"]["code"]) == (503, "not_available")
+# --- the preview -------------------------------------------------------------------------------
+
+PREVIEW = "/api/profile/preview.pdf"
+
+
+@pytest.fixture
+def compiled(monkeypatch):
+    """The LaTeX that would be compiled. An error put in `fail` is raised in place of a PDF."""
+    from medici.resume.edit import edit
+
+    made = SimpleNamespace(tex=[], fail=None)
+
+    def compile_pdf(tex):
+        made.tex.append(tex)
+        if made.fail:
+            raise made.fail
+        return b"%PDF-1.4 invented"
+
+    monkeypatch.setattr(edit, "compile_pdf", compile_pdf)
+    return made
+
+
+@pytest.fixture
+def no_model(monkeypatch):
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("the preview asked a model")
+
+    monkeypatch.setattr("medici.model.config.client_from_env", refuse)
+    monkeypatch.setattr("medici.model.anthropic_client.default_post_json", refuse)
+
+
+def test_the_preview_is_the_facts_as_entered_and_asks_no_model(real, compiled, no_model):
+    fill(real)
+    reply = real.get(PREVIEW)
+    assert (reply.status, reply.headers["content-type"]) == (200, "application/pdf")
+    tex = compiled.tex[0]
+    for text in (
+        "Wren Talbot-Ashe",
+        "wren@example.test",
+        "Marrowgate",
+        "Fernhill College",
+        "Sep 2024 -- Expected May 2028",
+        "Larkspur Scholarship 2025",
+        "Compilers",
+        "May 2026 -- Present",
+        "Built a Python job that checks invoices",
+        "code.example.test/tidepool",
+        "Wrote a small queue in Go",
+        "Soldering",
+        "Quillmark Cloud Practitioner",
+        "Welsh",
+    ):
+        assert text in tex, text
+    assert "Quillhaven" not in tex  # a preference
+
+
+def test_a_preview_without_enough_facts_says_what_is_missing(real, compiled):
+    reply = real.get(PREVIEW)
+    assert (reply.status, reply.json["error"]["code"]) == (409, "facts_needed")
+    assert reply.json["error"]["problems"] == [
+        "Enter your name",
+        "Enter an email or a phone number",
+        "Add a school",
+        "Add a job or a project, with at least one point",
+    ]
+    assert compiled.tex == []
+
+
+def test_a_preview_longer_than_a_page_says_so_and_cuts_nothing(real, compiled):
+    from medici.resume.compile import PageLimitError
+
+    fill(real)
+    compiled.fail = PageLimitError("too long")
+    reply = real.get(PREVIEW)
+    assert (reply.status, reply.json["error"]["code"]) == (422, "too_long")
+    assert "longer than one page" in reply.json["error"]["message"]
+
+
+def test_far_too_many_facts_are_never_compiled(real, compiled):
+    fill(real)
+    skills = {**section("skills"), "other": ["x" * 19_000 + str(n) for n in range(10)]}
+    put(real, "skills", skills, real.get("/api/profile").json["version"])
+    reply = real.get(PREVIEW)
+    assert (reply.status, reply.json["error"]["code"]) == (422, "too_long")
+    assert compiled.tex == []
+
+
+def test_without_latex_the_preview_says_what_to_install(real, monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    fill(real)
+    error = real.get(PREVIEW)
+    assert (error.status, error.json["error"]["code"]) == (503, "no_latex")
+    assert "MiKTeX or TeX Live" in error.json["error"]["message"]
+
+
+def test_a_resume_that_does_not_compile_says_so(real, compiled, monkeypatch):
+    from medici.resume.compile import CompileError
+
+    fill(real)
+    monkeypatch.setattr("medici.profile.preview.latex_is_missing", lambda: False)
+    compiled.fail = CompileError("compiling the resume passed the time limit")
+    reply = real.get(PREVIEW)
+    assert (reply.status, reply.json["error"]["code"]) == (422, "pdf_failed")
+    assert reply.json["error"]["message"] == "Compiling the resume passed the time limit."

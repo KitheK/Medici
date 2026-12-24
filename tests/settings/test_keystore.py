@@ -31,6 +31,16 @@ def test_a_key_is_kept_replaced_and_removed(store):
     assert store.read("logos") is None
 
 
+@pytest.mark.privacy
+def test_removing_a_key_also_removes_a_copy_left_by_a_crash(store, tmp_path):
+    store.write("logos", SECRET)
+    store.create("opt_outs", "another-value")
+    (tmp_path / "keys" / ".new-half").write_text(SECRET)
+    store.delete("logos")
+    assert [path.name for path in (tmp_path / "keys").iterdir()] == ["opt_outs.key"]
+    assert (store.has("logos"), store.has("opt_outs")) == (False, True)
+
+
 def test_create_never_replaces_and_leaves_no_other_file(store, tmp_path):
     assert store.create("opt_outs", SECRET) is True
     assert store.create("opt_outs", "another-value") is False
