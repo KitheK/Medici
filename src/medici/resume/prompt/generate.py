@@ -63,8 +63,14 @@ def facts_to_resume_document(facts: UserFacts) -> ResumeDocument:
 
 def _with_links(doc: ResumeDocument, facts: UserFacts) -> ResumeDocument:
     """Add the user's own project links. The model is never given one, so it cannot write them."""
-    links = {project.name: project.link for project in facts.projects if project.link}
-    return replace(doc, projects=tuple(replace(p, link=links.get(p.name)) for p in doc.projects))
+
+    def link(entry: ProjectEntry) -> str | None:
+        same = [project for project in facts.projects if project.name == entry.name]
+        if len(same) > 1:  # two projects with one name: only the dates tell them apart
+            same = [p for p in same if format_dates(p.start, p.end) == entry.dates]
+        return same[0].link if len(same) == 1 else None
+
+    return replace(doc, projects=tuple(replace(p, link=link(p)) for p in doc.projects))
 
 
 def generate_resume(

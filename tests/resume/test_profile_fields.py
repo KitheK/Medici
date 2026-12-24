@@ -129,6 +129,14 @@ def test_the_link_is_added_after_the_model_and_only_from_the_facts():
     assert "code.example.test" not in client.prompts[0]
 
 
+def test_a_project_never_gets_the_link_of_another_with_the_same_name():
+    second = replace(FACTS.projects[0], start="2026", link=None)
+    facts = replace(FACTS, projects=(FACTS.projects[0], second))
+    answer = facts_to_resume_document(replace(FACTS, projects=(second,))).to_dict()
+    doc = generate_resume(facts, FakeModelClient(responses=[answer]))
+    assert [p.link for p in doc.projects] == [None]
+
+
 def test_the_new_fields_are_printed_and_escaped():
     facts = replace(FACTS, certificates=(r"50% \input{evil} & more",))
     tex = render_resume(facts_to_resume_document(facts), contact=facts.contact)
