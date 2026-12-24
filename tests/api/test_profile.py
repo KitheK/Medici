@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from dataclasses import replace
 
 import pytest
 
 from medici.api.stages import load_stages
+from medici.listings.models import ListingPerson
+from medici.listings.store import save_people
+from medici.model.fake import FakeModelClient
 from tests.profile.profile_samples import SECTIONS, section
 
 pytestmark = pytest.mark.integration
@@ -102,6 +106,49 @@ def test_a_refused_value_names_the_field(real):
     assert reply.json["error"]["fields"] == {"about.links": "Up to 3 links"}
 
 
+def test_an_email_ends_the_way_the_user_chose(start, tmp_path, monkeypatch):
+    model = FakeModelClient([{"subject": "Question", "message": "May I ask about the team?"}] * 2)
+    monkeypatch.setattr("medici.api.stages._model_client", lambda: model)
+    monkeypatch.setattr("medici.drafts.email.check_draft", lambda *_a, **_k: [])
+    stages = replace(load_stages(tmp_path / "medici.db"), refresh=None, research=_one_person)
+    client = start(stages)
+    fill(client)
+    job = {"company": "Brightloom", "title": "Intern", "url": "https://jobs.example.test/1"}
+    listing = client.post("/api/listings", job).json["listing"]["id"]
+    person = client.post(f"/api/listings/{listing}/research").json["people"][0]
+    path = f"/api/listings/{listing}/drafts/email"
+
+    def ending():
+        reply = client.post(path, {"person_id": person["id"], "replace": True})
+        return reply.json["draft"]["content"]["body"].split("\n\n")[-1]
+
+    name = SECTIONS["about"]["name"]
+    assert ending() == f"{SECTIONS['preferences']['sign_off']}\n{name}"
+    version = client.get("/api/profile").json["version"]
+    put(client, "preferences", {**section("preferences"), "sign_off": ""}, version)
+    assert ending() == f"Thanks,\n{name}"
+    prompts = json.dumps(model.prompts)
+    assert name not in prompts and SECTIONS["preferences"]["sign_off"] not in prompts
+
+
+def _one_person(conn, listing_id, *, now):
+    person = ListingPerson(
+        id=None,
+        name="Dorian Pellwick",
+        role_text="Campus recruiter",
+        label="recruiter",
+        confidence="high",
+        source_url="https://brightloom.example.test/team",
+        excerpt="Dorian Pellwick, Campus recruiter, Brightloom",
+        company_confirmed=True,
+        email=None,
+        email_alternate=None,
+        email_sources=(),
+        no_guess_reason="No domain.",
+    )
+    save_people(conn, listing_id, [person], now=now)
+
+
 @pytest.mark.parametrize(
     "body", [[], {}, {"value": []}, {"version": "0", "value": []}, {"version": True, "value": []}]
 )
@@ -111,28 +158,6 @@ def test_a_save_must_say_its_version(real, body):
 
 def test_an_unknown_section_is_not_found(real):
     assert put(real, "gender", "x", 0).status == 404
-
-
-def test_the_first_facts_form_still_works_beside_it(real):
-    version = fill(real)["version"]
-    facts = {
-        "employers": [
-            {"name": "Oakmoss Labs", "title": "Developer Intern", "start": "May 2026"},
-        ],
-        "schools": [{"name": "Fernhill College", "degree": "BSc"}],
-        "projects": [{"name": "Tidepool"}],
-        "tools": ["Python"],
-        "contact": {"name": "Wren Talbot-Ashe"},
-    }
-    assert real.put("/api/facts", facts).status == 200
-    after = real.get("/api/profile").json
-    assert after["version"] == version + 1
-    assert after["education"][0]["degree"] == "BSc"
-    assert after["education"][0]["awards"] == SECTIONS["education"][0]["awards"]
-    assert after["projects"][0]["link"] == SECTIONS["projects"][0]["link"]
-    assert after["about"]["city"] == "Marrowgate"
-    assert after["skills"]["certificates"] == SECTIONS["skills"]["certificates"]
-    assert after["preferences"] == SECTIONS["preferences"]
 
 
 def test_preview_and_suggest_wait_for_their_own_issues(real):

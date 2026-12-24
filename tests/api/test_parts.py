@@ -14,13 +14,6 @@ PNG = b"\x89PNG\r\n\x1a\n"
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("GET", "/api/keys"),
-        ("PUT", "/api/keys/anthropic"),
-        ("POST", "/api/keys/logos/test"),
-        ("POST", "/api/keys/opt_outs/create"),
-        ("POST", "/api/keys/logos/delete"),
-        ("GET", "/api/profile"),
-        ("PUT", "/api/profile/education"),
         ("GET", "/api/profile/preview.pdf"),
         ("POST", "/api/profile/suggest"),
         ("GET", "/api/data"),

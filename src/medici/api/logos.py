@@ -48,8 +48,8 @@ def _logos_for(service: Any) -> Logos:
 
 
 def _image(service: Any, listing_id: int) -> tuple[str, bytes] | None:
-    # The demo has no key store. Its companies are invented, so nobody is asked about them.
-    if service._stages.keys is None:
+    # The demo's companies are invented, so nobody is asked about them.
+    if service._stages.demo or service._stages.keys is None:
         return None
     with service._stages.connect() as conn:
         company = service._live(conn, listing_id).raw.company

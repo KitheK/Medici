@@ -18,6 +18,7 @@ from medici.api.warnings import resume_warnings
 from medici.model.client import ModelError
 from medici.network.save import person_key
 from medici.posting.models import Posting
+from medici.profile.store import load as load_profile
 from medici.resume.schema.facts import UserFacts
 from medici.resume.schema.validate import ValidationError
 from medici.store.identity import has_words
@@ -40,8 +41,6 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/api/saved/export", "export_saved"),
     ("POST", "/api/saved/{id}/delete", "delete_saved"),
     ("POST", "/api/saved/delete-all", "delete_all_saved"),
-    ("GET", "/api/facts", "get_facts"),
-    ("PUT", "/api/facts", "save_facts"),
     ("GET", "/api/refresh", "refresh_state"),
     ("POST", "/api/refresh", "refresh_now"),
 )
@@ -382,7 +381,11 @@ class Service:
             person = people[person_id]
             self._refuse_overwrite(conn, listing_id, "email", body)
             draft = self._stages.draft_email(
-                _posting(listing), person.name, person.role_text, self._facts(conn)
+                _posting(listing),
+                person.name,
+                person.role_text,
+                self._facts(conn),
+                sign_off=load_profile(conn).preferences.get("sign_off", ""),
             )
             content = {"subject": draft.subject, "body": draft.body, "person_id": person_id}
             self._store.save_draft(conn, listing_id, "email", content)
@@ -412,7 +415,7 @@ class Service:
             parts = (listing.raw.title, listing.raw.company, listing.raw.description)
             text = "\n".join(part for part in parts if part)
             doc = self._stages.draft_resume(self._facts(conn), text)
-            content = schemas.parse_resume_draft(doc.to_dict())
+            content = schemas.parse_resume_draft(doc.to_dict(complete=True))
             self._store.save_draft(conn, listing_id, "resume", content)
             warnings = self._resume_warnings(conn, content)
         return Answer(201, {"draft": {"content": content, "warnings": warnings}})
@@ -452,20 +455,7 @@ class Service:
             # Written for the user, about their own resume text.
             raise ApiError(422, "pdf_failed", _sentence(error)) from None
 
-    # --- facts and refresh -----------------------------------------------------------------
-
-    def _get_facts(self, _body: Any) -> Answer:
-        store = self._store
-        with self._stages.connect() as conn:
-            facts = store.get_facts(conn)
-        return Answer(200, {"facts": facts.to_dict(with_contact=True) if facts else None})
-
-    def _save_facts(self, body: Any) -> Answer:
-        store = self._store
-        facts = UserFacts.from_dict(schemas.parse_facts(body))
-        with self._stages.connect() as conn:
-            store.save_facts(conn, facts)
-        return Answer(200, {"facts": facts.to_dict(with_contact=True)})
+    # --- refresh -----------------------------------------------------------------------
 
     def _refresh_state(self, _body: Any) -> Answer:
         return Answer(200, {"refresh": self.refresher.state()})

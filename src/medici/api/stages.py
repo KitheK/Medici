@@ -6,6 +6,7 @@ answers "not available yet" for it alone.
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import threading
 from collections.abc import Callable, Iterator
@@ -67,7 +68,8 @@ class Stages:
     # The functions of `medici.listings.store`, plus `RawListing` and `listing_key`.
     store: Any | None = None
     research: Callable[..., Any] | None = None  # (conn, listing_id, *, now)
-    draft_email: Callable[[Posting, str, str, UserFacts], Any] | None = None
+    # (posting, their name, their role, facts, *, sign_off): how the user ends an email, or ""
+    draft_email: Callable[..., Any] | None = None
     draft_resume: Callable[[UserFacts, str], ResumeDocument] | None = None
     # document_from_edits, check_edits, edited_pdf, and the errors edited_pdf raises
     resume: Any | None = None
@@ -77,8 +79,10 @@ class Stages:
     opt_out_request: Callable[[Any, str, str, str | None], None] | None = None
     saved: SavedStage | None = None
     parse_posting: Callable[[str], Posting] | None = None
-    # `medici.settings.keys`, plus has_opt_outs(conn). None in the demo, which must not touch them.
+    # `medici.settings.keys`, plus has_opt_outs(conn). The demo has its own, which holds nothing.
     keys: Any | None = None
+    # Everything is invented: ask nobody, and touch no real key or file.
+    demo: bool = False
     name_placeholder: str = NAME_PLACEHOLDER
 
 
@@ -151,7 +155,7 @@ def _store() -> Any:
 
     names = (
         "add_listings list_live get_listing list_people set_guess_status save_draft get_draft"
-        " save_facts get_facts"
+        " get_facts"
     )
     functions = {name: getattr(store, name) for name in names.split()}
     return SimpleNamespace(**functions, RawListing=RawListing, listing_key=listing_key)
@@ -165,24 +169,62 @@ def _research() -> Callable[..., Any]:
 
     def research(conn: Any, listing_id: int, *, now: datetime) -> Any:
         # Every setting research reads is checked first, so one message names all that is missing.
-        problems: list[str] = []
-        for read in (suppression_key_from_env, client_from_env, AnthropicSearchClient.from_env):
+        problems: list[_Problem] = []
+        for read in (client_from_env, AnthropicSearchClient.from_env, suppression_key_from_env):
             try:
                 read()
-            except (RuntimeError, ModelError) as error:
-                # These messages name settings, never their values.
-                if str(error) not in problems:
-                    problems.append(str(error))
+            except ModelError as error:
+                problems.append(_model_problem(error))
+            except RuntimeError as error:
+                problems.append(_opt_out_problem(conn, error))
         if problems:
-            raise ApiError(
-                503,
-                "not_set_up",
-                f"Finding contacts is not set up: {'; '.join(problems)}. Set this where you start"
-                " Medici, then start it again. Nothing was looked up.",
-            )
+            message = f"Finding contacts is not set up. {_fix(problems)} Nothing was looked up."
+            raise ApiError(503, "not_set_up", message)
         return research_listing(conn, listing_id, now=now)
 
     return research
+
+
+@dataclass(frozen=True, slots=True)
+class _Problem:
+    """What is not set up: something to do under Keys in the profile, or a terminal setting."""
+
+    text: str
+    in_app: bool
+
+
+def _model_problem(error: ModelError) -> _Problem:
+    from medici.settings import keys
+
+    provider = os.environ.get("MEDICI_MODEL_PROVIDER", "").strip()
+    if provider in ("", "anthropic") and not keys.current(keys.ANTHROPIC):
+        return _Problem("add your Anthropic key", in_app=True)
+    return _Problem(str(error), in_app=False)  # names a setting, never its value
+
+
+def _opt_out_problem(conn: Any, error: RuntimeError) -> _Problem:
+    from medici.settings import keys
+    from medici.store.suppression import has_suppressions
+
+    if keys.in_terminal(keys.OPT_OUTS):
+        return _Problem(str(error), in_app=False)
+    if keys.state(keys.OPT_OUTS, opt_outs_exist=has_suppressions(conn)).state == "lost":
+        return _Problem("see how to put the lost opt-out key back", in_app=True)
+    return _Problem("create the opt-out key", in_app=True)
+
+
+def _fix(problems: list[_Problem]) -> str:
+    """What to do about all of them, each said once."""
+    here = list(dict.fromkeys(problem.text for problem in problems if problem.in_app))
+    there = list(dict.fromkeys(problem.text for problem in problems if not problem.in_app))
+    parts = [f"Under Keys in your profile, {' and '.join(here)}."] if here else []
+    if there:
+        parts.append(f"{'; '.join(there)}. Set this where you start Medici, then start it again.")
+    return " ".join(parts)
+
+
+def _key_needed(conn: Any, error: RuntimeError, result: str) -> ApiError:
+    return ApiError(503, "key_needed", f"{_fix([_opt_out_problem(conn, error)])} {result}")
 
 
 def _model_client() -> Any:
@@ -191,17 +233,19 @@ def _model_client() -> Any:
     try:
         return client_from_env()
     except ModelError as error:
-        # These messages name settings, never their values.
-        raise ApiError(503, "model_not_set_up", f"The model is not set up: {error}.") from None
+        message = f"The model is not set up. {_fix([_model_problem(error)])}"
+        raise ApiError(503, "model_not_set_up", message) from None
 
 
-def _draft_email() -> Callable[[Posting, str, str, UserFacts], Any]:
+def _draft_email() -> Callable[..., Any]:
     from medici.drafts import DraftRejectedError, draft_email
     from medici.model.config import client_from_env  # noqa: F401  (checks that it exists)
 
-    def write(posting: Posting, name: str, role: str, facts: UserFacts) -> Any:
+    def write(
+        posting: Posting, name: str, role: str, facts: UserFacts, *, sign_off: str = ""
+    ) -> Any:
         try:
-            return draft_email(posting, name, role, facts, _model_client())
+            return draft_email(posting, name, role, facts, _model_client(), sign_off=sign_off)
         except DraftRejectedError as error:  # a ValueError too, so it comes first
             raise DraftRejected(tuple(error.problems)) from None
         except ValueError as error:
@@ -265,7 +309,7 @@ def _opt_out() -> Callable[[Any, Any, str], None]:
         try:
             key = suppression_key_from_env()
         except RuntimeError as error:
-            raise ApiError(503, "key_needed", f"{error}. Nobody was removed.") from None
+            raise _key_needed(conn, error, "Nobody was removed.") from None
         who = PersonKey(name=person.name, company=company, email=person.email)
         opt_out_person(conn, who, key=key)
         forget_person(conn, who)
@@ -281,7 +325,7 @@ def _opt_out_request() -> Callable[[Any, str, str, str | None], None]:
         try:
             key = suppression_key_from_env()
         except RuntimeError as error:
-            raise ApiError(503, "key_needed", f"{error}. Nothing was recorded.") from None
+            raise _key_needed(conn, error, "Nothing was recorded.") from None
         # Name and company are what research checks first; the email catches a later guess.
         # Records the keyed hashes and removes the person from every listing, as Remove does.
         address = canonicalize_identifier(email) if email else None
@@ -301,7 +345,7 @@ def _saved() -> SavedStage:
             try:
                 key = suppression_key_from_env()
             except RuntimeError as error:
-                raise ApiError(503, "key_needed", f"{error}. Nobody was saved.") from None
+                raise _key_needed(conn, error, "Nobody was saved.") from None
             click = save.SaveClick(LOCAL_OWNER, company, person, now)
             try:
                 return save.save_on_click(conn, click, key=key)

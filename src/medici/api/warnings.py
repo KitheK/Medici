@@ -17,9 +17,11 @@ _SECTIONS = {
     "Experience": "experience",
     "Project": "projects",
     "Skill": "skills",
+    "Certificate": "certificates",
+    "Spoken language": "spoken_languages",
 }
 _PLACE = re.compile(
-    r"(?P<section>Education|Experience|Project|Skill) (?P<index>\d+)"
+    r"(?P<section>Education|Experience|Project|Skill|Certificate|Spoken language) (?P<index>\d+)"
     r"(?:, bullet (?P<bullet>\d+))?(?::\s*|,\s*)(?P<rest>.+)",
     re.DOTALL,
 )

@@ -5,7 +5,6 @@ from __future__ import annotations
 import dataclasses
 import threading
 import time
-from types import SimpleNamespace
 
 import pytest
 
@@ -44,7 +43,7 @@ def asked(monkeypatch) -> list[str]:
 @pytest.fixture
 def app(start, folder):
     """The demo's listings, but with a key store, as the real app has."""
-    return start(dataclasses.replace(demo_stages(delay=0), keys=SimpleNamespace()))
+    return start(dataclasses.replace(demo_stages(delay=0), demo=False))
 
 
 def listing(client) -> dict:

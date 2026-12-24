@@ -20,8 +20,6 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
 @contextmanager
 def _database(service: Any) -> Iterator[Any]:
     with service._stages.connect() as conn:
-        if conn is None:  # the demo keeps its facts in memory, with no database
-            raise not_available("The new profile")
         yield conn
 
 
