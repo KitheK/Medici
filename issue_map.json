@@ -2468,7 +2468,7 @@
         "If another tab saved first, the page says so and keeps what was typed",
         "Works at 375 px in light and dark"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Builds against a fake of the agreed API; E15-10 joins it to E15-5. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24). Built by Claude in parallel at the owner's request; Cursor reviews."
     },

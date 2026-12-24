@@ -1,32 +1,263 @@
-/* The profile: facts, section by section. */
+/* The profile: a menu, and one section at a time. */
 
-.facts {
+.profile-layout {
   display: grid;
-  gap: 2.5rem;
+  gap: 1.25rem;
+}
+.profile-layout > .screen {
   max-width: 52rem;
 }
-.fact-section {
+.profile-body,
+.profile-form,
+.list {
   display: grid;
-  gap: 1rem;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.profile-body > section {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin-top: 0.5rem;
+}
+.notes:empty {
+  display: none;
+}
+.notes .actions button {
+  margin-top: 0.6rem;
+}
+.notes p + p {
+  margin-top: 0.3rem;
+}
+
+/* The menu: a drop-down on a phone, a column where there is room beside the section. */
+
+.profile-menu {
+  display: grid;
+  gap: 0.5rem;
+  order: 0;
+  margin: 0;
+}
+.profile-menu > button {
+  justify-content: flex-start;
+  border-radius: var(--radius);
+}
+.profile-menu > button .icon {
+  margin-inline-start: auto;
+}
+.profile-links {
+  display: none;
+  align-content: start;
+  gap: 0.15rem;
+}
+.is-open > .profile-links {
+  display: grid;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.profile-links a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.85rem;
+  border-color: transparent;
+  border-radius: var(--radius);
+}
+.profile-links a[aria-current] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+@container (min-width: 34rem) {
+  .profile-layout {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+  }
+  .profile-menu {
+    position: sticky;
+    top: calc(var(--top) + 1.5rem);
+  }
+  .profile-menu > button {
+    display: none;
+  }
+  .profile-links {
+    display: grid;
+  }
+  .profile-links a {
+    min-height: 2.4rem;
+  }
+}
+
+/* Lists of items, and of short texts inside them */
+
+.items,
+.points,
+.ready,
+.missing {
+  list-style: none;
+}
+.list {
   justify-items: start;
 }
-.fact-section > .field,
-.items {
+.list > ul {
+  display: grid;
   width: 100%;
 }
 .items {
-  display: grid;
   gap: 1rem;
 }
-.items:empty {
+.list > ul:empty {
   display: none;
 }
 .item {
   display: grid;
   gap: 1rem;
-  justify-items: start;
   padding: 1.1rem;
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
   background: var(--surface);
+}
+.item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+.item h2 {
+  font-size: 1.05rem;
+}
+.item-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.item-tools button {
+  padding-inline: 0.7rem;
+}
+.item-tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.profile-form input:disabled {
+  background: var(--sunken);
+  opacity: 0.6;
+}
+.list.wide {
+  gap: 0.6rem;
+}
+.list-label {
+  font-weight: 600;
+}
+.points {
+  gap: 0.9rem;
+}
+.point {
+  display: grid;
+  gap: 0.4rem;
+}
+/* A point grows with its text where the browser can do that. */
+.point textarea {
+  field-sizing: content;
+  min-height: 4rem;
+}
+.point .hint.caution {
+  color: var(--warn);
+}
+.point .item-tools button {
+  min-width: 2.75rem;
+}
+@container (min-width: 50rem) {
+  .point {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.6rem;
+  }
+  .point .item-tools {
+    margin-top: 1.75rem;
+    align-self: start;
+  }
+}
+.gone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Overview */
+
+.ready {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+}
+.ready-row {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.9rem 1.1rem;
+}
+.ready-row + .ready-row {
+  border-top: 1px solid var(--line);
+}
+.ready-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+}
+.ready h3 {
+  font-size: 1rem;
+}
+.missing {
+  display: grid;
+  gap: 0.15rem;
+}
+.missing a {
+  display: inline-block;
+  padding-block: 0.2rem;
+}
+.profile-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+}
+.profile-preview {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  width: 100%;
+}
+.profile-preview:empty {
+  display: none;
+}
+.profile-preview ul {
+  padding-inline-start: 1.25rem;
+}
+.profile-preview .pdf {
+  width: 100%;
+  height: min(70vh, 48rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+.profile-form .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
