@@ -27,7 +27,8 @@ as that role. Rows get shorter: logo, title, company, place, one line of tags, S
 talks only to Medici. If there is no logo, or no logo key, the two letters stay. Only the company's
 name is sent: never a person, a role or your profile. Medici keeps no copy on disk, because Logo.dev's
 licence to store logos seems to need a paid plan. E15-3 confirms the terms, including the credit link,
-before writing code.
+before writing code. The shared rule of one request a second also applies, so logos fill in one by one
+the first time.
 
 **From PR 122.** Its colours, fonts, giraffe logo and themes are already in the app. Three things are
 still worth taking: the styles for a logo sitting over the letters until it loads (E15-3), the People
@@ -117,7 +118,7 @@ and its state: not set, set here, set in the terminal, or refused at the last te
 ### Fill from a resume (new, last)
 
 Paste your resume's text and Medici sorts it into the sections. Before anything goes to the model it
-removes emails, phone numbers and links and shows you the exact text it will send. Every suggestion
+removes your name, emails, phone numbers and links and shows you the exact text it will send. Every suggestion
 starts unticked beside the line it came from; nothing is saved until you tick it. Medici refuses any
 suggestion whose words are not in what you pasted. Text only: reading a PDF needs a new dependency.
 

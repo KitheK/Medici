@@ -2328,7 +2328,8 @@
         "Only the company name is sent out, and never for a role whose listing is gone",
         "Only PNG, JPEG and WebP images under a size limit are served, judged by their content; SVG is refused",
         "No key, no logo, a timeout or a wrong answer shows the two letters and never delays the list",
-        "The browser contacts no other site, and nothing is kept on disk"
+        "The browser contacts no other site, and nothing is kept on disk",
+        "The shared fetch rules hold: one fixed host, its robots.txt, at most 1 request a second, and no redirect to another host (tested)"
       ],
       "status": "todo",
       "passes": false,
@@ -2410,7 +2411,9 @@
         "tests/resume/**",
         "tests/drafts/**",
         "tests/listings/**",
-        "tests/api/test_profile.py"
+        "tests/api/test_profile.py",
+        "migrations/**",
+        "tests/security/test_schema_migrations.py"
       ],
       "acceptance": [
         "$ pytest tests/profile tests/resume tests/drafts tests/listings tests/api -q",
@@ -2422,7 +2425,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": " Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+      "notes": "Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
     {
       "id": "E15-6",
@@ -2523,7 +2526,11 @@
         "src/medici/api/profile.py",
         "tests/profile/**",
         "tests/api/test_data.py",
-        "tests/api/test_profile.py"
+        "tests/api/test_profile.py",
+        "src/medici/settings/**",
+        "src/medici/listings/store.py",
+        "tests/settings/**",
+        "tests/listings/**"
       ],
       "acceptance": [
         "$ pytest tests/profile tests/api -q",
@@ -2533,7 +2540,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": " Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+      "notes": "Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
     {
       "id": "E15-9",
@@ -2567,7 +2574,7 @@
       "acceptance": [
         "$ npm test --prefix web",
         "$ pytest tests/profile tests/api -q",
-        "Emails, phone numbers and links are removed before the model sees the text, and the user sees exactly what will be sent (tested, privacy)",
+        "The user's own name (asked for first if the profile has none), emails, phone numbers and links are removed before the model sees the text, and the user sees exactly what will be sent (tested, privacy)",
         "A suggestion with words that are not in the pasted text is refused",
         "Nothing is saved until the user ticks it"
       ],
@@ -2615,7 +2622,7 @@
       ],
       "status": "todo",
       "passes": false,
-      "notes": " Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+      "notes": "Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     }
   ]
 }
