@@ -2589,7 +2589,7 @@
         "A suggestion with words that are not in the pasted text is refused",
         "Nothing is saved until the user ticks it"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Text only: reading a PDF needs a new dependency. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
