@@ -67,6 +67,8 @@ def check_edits(doc: ResumeDocument, facts: UserFacts) -> list[str]:
     tools = allowed_tools(facts)
     for n, skill in enumerate(doc.skills, 1):
         warnings += _field(f"Skill {n}", skill, tools)
+    warnings += _each("Certificate", doc.certificates, facts.certificates)
+    warnings += _each("Spoken language", doc.spoken_languages, facts.spoken_languages)
     for place, text in places(doc):
         warnings += [f'{place}: "{ch}" cannot be printed in the PDF.' for ch in unprintable(text)]
     return warnings
@@ -79,11 +81,14 @@ def _best(options: Iterable[list[str]]) -> list[str]:
 
 def _education(here: str, entry: EducationEntry, fact: SchoolFact | None) -> list[str]:
     texts = (entry.school, entry.degree, entry.dates, entry.location or "")
+    texts += (*entry.awards, *entry.courses)
     return [
         *_name(f"{here}, school", texts, fact is not None),
         *_field(f"{here}, degree", entry.degree, _values(fact and fact.degree)),
         *_dates(f"{here}, dates", entry.dates, fact),
         *_field(f"{here}, location", entry.location, _values(fact and fact.location)),
+        *_each(f"{here}, award", entry.awards, fact.awards if fact else ()),
+        *_each(f"{here}, course", entry.courses, fact.courses if fact else ()),
     ]
 
 
@@ -106,6 +111,7 @@ def _project(
     warnings = [
         *_name(f"{here}, name", texts, fact is not None),
         *_dates(f"{here}, dates", entry.dates, fact),
+        *_field(f"{here}, link", entry.link, _values(fact and fact.link)),
     ]
     for m, tool in enumerate(entry.tools, 1):
         warnings += _field(f"{here}, tool {m}", tool, tools)
@@ -126,11 +132,19 @@ def _field(place: str, text: str | None, saved: Iterable[str]) -> list[str]:
     return [_missing(place, text or "")]
 
 
+def _each(place: str, texts: Sequence[str], saved: Sequence[str]) -> list[str]:
+    return [w for n, text in enumerate(texts, 1) for w in _field(f"{place} {n}", text, saved)]
+
+
 def _dates(
     place: str, text: str, fact: EmployerFact | SchoolFact | ProjectFact | None
 ) -> list[str]:
     typed = date_tokens(clean(text))
-    saved = [clean(d).casefold() for d in (fact and fact.start, fact and fact.end) if d]
+    # "Present" and "Expected May 2028" are how a current job and a coming end date are shown.
+    end = fact and getattr(fact, "shown_end", fact.end)
+    if end and fact and fact.end and clean(end).casefold() not in map(str.casefold, typed):
+        end = fact.end
+    saved = [clean(d).casefold() for d in (fact and fact.start, end) if d]
     unknown = [token for token in typed if token.casefold() not in saved]
     if unknown:
         return [_missing(place, token) for token in unknown]
@@ -153,13 +167,13 @@ class _Vocabulary:
     """Every word and number in the user's facts."""
 
     def __init__(self, facts: UserFacts) -> None:
-        texts = list(facts.tools)
+        texts = [*facts.tools, *facts.certificates, *facts.spoken_languages]
         for employer in facts.employers:
             texts += [employer.name, employer.title or "", employer.location or ""]
             texts += [employer.start or "", employer.end or "", *employer.bullets]
         for school in facts.schools:
             texts += [school.name, school.degree or "", school.location or ""]
-            texts += [school.start or "", school.end or ""]
+            texts += [school.start or "", school.end or "", *school.awards, *school.courses]
         for project in facts.projects:
             texts += [project.name, project.start or "", project.end or ""]
             texts += [*project.tools, *project.bullets]

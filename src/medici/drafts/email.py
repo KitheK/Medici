@@ -18,8 +18,9 @@ from medici.model.client import SYSTEM_PROMPT, InvalidModelOutputError, ModelCli
 from medici.posting.models import Posting
 from medici.resume.schema.facts import UserFacts
 
-# UserFacts does not hold the user's name, so the user fills this in.
+# Shown when the user has not saved their name, for them to fill in.
 NAME_PLACEHOLDER = "[Your name]"
+SIGN_OFF = "Thanks,"
 
 DRAFT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -148,8 +149,13 @@ def draft_email(
     person_role: str,
     facts: UserFacts,
     client: ModelClient,
+    *,
+    sign_off: str = "",
 ) -> EmailDraft:
     """Return a checked first draft for the user to edit.
+
+    ``sign_off`` is the user's own, from their preferences. It and their name are added after the
+    model has answered, so the model sees neither.
 
     Raises ``ValueError`` when an input cannot be used, ``DraftRejectedError`` when the model's text
     breaks the rules twice, and lets the client's own ``ModelError`` through.
@@ -173,6 +179,7 @@ def draft_email(
             subject, message, posting=posting, person_role=person_role, facts=facts
         )
         if not problems:
-            body = f"Hi {greeting},\n\n{message}\n\nThanks,\n{NAME_PLACEHOLDER}"
+            own_name = (facts.contact and facts.contact.name) or NAME_PLACEHOLDER
+            body = f"Hi {greeting},\n\n{message}\n\n{sign_off or SIGN_OFF}\n{own_name}"
             return EmailDraft(subject=subject, body=body)
     raise DraftRejectedError(problems)

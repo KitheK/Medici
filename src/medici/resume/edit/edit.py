@@ -14,6 +14,7 @@ from typing import Any
 from medici.resume.compile import CompileError, PageLimitError, compile_pdf
 from medici.resume.edit.text import clean, places, unprintable
 from medici.resume.render import escape_latex, render_resume
+from medici.resume.render.render import shown_link
 from medici.resume.schema.facts import (
     ContactFact,
     EducationEntry,
@@ -35,7 +36,8 @@ def document_from_edits(data: Mapping[str, Any]) -> ResumeDocument:
     Text is kept exactly as typed, and unfinished entries are allowed, so saving never loses work.
     Raises ValueError for a wrong shape, including a field that is not supported.
     """
-    root = _object(data, "the resume", {"education", "experience", "projects", "skills"})
+    lists = {"education", "experience", "projects", "skills", "certificates", "spoken_languages"}
+    root = _object(data, "the resume", lists)
     doc = ResumeDocument(
         education=tuple(
             EducationEntry(
@@ -43,9 +45,14 @@ def document_from_edits(data: Mapping[str, Any]) -> ResumeDocument:
                 degree=_text(entry, "degree", here),
                 dates=_text(entry, "dates", here),
                 location=_text(entry, "location", here) or None,
+                awards=_texts(entry.get("awards"), f"{here}, awards", f"{here}, award"),
+                courses=_texts(entry.get("courses"), f"{here}, courses", f"{here}, course"),
             )
             for here, entry in _entries(
-                root, "education", "Education", {"school", "degree", "dates", "location"}
+                root,
+                "education",
+                "Education",
+                {"school", "degree", "dates", "location", "awards", "courses"},
             )
         ),
         experience=tuple(
@@ -69,15 +76,20 @@ def document_from_edits(data: Mapping[str, Any]) -> ResumeDocument:
                 dates=_text(entry, "dates", here),
                 tools=_texts(entry.get("tools"), f"{here}, tools", f"{here}, tool"),
                 bullets=_texts(entry.get("bullets"), f"{here}, bullets", f"{here}, bullet"),
+                link=_text(entry, "link", here) or None,
             )
             for here, entry in _entries(
                 {"projects": [], **root},
                 "projects",
                 "Project",
-                {"name", "dates", "tools", "bullets"},
+                {"name", "dates", "tools", "bullets", "link"},
             )
         ),
         skills=_texts(root.get("skills", ""), "skills", "Skill"),
+        certificates=_texts(root.get("certificates"), "certificates", "Certificate"),
+        spoken_languages=_texts(
+            root.get("spoken_languages"), "spoken languages", "Spoken language"
+        ),
     )
     sizes = [len(text) for _, text in places(doc)]
     if sum(sizes) > _MAX_CHARS:
@@ -170,7 +182,14 @@ def _tidy(doc: ResumeDocument) -> ResumeDocument:
         return tuple(text for text in map(clean, values) if text)
 
     education = (
-        EducationEntry(clean(e.school), clean(e.degree), clean(e.dates), clean(e.location or ""))
+        EducationEntry(
+            clean(e.school),
+            clean(e.degree),
+            clean(e.dates),
+            clean(e.location or ""),
+            lines(e.awards),
+            lines(e.courses),
+        )
         for e in doc.education
     )
     experience = (
@@ -184,17 +203,31 @@ def _tidy(doc: ResumeDocument) -> ResumeDocument:
         for e in doc.experience
     )
     projects = (
-        ProjectEntry(clean(p.name), clean(p.dates), lines(p.tools), lines(p.bullets))
+        ProjectEntry(
+            clean(p.name),
+            clean(p.dates),
+            lines(p.tools),
+            lines(p.bullets),
+            clean(p.link or "") or None,
+        )
         for p in doc.projects
     )
     return replace(
         doc,
-        education=tuple(e for e in education if e.school or e.degree or e.dates or e.location),
+        education=tuple(
+            e
+            for e in education
+            if e.school or e.degree or e.dates or e.location or e.awards or e.courses
+        ),
         experience=tuple(
             e for e in experience if e.employer or e.title or e.dates or e.location or e.bullets
         ),
-        projects=tuple(p for p in projects if p.name or p.dates or p.tools or p.bullets),
+        projects=tuple(
+            p for p in projects if p.name or p.dates or p.tools or p.bullets or p.link
+        ),
         skills=lines(doc.skills),
+        certificates=lines(doc.certificates),
+        spoken_languages=lines(doc.spoken_languages),
     )
 
 
@@ -206,6 +239,7 @@ _BEGIN = r"\begin{document}"
 _ROW = r"0.97\textwidth"
 _BODY = r"0.92\textwidth"
 _LONG_WORD = 40
+_WRAPS = re.compile(r", (?:bullet|award|course|link)\b|^(?:Skill|Certificate|Spoken)")
 
 
 def _wide_lines(doc: ResumeDocument) -> list[tuple[str, int, str, str]]:
@@ -233,7 +267,8 @@ def _wide_lines(doc: ResumeDocument) -> list[tuple[str, int, str, str]]:
         tex = rf"{left}\quad {escape_latex(dates)}"
         lines.append((f"Project {n}", len(name) + len(tools) + len(dates), tex, _ROW))
     for place, text in places(doc):
-        if "bullet" in place or place.startswith("Skill"):
+        if _WRAPS.search(place):
+            text = shown_link(text) if place.endswith("link") else text
             for word in re.split(r"[\s-]+", clean(text)):  # TeX can break a line at a hyphen
                 if len(word) >= _LONG_WORD:
                     lines.append((place, len(word), rf"\small {escape_latex(word)}", _BODY))

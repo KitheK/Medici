@@ -2428,7 +2428,7 @@
         "Saving one section leaves the others alone; saving from an old version is refused with changed_elsewhere",
         "The ready list names each missing field"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },

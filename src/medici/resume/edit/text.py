@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from medici.resume.schema.facts import ResumeDocument
 
@@ -39,6 +39,8 @@ def places(doc: ResumeDocument) -> Iterator[tuple[str, str]]:
         yield f"{here}, degree", school.degree
         yield f"{here}, dates", school.dates
         yield f"{here}, location", school.location or ""
+        yield from _numbered(f"{here}, award", school.awards)
+        yield from _numbered(f"{here}, course", school.courses)
     for n, job in enumerate(doc.experience, 1):
         here = f"Experience {n}"
         yield f"{here}, employer", job.employer
@@ -51,9 +53,16 @@ def places(doc: ResumeDocument) -> Iterator[tuple[str, str]]:
         here = f"Project {n}"
         yield f"{here}, name", project.name
         yield f"{here}, dates", project.dates
+        yield f"{here}, link", project.link or ""
         for m, tool in enumerate(project.tools, 1):
             yield f"{here}, tool {m}", tool
         for m, bullet in enumerate(project.bullets, 1):
             yield f"{here}, bullet {m}", bullet
-    for n, skill in enumerate(doc.skills, 1):
-        yield f"Skill {n}", skill
+    yield from _numbered("Skill", doc.skills)
+    yield from _numbered("Certificate", doc.certificates)
+    yield from _numbered("Spoken language", doc.spoken_languages)
+
+
+def _numbered(place: str, texts: Iterable[str]) -> Iterator[tuple[str, str]]:
+    for n, text in enumerate(texts, 1):
+        yield f"{place} {n}", text
