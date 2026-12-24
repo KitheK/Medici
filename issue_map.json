@@ -2054,8 +2054,8 @@
         "`python -m medici.agent` asks before every save; no answer means no",
         "Both name a missing key before anything is fetched"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
     },
     {

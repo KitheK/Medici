@@ -1,7 +1,7 @@
 """The pipeline stages as tools an agent can call.
 
 Each tool is a thin call into a stage module; the business rules stay there. The stage tools
-(read, parse, fetch, extract, score) save nothing. The two research tools save people, so
+(list, read, parse, fetch, extract, score) save nothing. The two research tools save people, so
 ``build_tools`` wraps them in the human pause (``medici.agent.pause``): they run only after a
 person says yes. There is no tool that sends, emails or connects to anyone.
 
@@ -14,6 +14,7 @@ agent and the person approving; they are never logged.
 from __future__ import annotations
 
 import sqlite3
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -23,8 +24,12 @@ from medici.agent.pause import Approver, deny_all, guarded
 from medici.batch.budget import Budget, MeteredClient
 from medici.batch.runner import SHARED_POOL, FetcherPool, MakeTools, run_batch
 from medici.contacts import Contact, extract_contacts
+from medici.email.evidence import normalise_domain
+from medici.email.infer import parse_name
+from medici.email.public_format import REPORTED_FORMATS
 from medici.fetch import Page
 from medici.listings import store
+from medici.logging.safe import EMAIL
 from medici.model import ModelClient
 from medici.posting import Posting, parse_posting
 from medici.research.run import Tools, posting_for, tools_from_env
@@ -34,6 +39,8 @@ from medici.store.identity import PersonKey
 SAVING_TOOLS = frozenset({"research_listing", "research_listings"})
 _ROLE = {"recruiter": "recruiter", "team": "team member"}
 MAX_LISTINGS_PER_CALL = 100
+# How many listings ``list_listings`` names: what fits in one result the planner is shown.
+MAX_LISTED = 20
 
 Result = dict[str, Any]
 
@@ -129,6 +136,7 @@ def build_tools(
     """
     session = _Session(conn, now, budget, make_tools, pool or SHARED_POOL, client)
     tools = [
+        _list_listings(session),
         _read_listing(session),
         _parse(session),
         _fetch(session),
@@ -138,6 +146,29 @@ def build_tools(
         _research_many(session),
     ]
     return {tool.name: guarded(tool, approve) for tool in tools}
+
+
+def _list_listings(session: _Session) -> Tool:
+    def run(_args: dict[str, Any]) -> Result:
+        live = store.list_live(session.conn, now=session.now)
+        newest = [
+            {
+                "listing_id": listing.id,
+                "title": _short(listing.raw.title),
+                "company": _short(listing.raw.company),
+                "people_saved": len(store.list_people(session.conn, listing.id, now=session.now)),
+            }
+            for listing in live[:MAX_LISTED]
+        ]
+        return {"live": len(live), "newest": newest}
+
+    return Tool(
+        name="list_listings",
+        description=f"The {MAX_LISTED} newest live listings: id, title, company and how many "
+        "people are saved for each. Use it to find a listing's id. No model call.",
+        input_schema={"type": "object", "properties": {}, "additionalProperties": False},
+        run=run,
+    )
 
 
 def _read_listing(session: _Session) -> Tool:
@@ -188,19 +219,56 @@ def _fetch(session: _Session) -> Tool:
     )
 
 
+def _likely_addresses(name: str, domain: str | None) -> set[str]:
+    """Every address the formats Medici knows would give this name. Only for opt-out checks:
+    these are never shown or stored."""
+    person, host = parse_name(name), normalise_domain(domain or "")
+    if person is None or host is None:
+        return set()
+    plain = [
+        "".join(c for c in unicodedata.normalize("NFKD", word) if not unicodedata.combining(c))
+        for word in person
+    ]
+    return {
+        f"{form.format(first=first, last=last, f=first[0], l=last[0])}@{at}"
+        for first, last in (plain, [word.replace("-", "") for word in plain])
+        for form in REPORTED_FORMATS
+        for at in {host, host.removeprefix("www.")}
+    }
+
+
+def _opted_out(
+    contact: Contact, posting: Posting, is_suppressed: Callable[[PersonKey], bool]
+) -> bool:
+    """Whether this person opted out, by name or by email alone.
+
+    Someone who gave only an address is known here only by its fingerprint, so the addresses
+    beside the name and the ones the usual formats would give it are checked too. That can also
+    leave out a colleague who shares the address's name, which is the safe way to be wrong. An
+    address in no usual format, and not beside the name, cannot be linked to the person.
+    """
+    beside = set(EMAIL.findall(f"{contact.role_text} {contact.excerpt}"))
+    emails = sorted(beside | _likely_addresses(contact.name, posting.domain))
+    company = posting.company or ""
+    return any(
+        is_suppressed(PersonKey(name=contact.name, company=company, email=email))
+        for email in [None, *emails]
+    )
+
+
 def _extract(session: _Session) -> Tool:
     def run(args: dict[str, Any]) -> Result:
         listing_id = args["listing_id"]
         if listing_id not in session.pages:
             raise ToolError("fetch the site first")
         tools = session.tools_for(listing_id)
-        company = session.posting(listing_id).company or ""
+        posting = session.posting(listing_id)
         found = [
             contact
             for page in session.pages[listing_id]
             for contact in extract_contacts(page, tools.client)
             # Opted-out people never reach the agent. A failed check raises and shows nobody.
-            if not tools.is_suppressed(PersonKey(name=contact.name, company=company))
+            if not _opted_out(contact, posting, tools.is_suppressed)
         ]
         session.contacts[listing_id] = found
         # Counts only: the planner never sees everyone a page names. ``score_contacts`` shows the
@@ -223,10 +291,9 @@ def _score(session: _Session) -> Tool:
             raise ToolError("extract the contacts first")
         posting = session.posting(listing_id)
         check = session.tools_for(listing_id).is_suppressed
-        company = posting.company or ""
 
         def suppressed(contact: Contact) -> bool:
-            return check(PersonKey(name=contact.name, company=company))
+            return _opted_out(contact, posting, check)
 
         chosen = choose_people(posting, session.contacts[listing_id], is_suppressed=suppressed)
         return {

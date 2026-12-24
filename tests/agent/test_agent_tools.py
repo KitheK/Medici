@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from decimal import Decimal
 
 import pytest
 
+from medici.agent.loop import MAX_RESULT_CHARS
 from medici.agent.pause import SaveRequest
-from medici.agent.tools import SAVING_TOOLS, ToolError, build_tools
+from medici.agent.tools import MAX_LISTED, SAVING_TOOLS, ToolError, build_tools
 from medici.batch.budget import Budget, BudgetExhausted
 from medici.batch.runner import FetcherPool
+from medici.fetch import Page
 from medici.listings.store import list_people
 from medici.model.fake import FakeModelClient
 from medici.store.identity import PersonKey
@@ -46,6 +49,7 @@ def test_the_stages_are_tools_and_there_is_no_send_tool(store):
     conn, _ids = store
     tools = _tools(conn, Rig())
     assert set(tools) == {
+        "list_listings",
         "read_listing",
         "parse_posting",
         "fetch_site",
@@ -58,6 +62,31 @@ def test_the_stages_are_tools_and_there_is_no_send_tool(store):
     for name, tool in tools.items():
         assert not any(word in name for word in ("send", "email", "mail", "connect", "message"))
         assert tool.description and tool.input_schema["type"] == "object"
+
+
+def test_list_listings_gives_the_newest_by_id_title_and_company(store):
+    conn, ids = store
+    rig = Rig()
+    tools = _tools(conn, rig, approve=lambda _r: True)
+    tools["research_listing"].run({"listing_id": ids[1]})
+    calls = rig.model.calls
+    result = tools["list_listings"].run({})
+    assert result["live"] == 3
+    assert [row["listing_id"] for row in result["newest"]] == ids
+    assert result["newest"][0]["title"] == "Software Engineering Intern 0"
+    assert result["newest"][0]["company"] == COMPANY
+    assert [row["people_saved"] > 0 for row in result["newest"]] == [False, True, False]
+    assert not any(name in str(result) for name in PEOPLE)
+    assert rig.model.calls == calls
+
+
+def test_list_listings_fits_in_what_the_planner_is_shown():
+    conn, _ids = database(60)
+    conn.execute("UPDATE listings SET title = ?, company = ?", ("T" * 500, "C" * 500))
+    result = _tools(conn, Rig())["list_listings"].run({})
+    assert result["live"] == 60 and len(result["newest"]) == MAX_LISTED
+    assert len(json.dumps(result)) <= MAX_RESULT_CHARS
+    conn.close()
 
 
 def test_read_listing_gives_the_posting_without_a_model_call(store):
@@ -319,3 +348,64 @@ def test_a_long_title_is_cut_in_the_approval(store):
         {"listing_id": ids[0]}
     )
     assert "T" * 81 not in asked[0].what and "T" * 79 + "…" in asked[0].what
+
+
+# Someone who opted out by email alone
+
+
+def _shown(conn, rig, listing_id, *, opted_out=()):
+    """The names the planner is shown when exactly these addresses have opted out."""
+
+    def make_tools(conn_, posting):
+        tools = rig.make_tools(conn_, posting)
+        return replace(tools, is_suppressed=lambda person: person.email in opted_out)
+
+    tools = build_tools(
+        conn,
+        now=NOW,
+        budget=Budget(PLENTY),
+        make_tools=make_tools,
+        pool=FetcherPool(rig.make_fetcher),
+        client=rig.model,
+    )
+    tools["fetch_site"].run({"listing_id": listing_id})
+    tools["extract_contacts"].run({"listing_id": listing_id})
+    return [p["name"] for p in tools["score_contacts"].run({"listing_id": listing_id})["people"]]
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize("form", ["{first}.{last}", "{f}{last}", "{first}", "{last}_{first}"])
+def test_someone_who_opted_out_by_email_alone_is_never_shown(store, form):
+    conn, ids = store
+    rig = Rig()
+    gone = _shown(conn, rig, ids[0])[0]
+    first, last = gone.lower().split()
+    domain = _tools(conn, rig)["read_listing"].run({"listing_id": ids[0]})["domain"]
+    address = f"{form.format(first=first, last=last, f=first[0])}@{domain}"
+    assert gone not in _shown(conn, rig, ids[0], opted_out={address})
+
+
+@pytest.mark.privacy
+def test_an_excerpt_with_an_opted_out_address_is_never_shown(store):
+    conn, ids = store
+    rig = Rig()
+    name = PEOPLE[0]
+    address = "nickname@mail.example.test"  # not one any format would give
+
+    class Naming:
+        def complete_json(self, prompt, schema):  # noqa: ARG002
+            line = f"{name}, Software Engineer, Fleet Software. {address}"
+            if line not in prompt:
+                return {"contacts": []}
+            return {"contacts": [{"name": name, "role_text": "Engineer", "excerpt": line}]}
+
+    rig.model = Naming()
+
+    def crawl(url, _fetcher):
+        text = f"{name}, Software Engineer, Fleet Software. {address}"
+        return [Page(url=url, markdown=text, fetched_at=0.0)]
+
+    plain = rig.make_tools
+    rig.make_tools = lambda conn_, posting: replace(plain(conn_, posting), crawl=crawl)
+    assert _shown(conn, rig, ids[0]) == [name]
+    assert _shown(conn, rig, ids[0], opted_out={address}) == []

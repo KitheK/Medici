@@ -121,13 +121,16 @@ def run_batch(
     make_fetcher: MakeFetcher = _default_fetcher,
     pool: FetcherPool | None = None,
     clock: Callable[[], float] = time.monotonic,
+    on_run: Callable[[ListingRun], None] | None = None,
 ) -> BatchResult:
     """Research each listing once, in the order given, until done or the budget runs out.
 
     ``make_tools`` builds a listing's tools (a fresh web search client each time: one allows
     five searches); the batch replaces its fetcher with the shared one for the listing's domain,
     from ``pool``. With no pool, the default fetchers come from ``SHARED_POOL`` and any other
-    ``make_fetcher`` gets a new pool for this batch.
+    ``make_fetcher`` gets a new pool for this batch. ``on_run`` is given each listing's record
+    as soon as it is made, so a caller can show progress and keep what was done if the batch is
+    cut short.
     """
     if pool is not None:
         fetchers = pool
@@ -136,11 +139,17 @@ def run_batch(
     else:
         fetchers = FetcherPool(make_fetcher)
     runs: list[ListingRun] = []
+
+    def add(run: ListingRun) -> None:
+        runs.append(run)
+        if on_run is not None:
+            on_run(run)
+
     stopped: Literal["budget"] | None = None
     for listing_id in dict.fromkeys(listing_ids):
         if stopped or budget.remaining <= 0:
             stopped = "budget"
-            runs.append(ListingRun(listing_id, "skipped"))
+            add(ListingRun(listing_id, "skipped"))
             continue
         run = _run_one(
             conn,
@@ -158,7 +167,7 @@ def run_batch(
             run.people,
             run.seconds,
         )
-        runs.append(run)
+        add(run)
         if run.status == "stopped":
             stopped = "budget"
     total = sum((run.usage for run in runs), start=Usage())
