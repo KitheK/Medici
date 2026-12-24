@@ -46,6 +46,8 @@ jobs:
           token: ${{ secrets.GH_PAT }}   # PAT so the PR triggers CI and the reviewers
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
       - run: make install && make hooks
       - name: Label-triggered runs name their issue by title
         id: forced

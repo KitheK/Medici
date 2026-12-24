@@ -40,10 +40,10 @@ def test_untrusted_text_never_lands_in_a_run_script(path):
 
 def test_ci_has_every_test_layer_and_one_required_aggregate():
     ci = load("ci.yml")
-    assert {"lint-unit", "integration", "e2e", "scope", "ci"} <= set(ci["jobs"])
-    assert set(ci["jobs"]["ci"]["needs"]) == {"lint-unit", "integration", "e2e", "scope"}
+    assert {"lint-unit", "web", "integration", "e2e", "scope", "ci"} <= set(ci["jobs"])
+    assert set(ci["jobs"]["ci"]["needs"]) == {"lint-unit", "web", "integration", "e2e", "scope"}
     text = (WF / "ci.yml").read_text()
-    for target in ("test-unit", "test-integration", "test-e2e", "privacy"):
+    for target in ("test-unit", "test-integration", "test-e2e", "test-web", "privacy"):
         assert f"make {target}" in text
 
 

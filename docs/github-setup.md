@@ -6,7 +6,7 @@
 issue_map.json ── queue (tools/queue.py) ─┬─ claude-code lane ─► build-claude.yml ─► PR claude/issue-ID ──┐
  (deps, owner, WIP limit per lane)        └─ cursor lane      ─► build-cursor.yml ─► PR cursor/issue-ID ──┤
                                                                                                            ▼
- CI (ci.yml): lint+unit · integration · e2e · scope  ──► required check `ci`
+ CI (ci.yml): lint+unit · web · integration · e2e · scope  ──► required check `ci`
  agent-review.yml: one reviewer per PR: Cursor for Claude's PRs · Claude for Cursor's and human PRs
                     ──► required check `review-gate`            then you merge
 ```

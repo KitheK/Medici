@@ -14,8 +14,8 @@ Do not confuse the two: code you write calls the model; you are not the model.
 | Task | Command |
 |---|---|
 | Install | `make install` |
-| Everything CI runs | `make ci` (lint, unit, integration, e2e, privacy, issue-map validation) |
-| One test layer | `make test-unit`, `make test-integration`, `make test-e2e` |
+| Everything CI runs | `make ci` (lint, unit, integration, e2e, web, privacy, issue-map validation) |
+| One test layer | `make test-unit`, `make test-integration`, `make test-e2e`, `make test-web` |
 | Lint only | `python3 -m ruff check .` |
 | Tests only | `python3 -m pytest -q` |
 | Privacy tests only | `make privacy` |
