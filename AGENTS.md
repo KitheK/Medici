@@ -69,8 +69,9 @@ comments what was fixed (`docs/github-setup.md`). Protected files are left to a 
 - No send tool. Medici never emails, messages or connects on anyone's behalf.
 - Fetching: obey robots.txt, use only the allowlist, at most 1 request per second per host.
 - Every contact shown carries a source URL and an exact excerpt naming them, from either a fetched
-  company page or the text a search result cites. Never write or paraphrase an excerpt. Search-only
-  people are shown as "not confirmed by the company" and never as high confidence.
+  company page or the text a search result cites, with the page's title above it when only the
+  title names them. Never write or paraphrase an excerpt. Search-only people are shown as "not
+  confirmed by the company" and never as high confidence.
 - Email: first from company-published addresses with at least 2 agreeing examples, then from
   formats public directories report, naming the sources and any disagreement. Always labelled
   "unverified". Otherwise answer "no guess". DNS MX check only. No SMTP probing, no bought lists.

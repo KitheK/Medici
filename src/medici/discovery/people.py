@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import re
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
@@ -11,11 +13,14 @@ from medici.discovery.departure import (
     RANK,
     LeftSignal,
     left_signal,
+    rest_names_another_employer,
     title_names_another_employer,
 )
 from medici.discovery.evidence import Company, clean, is_usable
 from medici.discovery.search import Citation, SearchClient
 from medici.posting.models import Posting
+
+logger = logging.getLogger(__name__)
 
 # With FORMAT_SEARCHES this makes the five searches a listing may use.
 PEOPLE_SEARCHES = 3
@@ -30,15 +35,49 @@ _NOT_A_NAME = frozenset(
     """.split()
 )
 _ADDRESS = re.compile(r"\S@\S+\.\w")
+# What may follow a name at the start of a page's title when the page is about that one person.
+_ONE_PERSON = re.compile(
+    r"\s*(?:$|[|(]|['’]s\b|,?\s*(?:e-?mail|phone|contact|profile)\b)|\s+[-–—]\s", re.IGNORECASE
+)
+# Such a page may also quote other people.
+_OTHER_PEOPLE = re.compile(
+    r"\b(?:also viewed|(?:similar|other) (?:people|profiles)|colleagues?|co-?workers?"
+    r"|people (?:at|named|with|you))\b",
+    re.IGNORECASE,
+)
+_NAME_LIKE = r"[^\W\d_a-z][\w'’-]+(?:\s+[^\W\d_a-z]\.?)?\s+[^\W\d_a-z][\w'’-]+"
+_NAME_BEFORE = re.compile(rf"({_NAME_LIKE})\s*(?:[,|:(–—-]|\bis\b)?\s*(?:(?:an?|the|our)\s+)?$")
+_NAME_AFTER = re.compile(rf"\s*(?::|\b(?:is|named|called)\b)?\s*({_NAME_LIKE})")
+_HERE = "\ue000"  # stands for the company
+_NAME_BEFORE_HERE = re.compile(
+    rf"(?<![\w'’-])(?=({_NAME_LIKE})\s*[,|:(@–—-]?\s*(?:(?:at|of|from|with)\s+)?{_HERE})"
+)
+_NAME_AFTER_HERE = re.compile(rf"{_HERE}(?:['’]s|\s*:)\s*({_NAME_LIKE})")
+_NAME_AND_VERB = re.compile(
+    rf"(?<![\w'’-])(?=({_NAME_LIKE})\s+(?!(?:as|its|plus|across)\b)[a-z]+(?:s|ed)\b)"
+)
+# Why a proposed person is not suggested, in the order they are logged. Counted, never named.
+_REASONS = (
+    "may_have_left",
+    "model_unsure",
+    "not_a_full_name",
+    "not_named",
+    "address_in_quote",
+    "other_company",
+    "role_not_found",
+)
 
 
 @dataclass(frozen=True, slots=True)
 class FoundPerson:
-    contact: Contact  # the excerpt is a citation's cited_text, unchanged
+    # The excerpt is a citation's cited_text, unchanged. When only the page's title names the
+    # person, the title comes first, on a line of its own.
+    contact: Contact
     may_have_left: bool
     # Why: "clear" when a source says so, "unclear" when it is only a hint. "none" means no sign
     # was found; it does not confirm that the person still works there.
     left_signal: LeftSignal = "none"
+    only_the_model_doubts: bool = False  # no sign in the source itself
 
 
 def suggestable(found: Iterable[FoundPerson]) -> list[Contact]:
@@ -109,28 +148,89 @@ def _role(role: str, citation: Citation) -> str | None:
     )
 
 
+def _names_a_colleague(role: str, cited: str, company: Company) -> bool:
+    """True when what looks like a person's name stands right beside the role or the company in the
+    quote, or does something: "Shay Alder works at"."""
+    text = " ".join(cited.split())
+    beside = [found[1] for found in _NAME_AND_VERB.finditer(text)]
+    if match := re.search(re.escape(role), text, re.IGNORECASE):
+        before, after = text[: match.start()], text[match.end() :]
+        beside += [f[1] for f in (_NAME_BEFORE.search(before), _NAME_AFTER.match(after)) if f]
+    marked = company.replace(text, _HERE)
+    for found in (*_NAME_BEFORE_HERE.finditer(marked), *_NAME_AFTER_HERE.finditer(marked)):
+        # After the role in the same sentence it is a department: "Recruiter, Capital Markets at".
+        sentence = re.split(r"[.;!?|]\s", marked[: found.start(1)])[-1]
+        if role.casefold() not in sentence.casefold():
+            beside.append(found[1])
+    return any(_is_full_name(name, company) for name in beside)
+
+
+def _is_their_page(
+    name: str, role: str, citation: Citation, company: Company, others: Iterable[str]
+) -> bool:
+    """True when the title says the page is about this one person, and the quote names nobody else
+    the model proposed. The quote itself need not repeat the name: directories often do not."""
+    title, cited = citation.title.strip(), citation.cited_text
+    if not title.startswith(name) or not _ONE_PERSON.match(title, len(name)):
+        return False
+    if _ADDRESS.search(title) or _OTHER_PEOPLE.search(cited):
+        return False
+    if not company.is_named_in(title) and rest_names_another_employer(
+        title[len(name) :], role, citation.url
+    ):
+        return False
+    return not any(_find(other, f"{title}\n{cited}") for other in others)
+
+
 def _person(
-    name: str, role: str, status: str, citations: list[Citation], company: Company
-) -> FoundPerson | None:
-    naming = [c for c in citations if _find(name, c.cited_text)]
+    name: str,
+    role: str,
+    status: str,
+    citations: list[Citation],
+    company: Company,
+    others: Iterable[str] = (),
+) -> FoundPerson | str:
+    """The person, or which of ``_REASONS`` rules them out."""
+    quoted = [c for c in citations if _find(name, c.cited_text)]
+    theirs = [
+        c for c in citations if c not in quoted and _is_their_page(name, role, c, company, others)
+    ]
+    naming = quoted + theirs
+    furthest = _REASONS.index("not_named")
     for citation in naming:
         # The excerpt is shown and stored unchanged, so it must not hold an address.
-        if _ADDRESS.search(citation.cited_text) or not company.is_subject_of(citation):
-            continue
-        if role_text := _role(role, citation):
+        if _ADDRESS.search(citation.cited_text):
+            reason = "address_in_quote"
+        elif not company.is_subject_of(citation):
+            reason = "other_company"
+        elif (role_text := _role(role, citation)) and not (
+            citation in theirs and _names_a_colleague(role_text, citation.cited_text, company)
+        ):
             break
+        else:
+            reason = "role_not_found"
+        furthest = max(furthest, _REASONS.index(reason))
     else:
-        return None
+        return _REASONS[furthest]
 
     signals = [left_signal(t, company) for c in naming for t in (c.cited_text, c.title)]
-    if status != "CURRENT" or any(
-        title_names_another_employer(c.title, name, role_text, company) for c in naming
-    ):
-        # The model's opinion can add doubt. It cannot remove any.
+    if any(title_names_another_employer(c.title, name, role_text, c.url, company) for c in naming):
         signals.append("unclear")
     signal = max(signals, key=RANK.__getitem__)
-    contact = Contact(name, role_text, citation.url, citation.cited_text)
-    return FoundPerson(contact, may_have_left=signal != "none", left_signal=signal)
+    # The model's opinion can add doubt. It cannot remove any.
+    only_the_model = signal == "none" and status != "CURRENT"
+    if only_the_model:
+        signal = "unclear"
+    excerpt = citation.cited_text
+    if citation in theirs:
+        excerpt = f"{citation.title.strip()}\n{excerpt}"
+    contact = Contact(name, role_text, citation.url, excerpt)
+    return FoundPerson(
+        contact,
+        may_have_left=signal != "none",
+        left_signal=signal,
+        only_the_model_doubts=only_the_model,
+    )
 
 
 def find_people(posting: Posting, client: SearchClient) -> list[FoundPerson]:
@@ -140,12 +240,31 @@ def find_people(posting: Posting, client: SearchClient) -> list[FoundPerson]:
     company = Company(posting.company, posting.domain)
     answer = client.search(_prompt(posting), max_searches=PEOPLE_SEARCHES)
     citations = [c for c in answer.citations if is_usable(c)]
+    lines = list(_lines(answer.text))
+    names = {name for name, _, _ in lines if _is_full_name(name, company)}
     found: dict[str, FoundPerson] = {}
-    for name, role, status in _lines(answer.text):
+    counts: Counter[str] = Counter()
+    for name, role, status in lines:
         if len(found) == MAX_FOUND:
             break
-        if name.casefold() in found or not _is_full_name(name, company):
+        if name.casefold() in found:
             continue
-        if person := _person(name, role, status, citations, company):
-            found[name.casefold()] = person
+        if name not in names:
+            counts["not_a_full_name"] += 1
+            continue
+        person = _person(name, role, status, citations, company, names - {name})
+        if isinstance(person, str):
+            counts[person] += 1
+            continue
+        found[name.casefold()] = person
+        if person.may_have_left:
+            counts["model_unsure" if person.only_the_model_doubts else "may_have_left"] += 1
+    logger.info(
+        "people search citations=%d proposed=%d suggestable=%d "
+        + " ".join(f"{reason}=%d" for reason in _REASONS),
+        len(citations),
+        len(lines),
+        len(suggestable(found.values())),
+        *(counts[reason] for reason in _REASONS),
+    )
     return list(found.values())

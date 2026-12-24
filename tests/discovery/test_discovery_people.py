@@ -39,8 +39,9 @@ def test_people_without_a_citation_are_dropped():
     assert find(PEOPLE_TEXT) == []
 
 
-def test_the_citation_must_name_the_person_not_only_the_title():
-    assert person("Recruiter at Larkspur Imaging.", title="Mara Quill - Larkspur Imaging") == []
+def test_the_quote_or_the_title_of_their_own_page_must_name_the_person():
+    assert person("Recruiter at Larkspur Imaging.", title="Larkspur Imaging") == []
+    assert person("Recruiter at Larkspur Imaging.", title="News about Mara Quill") == []
 
 
 @pytest.mark.parametrize(

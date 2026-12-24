@@ -1364,6 +1364,8 @@ blockquote {
   padding: 0.65rem 0.9rem;
   border-left: 3px solid var(--line);
   color: var(--muted);
+  /* A page title above the quote stays on its own line. */
+  white-space: pre-line;
 }
 blockquote::before {
   content: "“";
