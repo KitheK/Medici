@@ -8,6 +8,7 @@ from dataclasses import replace
 import pytest
 
 from medici.api.stages import load_stages
+from medici.model.fake import FakeModelClient
 from tests.profile.profile_samples import SECTIONS, section
 
 pytestmark = pytest.mark.integration
@@ -95,6 +96,84 @@ def test_a_key_added_in_the_page_changes_what_is_ready(real):
     assert b"invented-key" not in reply.body
 
 
+PASTED = """WREN TALBOT-ASHE
+wren@example.test | (555) 010-0222 | github.com/wrencodes
+Oakmoss Labs, Developer Intern, May 2026 - Present
+- Built a Python job that checks invoices"""
+
+
+def suggest(client, text, name="", send=False):
+    return client.post("/api/profile/suggest", {"text": text, "name": name, "send": send})
+
+
+@pytest.fixture
+def model(monkeypatch):
+    """The answer of a model that also makes something up."""
+    job = {"name": "Oakmoss Labs", "title": "Chief Officer", "location": "", "start": "May 2026"}
+    job |= {"end": "Present", "bullets": ["Built a Python job that checks invoices"]}
+    skills = dict.fromkeys(("languages", "frameworks", "tools", "other"), [])
+    answer = {"education": [], "experience": [job], "projects": []}
+    answer["skills"] = {**skills, "certificates": [], "spoken": []}
+    fake = FakeModelClient([answer])
+    monkeypatch.setattr("medici.model.config.client_from_env", lambda: fake)
+    return fake
+
+
+@pytest.mark.privacy
+def test_a_resume_is_shown_cleaned_and_only_that_text_reaches_the_model(real, model, caplog):
+    put(real, "about", section("about"), 0)
+    shown = suggest(real, PASTED).json["will_send"]
+    assert model.prompts == []
+    for private in ("wren", "talbot", "ashe", "010", "github", "@"):
+        assert private not in shown.lower()
+
+    refused = suggest(real, PASTED, send=True)
+    assert (refused.status, refused.json["error"]["code"]) == (422, "not_cleaned")
+    assert model.prompts == []
+
+    before = real.get("/api/profile").json
+    reply = suggest(real, shown, send=True)
+    assert (reply.status, reply.json["dropped"]) == (200, 1)
+    [found] = reply.json["suggestions"]
+    assert (found["section"], found["value"]["title"]) == ("experience", "")
+    assert found["from"] == "Oakmoss Labs, Developer Intern, May 2026 - Present"
+    assert len(model.prompts) == 1 and shown in model.prompts[0]
+    assert "wren" not in model.prompts[0].lower()
+    assert real.get("/api/profile").json == before  # a suggestion saves nothing
+    assert "Oakmoss" not in caplog.text
+    # What is suggested can be saved as it is.
+    assert put(real, "experience", [found["value"]], before["version"]).status == 200
+
+
+def test_a_name_is_needed_and_the_one_in_the_profile_always_counts(real, model):
+    reply = suggest(real, PASTED)
+    assert (reply.status, list(reply.json["error"]["fields"])) == (422, ["name"])
+    put(real, "about", section("about"), 0)
+    reply = suggest(real, PASTED, "Someone Else", send=True)
+    assert (reply.status, model.prompts) == (422, [])
+
+
+def test_a_missing_key_is_said_when_the_text_would_be_sent(real):
+    shown = suggest(real, PASTED, "Wren Talbot-Ashe").json["will_send"]
+    reply = suggest(real, shown, "Wren Talbot-Ashe", send=True)
+    assert (reply.status, reply.json["error"]["code"]) == (503, "model_not_set_up")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        [],
+        {"text": "x"},
+        {"text": "x", "name": "Wren Ashe", "send": 1},
+        {"text": 1, "name": "Wren Ashe", "send": False},
+        {"text": " \n ", "name": "Wren Ashe", "send": False},
+        {"text": "x" * 10_001, "name": "Wren Ashe", "send": False},
+    ],
+)
+def test_a_resume_in_the_wrong_shape_is_refused(real, body):
+    assert real.post("/api/profile/suggest", body).status == 422
+
+
 def test_a_refused_value_names_the_field(real):
     links = [f"https://{n}.example.test" for n in range(4)]
     reply = put(real, "about", {**section("about"), "links": links}, 0)
@@ -135,6 +214,6 @@ def test_the_first_facts_form_still_works_beside_it(real):
     assert after["preferences"] == SECTIONS["preferences"]
 
 
-def test_preview_and_suggest_wait_for_their_own_issues(real):
-    for reply in (real.get("/api/profile/preview.pdf"), real.post("/api/profile/suggest", {})):
+def test_the_preview_waits_for_its_own_issue(real):
+    for reply in (real.get("/api/profile/preview.pdf"),):
         assert (reply.status, reply.json["error"]["code"]) == (503, "not_available")
