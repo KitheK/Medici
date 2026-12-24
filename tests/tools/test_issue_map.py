@@ -89,7 +89,7 @@ def test_validator_rejects_missing_field_and_empty_files_allowed():
 def test_real_issue_map_is_valid_and_complete():
     data = im.load(im.DEFAULT_MAP)
     assert im.validate(data) == []
-    assert len(data["issues"]) == 65  # 37 plan + 5 CI (H1) + 3 MVP + 13 listings + 7 production
+    assert len(data["issues"]) == 72  # 37 plan + 5 CI (H1) + 3 MVP + 13 listings + 7 production + 7 wiring
     index = im.by_id(data)
     for i in data["issues"]:
         if i["owner"] != "human":

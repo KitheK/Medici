@@ -1,6 +1,6 @@
 # API endpoints
 
-Issues: E7-1, E5-6, E13-1, E8-2. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E7-1, E5-6, E13-1, E8-2, E14-1, E14-2, E14-7. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 

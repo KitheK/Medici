@@ -1148,7 +1148,10 @@
         "src/medici/store/**",
         "migrations/**",
         "tests/security/**",
-        "docs/**"
+        "docs/**",
+        ".github/workflows/ci.yml",
+        "pyproject.toml",
+        "Makefile"
       ],
       "acceptance": [
         "$ pytest tests/security -q",
@@ -1905,6 +1908,260 @@
       "status": "todo",
       "passes": false,
       "notes": "Production work not in the original plan (2026-12-23)."
+    },
+    {
+      "id": "E14-1",
+      "title": "Say which key is missing instead of a vague error",
+      "epic": "E14",
+      "depends_on": [
+        "E7-1",
+        "E11-2",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:S"
+      ],
+      "files_allowed": [
+        "src/medici/api/**",
+        "src/medici/model/client.py",
+        "src/medici/model/config.py",
+        "src/medici/model/anthropic_client.py",
+        "src/medici/discovery/search.py",
+        "src/medici/store/suppression.py",
+        "tests/api/**",
+        "tests/model/**",
+        "tests/discovery/**",
+        "tests/store/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/api tests/model -q",
+        "Without MEDICI_SUPPRESSION_KEY or the model's key, research, drafts and opt-out name the missing setting and never say to try again",
+        "No message or log line ever shows a key's value"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
+    },
+    {
+      "id": "E14-2",
+      "title": "Save button, saved list and recheck command",
+      "epic": "E14",
+      "depends_on": [
+        "E6-1",
+        "E6-2",
+        "E6-3",
+        "E14-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/api/**",
+        "src/medici/network/**",
+        "web/src/app/**",
+        "web/src/review/**",
+        "web/src/saved/**",
+        "web/styles/**",
+        "web/tests/**",
+        "tests/api/**",
+        "tests/network/**",
+        "tests/privacy/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/api tests/network -q",
+        "$ npm test --prefix web",
+        "A person is saved only on a click; the saved list can be exported, and one or all deleted",
+        "`python -m medici.network` rechecks saved people and prints how to schedule itself; it installs nothing",
+        "Opting a person out removes them from the saved list"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
+    },
+    {
+      "id": "E14-3",
+      "title": "Mask personal data in server and refresh logs",
+      "epic": "E14",
+      "depends_on": [
+        "E3-3",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:S"
+      ],
+      "files_allowed": [
+        "src/medici/logging/**",
+        "src/medici/api/__main__.py",
+        "src/medici/refresh/__main__.py",
+        "tests/logging/**",
+        "tests/privacy/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/logging tests/privacy -q",
+        "The server and the refresh install the masking before any other work",
+        "A name or address logged by either is masked (tested through the real entry points)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
+    },
+    {
+      "id": "E14-4",
+      "title": "Commands for the batch runner and the agent",
+      "epic": "E14",
+      "depends_on": [
+        "E9-1",
+        "E9-2",
+        "E9-3",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/batch/**",
+        "src/medici/agent/**",
+        "src/medici/research/AGENTS.md",
+        "tests/batch/**",
+        "tests/agent/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/batch tests/agent -q",
+        "`python -m medici.batch` needs an explicit budget cap and prints the run report",
+        "`python -m medici.agent` asks before every save; no answer means no",
+        "Both name a missing key before anything is fetched"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
+    },
+    {
+      "id": "E14-5",
+      "title": "One shared check on company domains",
+      "epic": "E14",
+      "depends_on": [
+        "E2-3",
+        "E2-8",
+        "E11-2",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/fetch/**",
+        "src/medici/research/run.py",
+        "src/medici/cli/__main__.py",
+        "tests/fetch/**",
+        "tests/research/**",
+        "tests/cli/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/fetch tests/research tests/cli -q",
+        "IP addresses (also disguised), local names and LinkedIn are refused before any request, in research and in the review command",
+        "A public name that resolves to a private, loopback or link-local address is refused, also after a redirect"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
+    },
+    {
+      "id": "E14-6",
+      "title": "Clean-up: flaky demo test and unused model client",
+      "epic": "E14",
+      "depends_on": [
+        "E2-7",
+        "E2-8",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:S"
+      ],
+      "files_allowed": [
+        "src/medici/model/local_client.py",
+        "src/medici/model/AGENTS.md",
+        "tests/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/model tests/cli -q",
+        "The full test suite passes twice in a row on one computer",
+        "`model/local_client.py` is gone and nothing refers to it; the loopback-only rule for a local model stays tested"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
+    },
+    {
+      "id": "E14-7",
+      "title": "Move the direct SQLite modules onto the shared store",
+      "epic": "E14",
+      "depends_on": [
+        "E8-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:L"
+      ],
+      "files_allowed": [
+        "src/medici/api/**",
+        "src/medici/batch/**",
+        "src/medici/listings/**",
+        "src/medici/network/**",
+        "src/medici/optout/**",
+        "src/medici/refresh/**",
+        "src/medici/research/**",
+        "src/medici/sources/boards/**",
+        "src/medici/cli/**",
+        "src/medici/store/**",
+        "tests/**"
+      ],
+      "acceptance": [
+        "$ pytest tests -q",
+        "No module outside `medici.store` imports sqlite3",
+        "The app runs on Postgres in CI"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "From the E8-1 security review: these modules use SQLite directly."
     }
   ]
 }
