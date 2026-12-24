@@ -42,7 +42,8 @@ def deny_all(_request: SaveRequest) -> bool:
     return False
 
 
-def _printable(text: str) -> str:
+def printable(text: str) -> str:
+    """``text`` with no control characters, so it cannot move the cursor or redraw a line."""
     return "".join(ch if ch.isprintable() else " " for ch in text)
 
 
@@ -55,7 +56,7 @@ def ask_on_terminal(
     """Show what will be saved and wait for the person to type yes."""
     # A title or company comes from a listing anyone could write: no control characters, so it
     # cannot redraw the prompt.
-    show(f"Medici wants to: {_printable(request.what)}")
+    show(f"Medici wants to: {printable(request.what)}")
     try:
         answer = ask("Save? Type yes to go ahead: ")
     except (EOFError, KeyboardInterrupt):
@@ -97,4 +98,12 @@ def guarded(tool: Tool, approve: Approver) -> Tool:
     return replace(tool, run=run)
 
 
-__all__ = ["DECLINED", "Approver", "SaveRequest", "ask_on_terminal", "deny_all", "guarded"]
+__all__ = [
+    "DECLINED",
+    "Approver",
+    "SaveRequest",
+    "ask_on_terminal",
+    "deny_all",
+    "guarded",
+    "printable",
+]
