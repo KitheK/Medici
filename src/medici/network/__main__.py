@@ -12,6 +12,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from medici.fetch import NotAllowed, Page, Skipped, company_fetcher
+from medici.logging.names import saved_names
+from medici.logging.safe import RedactingFilter, install
 from medici.network import LOCAL_OWNER
 from medici.network.schedule import instructions
 from medici.network.verify import PageSource, ReverifyReport, reverify_saved
@@ -46,6 +48,7 @@ def main(
     argv: list[str] | None = None,
     *,
     fetcher_for: Callable[[str], PageSource] = company_fetcher,
+    mask: RedactingFilter | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(prog="python -m medici.network", description=__doc__)
     parser.add_argument(
@@ -61,6 +64,8 @@ def main(
     )
     args = parser.parse_args(argv)
     database = args.db.absolute()
+    if mask:
+        mask.names_from(lambda: saved_names(database))
     if args.schedule:
         print(instructions(Path(sys.executable), database))
         return 0
@@ -99,4 +104,6 @@ def _pages(ids: tuple[int, ...]) -> str:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # Installed here, before anything else runs, and not in main(): it changes the whole process,
+    # which a test that calls main() must not do to the tests after it.
+    raise SystemExit(main(mask=install()))

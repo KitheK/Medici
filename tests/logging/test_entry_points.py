@@ -6,6 +6,7 @@ before the command starts, so nothing reaches the web. One stand-in logs as a li
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import subprocess
@@ -17,8 +18,12 @@ from pathlib import Path
 
 import pytest
 
+from medici.agent.__main__ import main as agent
+from medici.batch.__main__ import main as batch
 from medici.listings.models import ListingPerson, RawListing
 from medici.listings.store import add_listings, init_listings, list_live, save_people
+from medici.logging.safe import RedactingFilter
+from medici.network.__main__ import main as network
 from medici.store.db import connect, init_schema
 
 pytestmark = [pytest.mark.integration, pytest.mark.privacy]
@@ -161,7 +166,9 @@ def test_the_server_masks_what_it_logs_and_prints_as_before(tmp_path, database):
     )
 
 
-@pytest.mark.parametrize("command", ["medici.api", "medici.refresh"])
+@pytest.mark.parametrize(
+    "command", ["medici.api", "medici.refresh", "medici.batch", "medici.agent", "medici.network"]
+)
 def test_the_mask_is_on_before_the_arguments_are_read(tmp_path, command):
     done = subprocess.run(
         [sys.executable, "-m", command, "--help"],
@@ -173,3 +180,22 @@ def test_the_mask_is_on_before_the_arguments_are_read(tmp_path, command):
     )
     assert done.returncode == 0
     assert done.stderr.splitlines() == ["starting for [email]"]
+
+
+@pytest.mark.parametrize(
+    ("main", "arguments"),
+    [
+        (batch, ["--budget", "1"]),
+        (agent, ["Research listing 1", "--budget", "1"]),
+        (network, ["--schedule"]),
+    ],
+    ids=["batch", "agent", "network"],
+)
+def test_each_command_masks_the_names_in_its_own_database(monkeypatch, database, main, arguments):
+    for key in ("ANTHROPIC_API_KEY", "MEDICI_SUPPRESSION_KEY", "MEDICI_SUPPRESSION_KEY_FILE"):
+        monkeypatch.delenv(key, raising=False)  # batch and agent stop before fetching anything
+    mask = RedactingFilter()
+    main([*arguments, "--db", str(database)], mask=mask)
+    record = logging.LogRecord("x", logging.INFO, "", 0, "asked %s", (NAME,), None)
+    mask.filter(record)
+    assert record.getMessage() == "asked [name]"

@@ -1,6 +1,7 @@
 """Research one listing: read the company's site, search the web, choose people, guess, save.
 
-Runs when the user opens a listing (``POST /api/listings/{id}/research``), never for every listing.
+Runs when the user opens a listing (``POST /api/listings/{id}/research``), or asks for it in the
+terminal (``medici.batch``, ``medici.agent``). It never runs by itself.
 Opt-outs are checked twice: when people are chosen, and again for each person, with their guessed
 address, just before anything is stored. A failed check stores nobody.
 """

@@ -2145,9 +2145,11 @@
         "size:L"
       ],
       "files_allowed": [
+        "src/medici/agent/**",
         "src/medici/api/**",
         "src/medici/batch/**",
         "src/medici/listings/**",
+        "src/medici/logging/**",
         "src/medici/network/**",
         "src/medici/optout/**",
         "src/medici/refresh/**",

@@ -74,7 +74,7 @@ def test_listings_on_the_same_host_share_one_fetcher_and_so_one_limiter(batch):
         make_fetcher=rig.make_fetcher,
         clock=rig.clock,
     )
-    assert sorted(rig.fetchers) == sorted(frozenset({host}) for host in HOSTS)
+    assert sorted(rig.fetchers) == sorted(frozenset({host, f"www.{host}"}) for host in HOSTS)
 
 
 def test_the_batch_stops_cleanly_at_the_cap(batch):
@@ -275,7 +275,14 @@ def test_a_domain_written_differently_is_still_one_host():
     one = pool.for_domain(HOSTS[0])
     assert pool.for_domain(HOSTS[0].upper() + ".") is one
     assert pool.for_domain(f" {HOSTS[0]} ") is one
-    assert rig.fetchers == [frozenset({HOSTS[0]})]
+    assert pool.for_domain(f"www.{HOSTS[0]}") is one
+    assert rig.fetchers == [frozenset({HOSTS[0], f"www.{HOSTS[0]}"})]
+
+
+def test_no_domain_means_no_company_site():
+    rig = Rig()
+    FetcherPool(rig.make_fetcher).for_domain(None)
+    assert rig.fetchers == [frozenset()]
 
 
 def test_batches_with_the_default_fetchers_share_one_pool(batch, monkeypatch):

@@ -1,6 +1,6 @@
 # Command-line review card
 
-Issues: E2-6, E2-8, E14-7. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E2-6, E2-8, E14-5, E14-7. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 

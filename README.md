@@ -14,6 +14,21 @@ make ci        # lint, tests, privacy tests, issue-map validation
 make next      # which issue is ready to build
 ```
 
+## Running it
+
+```bash
+python -m medici.api --demo     # the app with invented data; needs no keys
+python -m medici.api            # the app with your own data
+python -m medici.refresh        # fetch new listings now
+python -m medici.batch --budget 2.50 --limit 20               # research the newest listings
+python -m medici.agent "Research listing 12" --budget 0.50    # asks before every save
+python -m medici.network        # check your saved people's pages again
+```
+
+Finding people needs `ANTHROPIC_API_KEY` and `MEDICI_SUPPRESSION_KEY`; a missing one is named
+before anything is fetched. The budget is Medici's own estimate, not the real bill. `refresh` and
+`network` print a schedule with `--schedule` and install nothing.
+
 ## Building with agents
 
 Claude Code and Cursor share `AGENTS.md`. One issue per session, in its own worktree:
