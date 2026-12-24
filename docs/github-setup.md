@@ -6,7 +6,7 @@
 issue_map.json ── queue (tools/queue.py) ─┬─ claude-code lane ─► build-claude.yml ─► PR claude/issue-ID ──┐
  (deps, owner, WIP limit per lane)        └─ cursor lane      ─► build-cursor.yml ─► PR cursor/issue-ID ──┤
                                                                                                            ▼
- CI (ci.yml): lint+unit · integration · e2e · scope  ──► required check `ci`
+ CI (ci.yml): lint+unit · web · integration · e2e · scope  ──► required check `ci`
  agent-review.yml: one reviewer per PR: Cursor for Claude's PRs · Claude for Cursor's and human PRs
                     ──► required check `review-gate`            then you merge
 ```
@@ -22,6 +22,7 @@ own PR. Each PR gets one reviewer (`tools/pick_reviewer.py`); Claude reviews hum
 | Unit | `make test-unit` | pure logic, fake model | every PR |
 | Integration | `make test-integration` | fixture site, sqlite, CLI subprocess, API contracts | every PR |
 | End-to-end | `make test-e2e` | whole workflows from the outside (Playwright joins when `web/` exists) | every PR |
+| Web | `make test-web` | the web app's own tests on a fake page (Node 22) | every PR |
 | Privacy | `make privacy` | rules that may never be weakened | every PR |
 | Scope | `tools/check_files_allowed.py` | a branch touches only its issue's `files_allowed` | every PR |
 | Manual | `docs/manual-testing.md` | live web, real model, visual and human checks | before release |

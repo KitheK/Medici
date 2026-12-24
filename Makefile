@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: install install-postgres lint test test-unit test-integration test-e2e privacy ci serve-fixtures validate-map next hooks
+.PHONY: install install-postgres lint test test-unit test-integration test-e2e test-web privacy ci serve-fixtures validate-map next hooks
 
 install:
 	$(PY) -m pip install -e ".[dev]"
@@ -27,11 +27,15 @@ test-integration:
 test-e2e:
 	$(PY) -m pytest -q -m e2e
 
+# The web app's own tests, on a fake page. Needs Node 22 or later, and installs nothing.
+test-web:
+	npm test --prefix web
+
 privacy:
 	$(PY) -m pytest -q -m privacy
 
 # One command, same on a clean clone, locally and in CI.
-ci: lint test-unit test-integration test-e2e privacy validate-map
+ci: lint test-unit test-integration test-e2e test-web privacy validate-map
 
 serve-fixtures:
 	$(PY) fixtures/serve.py
