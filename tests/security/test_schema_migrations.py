@@ -1,7 +1,7 @@
 """The numbered migrations build the same database the app builds, on an empty database.
 
-Postgres files are checked against their SQLite partners here; running them needs a Postgres
-server, which CI does not have yet (see docs/security-review.md, open decisions).
+Postgres files are checked against their SQLite partners here. They are run on a real Postgres
+server in tests/security/test_postgres_migrations.py.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 import pytest
 
 from medici.listings.store import init_listings
+from medici.network.verify import init_checks
 from medici.refresh.run import needs_refresh
 from medici.sources.boards.schedule import BoardSchedule
 from medici.store import migrate
@@ -26,6 +27,7 @@ def _app_schema() -> sqlite3.Connection:
     conn = connect(":memory:")
     init_schema(conn)
     init_listings(conn)
+    init_checks(conn)
     needs_refresh(conn, NOW)
     BoardSchedule(conn)
     return conn

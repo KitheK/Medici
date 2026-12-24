@@ -1157,7 +1157,7 @@
         "$ pytest tests/security -q",
         "Secrets in a vault, encryption on, migration passes"
       ],
-      "status": "blocked",
+      "status": "review",
       "passes": false,
       "notes": ""
     },

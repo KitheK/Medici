@@ -19,8 +19,11 @@ Persist contacts with retention built in. SQLite first, Postgres at E8-1.
   secret store); no default, and errors never show the value. Use it for every new secret.
 - `migrate.py`: applies `migrations/NNNN_name.(sqlite|postgres).sql` in order and records them in
   `schema_migrations`.
-- E8-1: Postgres migration in `migrations/`, secrets from a vault, encryption on. What is done and
-  what is still to decide is in `docs/security-review.md`.
+- `postgres.py`: `connect()` opens Postgres from the `MEDICI_DATABASE_URL` secret, and refuses a
+  server off this computer without `sslmode=verify-full`. The driver is the optional extra
+  `medici[postgres]`; nothing else in the app may need it.
+- E8-1: Postgres migration in `migrations/`, secrets from a vault, encryption on. What is built,
+  and what waits for hosting, is in `docs/security-review.md`.
 
 ## Rules for this area
 

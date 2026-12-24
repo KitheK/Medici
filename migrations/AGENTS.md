@@ -11,4 +11,6 @@ Issue: E8-1. Database migrations for the move from SQLite to Postgres. Each migr
 - Plain DDL only: no rows, no `$$` function bodies. Postgres files use no SQLite-only syntax.
 - `0001_baseline` matches what the app's own start-up code builds. A new or changed table needs a
   new migration, never an edit to an old one.
-- Tests: `tests/security/test_schema_migrations.py`.
+- Tests: `tests/security/test_schema_migrations.py`, plus
+  `tests/security/test_postgres_migrations.py` on a real Postgres (CI's integration job; skipped
+  on a computer without the driver and `MEDICI_TEST_DATABASE_URL`).

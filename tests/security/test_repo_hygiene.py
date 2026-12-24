@@ -63,9 +63,67 @@ def _sql_calls(tree: ast.AST):
             yield node
 
 
-def _built_from_text(arg: ast.expr) -> bool:
-    """An f-string, a `+` or `%` join, or a `.format()` call: SQL put together from values."""
-    if isinstance(arg, ast.JoinedStr | ast.BinOp):
+def _fixed_names(tree: ast.AST) -> set[str]:
+    """Names whose every assignment in the file is fixed text: a string literal, or an f-string
+    that only puts in other such names. Putting one of these into SQL adds no outside value."""
+    values: dict[str, list[ast.expr]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        else:
+            continue
+        for target in targets:
+            if isinstance(target, ast.Name):
+                values.setdefault(target.id, []).append(value)
+            else:  # unpacking or attributes: whatever it binds is not known to be fixed
+                for inner in ast.walk(target):
+                    if isinstance(inner, ast.Name):
+                        values.setdefault(inner.id, []).append(ast.Name("?"))
+    for node in ast.walk(tree):  # loop variables, `with ... as`, parameters, augmented assignments
+        if isinstance(node, ast.For | ast.comprehension | ast.withitem | ast.AugAssign):
+            target = getattr(node, "target", None) or getattr(node, "optional_vars", None)
+            for inner in ast.walk(target) if target is not None else ():
+                if isinstance(inner, ast.Name):
+                    values.setdefault(inner.id, []).append(ast.Name("?"))
+        elif isinstance(node, ast.arg):
+            values.setdefault(node.arg, []).append(ast.Name("?"))
+
+    fixed: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for name, assigned in values.items():
+            if name not in fixed and all(_is_fixed(v, fixed) for v in assigned):
+                fixed.add(name)
+                changed = True
+    return fixed
+
+
+def _is_fixed(value: ast.expr, fixed: set[str]) -> bool:
+    if isinstance(value, ast.Constant):
+        return isinstance(value.value, str)
+    if isinstance(value, ast.JoinedStr):
+        return all(
+            isinstance(part, ast.Constant)
+            or (
+                isinstance(part, ast.FormattedValue)
+                and part.format_spec is None
+                and isinstance(part.value, ast.Name)
+                and part.value.id in fixed
+            )
+            for part in value.values
+        )
+    return False
+
+
+def _built_from_text(arg: ast.expr, fixed: frozenset[str] = frozenset()) -> bool:
+    """An f-string that puts in anything but fixed text, a `+` or `%` join, or a `.format()`,
+    `.join()` or `.replace()` call: SQL put together from values."""
+    if isinstance(arg, ast.JoinedStr):
+        return not _is_fixed(arg, set(fixed))
+    if isinstance(arg, ast.BinOp):
         return True
     return (
         isinstance(arg, ast.Call)
@@ -75,28 +133,55 @@ def _built_from_text(arg: ast.expr) -> bool:
 
 
 def test_sql_is_never_built_from_text():
-    """Values reach the database only as bound parameters (`?` or `%s`)."""
+    """Values reach the database only as bound parameters (`?` or `%s`). Table names held in
+    fixed text may be put in with an f-string."""
     offenders = []
     for path in sorted((ROOT / "src" / "medici").rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
+        fixed = frozenset(_fixed_names(tree))
         offenders += [
             f"{path.relative_to(ROOT).as_posix()}:{call.lineno}"
             for call in _sql_calls(tree)
-            if _built_from_text(call.args[0])
+            if _built_from_text(call.args[0], fixed)
         ]
     assert offenders == []
 
 
 def test_the_check_catches_built_sql():
-    tree = ast.parse(
-        'conn.execute(f"SELECT * FROM t WHERE name = {name}")\n'
-        'conn.execute("SELECT * FROM t WHERE id = " + str(x))\n'
-        'conn.execute("SELECT {}".format(x))\n'
-        'conn.execute("SELECT * FROM t WHERE id = ?", (x,))\n'
+    source = (
+        'TABLE = "checks"\n'
+        'ALIAS = f"{TABLE}"\n'
+        "def run(conn, name, x):\n"
+        '    mine = "SELECT id FROM contacts WHERE id = ?"\n'
+        '    conn.execute(f"SELECT * FROM t WHERE name = {name}")\n'
+        '    conn.execute("SELECT * FROM t WHERE id = " + str(x))\n'
+        '    conn.execute("SELECT {}".format(x))\n'
+        '    conn.execute("SELECT * FROM t WHERE id = ?", (x,))\n'
+        '    conn.execute(f"DELETE FROM {ALIAS} WHERE id IN ({mine})", (x,))\n'
+        '    conn.execute(f"SELECT * FROM {TABLE!r}")\n'
+        "    for TABLE in (name,):\n"
+        "        pass\n"
     )
-    assert [_built_from_text(call.args[0]) for call in _sql_calls(tree)] == [
+    tree = ast.parse(source)
+    fixed = frozenset(_fixed_names(tree))
+    assert "mine" in fixed and "name" not in fixed
+    assert "TABLE" not in fixed  # the loop rebinds it, so it is no longer fixed
+    assert [_built_from_text(call.args[0], fixed) for call in _sql_calls(tree)] == [
         True,
         True,
         True,
         False,
+        True,  # ALIAS depends on TABLE, which the loop made unknown
+        True,
     ]
+
+
+def test_fixed_text_may_name_a_table():
+    tree = ast.parse(
+        'TABLE = "checks"\n'
+        "def run(conn, x):\n"
+        '    mine = "SELECT id FROM contacts WHERE id = ?"\n'
+        '    conn.execute(f"DELETE FROM {TABLE} WHERE id IN ({mine})", (x,))\n'
+    )
+    fixed = frozenset(_fixed_names(tree))
+    assert [_built_from_text(call.args[0], fixed) for call in _sql_calls(tree)] == [False]
