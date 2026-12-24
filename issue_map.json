@@ -2291,8 +2291,8 @@
         "On a phone an open role has People and Resume tabs that work from the keyboard",
         "An empty list offers Paste a job"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "The phone tabs and the empty-list button come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24). Built by Claude in parallel at the owner's request; Cursor reviews."
     },
     {
@@ -2334,8 +2334,8 @@
         "The shared fetch rules hold: fixed Logo.dev hosts, robots.txt, at most 1 request a second for each host, and no redirect to another host (tested)",
         "The image file is kept on this computer outside the repository and the database, and deleted once no live listing has that company (tested)"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Owner chose Logo.dev. Needs www.logo.dev, api.logo.dev and img.logo.dev allowed on the builder's network. Until E15-4 the key comes from MEDICI_LOGO_KEY. The styles for a logo over the letters come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
     {
@@ -2428,8 +2428,8 @@
         "Saving one section leaves the others alone; saving from an old version is refused with changed_elsewhere",
         "The ready list names each missing field"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
     {
@@ -2468,8 +2468,8 @@
         "If another tab saved first, the page says so and keeps what was typed",
         "Works at 375 px in light and dark"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Builds against a fake of the agreed API; E15-10 joins it to E15-5. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24). Built by Claude in parallel at the owner's request; Cursor reviews."
     },
     {
@@ -2503,8 +2503,8 @@
         "Delete everything needs DELETE typed, and says that opt-outs stay and why",
         "The download warns that it holds other people's details"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Builds against a fake of the agreed API; E15-10 joins it to E15-4 and E15-8. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24). Built by Claude in parallel at the owner's request; Cursor reviews."
     },
     {
@@ -2535,13 +2535,18 @@
         "src/medici/settings/**",
         "src/medici/listings/store.py",
         "tests/settings/**",
-        "tests/listings/**"
+        "tests/listings/**",
+        "web/src/profile/data.js",
+        "web/tests/profile/settings/**",
+        "src/medici/logos/**",
+        "tests/logos/**"
       ],
       "acceptance": [
         "$ pytest tests/profile tests/api -q",
         "The download never holds a key or an opt-out (tested, privacy)",
         "Delete everything removes facts, preferences, drafts, saved people and keys, and keeps opt-outs and their key (tested, privacy)",
-        "The preview PDF is built from the user's facts with no model call"
+        "The preview PDF is built from the user's facts with no model call",
+        "Delete everything also empties the logo folder; Delete my facts leaves preferences alone, and the page says so (tested)"
       ],
       "status": "todo",
       "passes": false,
@@ -2552,7 +2557,6 @@
       "title": "Fill the profile from pasted resume text",
       "epic": "E15",
       "depends_on": [
-        "E15-8",
         "E15-5",
         "E15-6",
         "E0-1",
@@ -2574,7 +2578,9 @@
         "web/styles/import.css",
         "tests/profile/**",
         "tests/api/test_profile.py",
-        "web/tests/profile/import/**"
+        "web/tests/profile/import/**",
+        "web/src/app/api.js",
+        "web/tests/app/api.test.js"
       ],
       "acceptance": [
         "$ npm test --prefix web",
@@ -2615,7 +2621,11 @@
         "web/**",
         "tests/api/**",
         "tests/e2e/**",
-        "docs/**"
+        "docs/**",
+        "tests/drafts/**",
+        "tests/resume/**",
+        "AGENTS.md",
+        "README.md"
       ],
       "acceptance": [
         "$ npm test --prefix web",
@@ -2623,7 +2633,10 @@
         "In a real browser: add a key in the page, then research a role without restarting",
         "Old #/facts links open the profile, and /api/facts is gone",
         "The privacy page and docs/privacy-notice.md cover Logo.dev, keys, preferences, the download and deletion",
-        "Every screen works at 1440 and 375 px in light and dark, with no sideways scrolling"
+        "Every screen works at 1440 and 375 px in light and dark, with no sideways scrolling",
+        "The app's own resume and its editor show awards, courses, certificates, spoken languages and project links, and emails use the saved sign-off",
+        "Use my preferences filters the role list, and one click shows all roles again; the saved theme applies when Medici opens",
+        "The demo has a working profile and never reads or changes real keys (tested, privacy)"
       ],
       "status": "todo",
       "passes": false,

@@ -209,7 +209,10 @@ GET    /api/profile/preview.pdf   a PDF, or 409 with what is missing
 GET    /api/data                  {"facts", "drafts", "saved_people", "keys", "opt_outs"}: counts
 GET    /api/data/export           a JSON file
 POST   /api/data/delete           {"what": "facts" | "everything"}  ->  {"deleted": true}
-POST   /api/profile/suggest       {"text": "..."}  ->  {"suggestions": [{"section", "value", "from"}]}
+POST   /api/profile/suggest       {"text", "name", "send": false}  ->  {"will_send": "..."}, no model
+                                  {"text": that text, "name", "send": true}  ->  {"suggestions":
+                                  [{"section", "value", "from"}]}; refused if cleaning it again
+                                  would change it. "value" is one item in the shape below
 ```
 
 **The profile's shapes.** Every key is always present in an answer: `""`, `[]` or `false` when empty.
