@@ -2215,6 +2215,405 @@
       "status": "todo",
       "passes": false,
       "notes": "Owner decision 13 on the data map (2026-12-24): build before anyone but the owner uses Medici, so E8-3 depends on it. Today a link is recorded but never matched: research asks by name, company and email, and listings.match.Target ignores the link because a source page may list colleagues too. After E14-7, which moves the same modules."
+    },
+    {
+      "id": "E15-1",
+      "title": "Frame: scroll from anywhere, and separate files for each part",
+      "epic": "E15",
+      "depends_on": [
+        "E12-3",
+        "E14-2",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "web/index.html",
+        "web/styles/**",
+        "web/src/app/**",
+        "web/src/profile/**",
+        "web/src/listings/listings.js",
+        "web/tests/**",
+        "web/DESIGN.md",
+        "src/medici/api/**",
+        "tests/api/**",
+        "docs/architecture.md"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/api -q",
+        "In a real browser with 300 roles, the wheel scrolls the page from the open role, the margins and the top bar, and scrolls the role list from the list, at 1440, 1024 and 375 px",
+        "At the end of the role list the wheel carries on to the page",
+        "The role list and the profile each have their own style file, and nothing looks different apart from scrolling",
+        "Keys, logos and the profile each have their own API file, so later issues share none"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Today .rail and main never scroll, and overscroll-behavior: contain stops the wheel reaching the page. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+    },
+    {
+      "id": "E15-2",
+      "title": "Role list: Show more, shorter rows and phone tabs",
+      "epic": "E15",
+      "depends_on": [
+        "E15-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "cursor",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "web/src/listings/**",
+        "web/src/review/**",
+        "web/styles/listings.css",
+        "web/styles/review.css",
+        "web/tests/listings/**",
+        "web/tests/review/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "With 300 roles, 15 rows are drawn and Show more adds 15; the count says how many of how many",
+        "Search, filters and order cover every role and go back to the first 15",
+        "After Show more, focus is on the first new role; opening a role further down shows the list as far as that role",
+        "On a phone an open role has People and Resume tabs that work from the keyboard",
+        "An empty list offers Paste a job"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "The phone tabs and the empty-list button come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+    },
+    {
+      "id": "E15-3",
+      "title": "Company logos from Logo.dev, through Medici's own server",
+      "epic": "E15",
+      "depends_on": [
+        "E15-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/logos/**",
+        "src/medici/api/logos.py",
+        "web/src/app/monogram.js",
+        "web/styles/logos.css",
+        "tests/logos/**",
+        "tests/api/test_logos.py",
+        "web/tests/app/monogram.test.js"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/logos tests/api -q",
+        "Logo.dev's current terms on credit and storage are checked first and written in src/medici/logos/AGENTS.md; the credit link is shown if they need it",
+        "Only the company name is sent out, and never for a role whose listing is gone",
+        "Only PNG, JPEG and WebP images under a size limit are served, judged by their content; SVG is refused",
+        "No key, no logo, a timeout or a wrong answer shows the two letters and never delays the list",
+        "The browser contacts no other site, and nothing is kept on disk"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Owner chose Logo.dev. Until E15-4 the key comes from MEDICI_LOGO_KEY. The styles for a logo over the letters come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+    },
+    {
+      "id": "E15-4",
+      "title": "Key store: add, test, create and remove keys",
+      "epic": "E15",
+      "depends_on": [
+        "E15-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:L"
+      ],
+      "files_allowed": [
+        "src/medici/settings/**",
+        "src/medici/api/keys.py",
+        "src/medici/api/stages.py",
+        "src/medici/model/**",
+        "src/medici/discovery/search.py",
+        "src/medici/store/suppression.py",
+        "src/medici/store/secret_source.py",
+        "tests/settings/**",
+        "tests/api/test_keys.py",
+        "tests/api/test_missing_settings.py",
+        "tests/model/**",
+        "tests/store/**",
+        "tests/discovery/test_discovery_search.py"
+      ],
+      "acceptance": [
+        "$ pytest tests/settings tests/api tests/model tests/store -q",
+        "No answer, log line, error or repr ever holds any part of a key (tested, privacy)",
+        "On Windows keys are encrypted with DPAPI for the account; elsewhere the file is readable by its owner only; keys are never in the database",
+        "A key set in the terminal wins, and a stored key works without a restart",
+        "Testing a key sends nothing personal and runs no model",
+        "The opt-out key can be created once and never shown, replaced or removed; if opt-outs exist without it, creating one is refused"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Local use only; hosted accounts are E13-1. Needs a security review. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+    },
+    {
+      "id": "E15-5",
+      "title": "Profile data: new fields, preferences and saving by section",
+      "epic": "E15",
+      "depends_on": [
+        "E15-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:L"
+      ],
+      "files_allowed": [
+        "src/medici/profile/**",
+        "src/medici/api/profile.py",
+        "src/medici/resume/edit/**",
+        "src/medici/resume/prompt/**",
+        "src/medici/resume/render/**",
+        "src/medici/resume/schema/**",
+        "src/medici/drafts/**",
+        "src/medici/listings/schema.py",
+        "src/medici/listings/store.py",
+        "templates/**",
+        "tests/profile/**",
+        "tests/resume/**",
+        "tests/drafts/**",
+        "tests/listings/**",
+        "tests/api/test_profile.py"
+      ],
+      "acceptance": [
+        "$ pytest tests/profile tests/resume tests/drafts tests/listings tests/api -q",
+        "Facts saved before this change load unchanged",
+        "The resume check accepts awards, courses and certificates the user entered and refuses any other (tested)",
+        "Name, email, phone, city, links and preferences never reach a model (tested, privacy)",
+        "Saving one section leaves the others alone; saving from an old version is refused with changed_elsewhere",
+        "The ready list names each missing field"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": " Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+    },
+    {
+      "id": "E15-6",
+      "title": "Profile screens: overview, about you, education, experience, projects and skills",
+      "epic": "E15",
+      "depends_on": [
+        "E15-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "cursor",
+      "labels": [
+        "size:L"
+      ],
+      "files_allowed": [
+        "web/src/profile/index.js",
+        "web/src/profile/overview.js",
+        "web/src/profile/about.js",
+        "web/src/profile/education.js",
+        "web/src/profile/experience.js",
+        "web/src/profile/projects.js",
+        "web/src/profile/skills.js",
+        "web/src/profile/list.js",
+        "web/styles/profile.css",
+        "web/tests/profile/facts/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "Each section saves alone, shows errors beside the field and warns before changes are lost",
+        "Items can be added, removed with Undo, and moved from the keyboard",
+        "The overview lists what is missing with links to the fields, and shows counts, never percentages",
+        "If another tab saved first, the page says so and keeps what was typed",
+        "Works at 375 px in light and dark"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Builds against a fake of the agreed API; E15-10 joins it to E15-5. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+    },
+    {
+      "id": "E15-7",
+      "title": "Settings screens: preferences, keys and your data",
+      "epic": "E15",
+      "depends_on": [
+        "E15-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "cursor",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "web/src/profile/preferences.js",
+        "web/src/profile/keys.js",
+        "web/src/profile/data.js",
+        "web/styles/settings.css",
+        "web/tests/profile/settings/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "Every key state is shown in words: not set, set here, set in the terminal, refused, lost",
+        "A key leaves the page's fields and memory once saved and is never put in local storage (tested, privacy)",
+        "Delete everything needs DELETE typed, and says that opt-outs stay and why",
+        "The download warns that it holds other people's details"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Builds against a fake of the agreed API; E15-10 joins it to E15-4 and E15-8. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+    },
+    {
+      "id": "E15-8",
+      "title": "Download, delete and resume preview",
+      "epic": "E15",
+      "depends_on": [
+        "E15-4",
+        "E15-5",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/profile/**",
+        "src/medici/api/data.py",
+        "src/medici/api/profile.py",
+        "tests/profile/**",
+        "tests/api/test_data.py",
+        "tests/api/test_profile.py"
+      ],
+      "acceptance": [
+        "$ pytest tests/profile tests/api -q",
+        "The download never holds a key or an opt-out (tested, privacy)",
+        "Delete everything removes facts, preferences, drafts, saved people and keys, and keeps opt-outs and their key (tested, privacy)",
+        "The preview PDF is built from the user's facts with no model call"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": " Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+    },
+    {
+      "id": "E15-9",
+      "title": "Fill the profile from pasted resume text",
+      "epic": "E15",
+      "depends_on": [
+        "E15-8",
+        "E15-5",
+        "E15-6",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/profile/**",
+        "src/medici/api/profile.py",
+        "web/src/profile/import.js",
+        "web/src/profile/index.js",
+        "web/styles/import.css",
+        "tests/profile/**",
+        "tests/api/test_profile.py",
+        "web/tests/profile/import/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/profile tests/api -q",
+        "Emails, phone numbers and links are removed before the model sees the text, and the user sees exactly what will be sent (tested, privacy)",
+        "A suggestion with words that are not in the pasted text is refused",
+        "Nothing is saved until the user ticks it"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Text only: reading a PDF needs a new dependency. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+    },
+    {
+      "id": "E15-10",
+      "title": "Join the frontend and check it in a browser",
+      "epic": "E15",
+      "depends_on": [
+        "E15-2",
+        "E15-3",
+        "E15-4",
+        "E15-5",
+        "E15-6",
+        "E15-7",
+        "E15-8",
+        "E15-9",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/api/**",
+        "web/**",
+        "tests/api/**",
+        "tests/e2e/**",
+        "docs/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/api tests/e2e -q",
+        "In a real browser: add a key in the page, then research a role without restarting",
+        "Old #/facts links open the profile, and /api/facts is gone",
+        "The privacy page and docs/privacy-notice.md cover Logo.dev, keys, preferences, the download and deletion",
+        "Every screen works at 1440 and 375 px in light and dark, with no sideways scrolling"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": " Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     }
   ]
 }
