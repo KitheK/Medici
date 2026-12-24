@@ -1,6 +1,6 @@
 # Saved contacts
 
-Issues: E6-1, E6-2, E6-3. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E6-1, E6-2, E6-3, E14-2, E14-7. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 
