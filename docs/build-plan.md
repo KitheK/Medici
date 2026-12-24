@@ -15,7 +15,8 @@ the user's own facts. Nothing is sent automatically. Saved contacts are private 
 postings), E2 walking skeleton, E3 people lane, E4 email step, E5 resume engine, E6 saved network,
 E7 review screen, E8 launch checks, E9 batch runner, E10 job listings, E11 people search,
 E12 drafts and editor, E13 production (accounts, hosting, billing, backups, monitoring,
-cost cap, support: work for running Medici for many people, added 2026-12-23).
+cost cap, support: work for running Medici for many people, added 2026-12-23), E14 wiring and
+clean-up (what was built but not reachable from the app, and bugs found by hand, added 2026-12-24).
 
 **Listings first (December 2026).** A daily refresh collects open Canadian roles from two public
 listing repositories and Medici's own job-board aggregator, so jobs no longer have to be pasted in
