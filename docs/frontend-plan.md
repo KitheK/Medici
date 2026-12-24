@@ -30,9 +30,11 @@ your profile. The shared rule of one request a second applies, so logos fill in 
 time. Logo.dev's terms, read from search results of its own pages on 2026-12-24 because the site was
 blocked where this was written:
 
-- A server that fetches its image network (`img.logo.dev`) and passes images on is **not** fair use.
+- A server that fetches ordinary image addresses (`img.logo.dev/NAME?token=...`) and passes the images
+  on is **not** fair use.
 - Files from its API (`api.logo.dev`, secret key) may be stored and served, on every plan. The answer
-  holds a download address that expires, so the file is kept, not the address.
+  holds a signed download address that expires, so the file is kept, not the address. The review of
+  #189 reports that this address is under `img.logo.dev/assets/`, and that the live pages agree.
 - A commercial project on the free plan must show a credit link on a page anyone can open. Medici
   shows it wherever a logo is shown.
 

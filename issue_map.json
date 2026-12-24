@@ -2330,13 +2330,13 @@
         "Only the company name is sent out, and never for a role whose listing is gone",
         "Only PNG, JPEG and WebP images under a size limit are served, judged by their content; SVG is refused",
         "No key, no logo, a timeout or a wrong answer shows the two letters and never delays the list",
-        "Logos come from api.logo.dev with the secret key, never img.logo.dev; the browser contacts no other site",
+        "Logos come from api.logo.dev with the secret key and the signed download address it answers with, never from an ordinary img.logo.dev image address; the browser contacts no other site",
         "The shared fetch rules hold: fixed Logo.dev hosts, robots.txt, at most 1 request a second for each host, and no redirect to another host (tested)",
         "The image file is kept on this computer outside the repository and the database, and deleted once no live listing has that company (tested)"
       ],
       "status": "todo",
       "passes": false,
-      "notes": "Owner chose Logo.dev. Needs www.logo.dev and api.logo.dev allowed on the builder's network. Until E15-4 the key comes from MEDICI_LOGO_KEY. The styles for a logo over the letters come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+      "notes": "Owner chose Logo.dev. Needs www.logo.dev, api.logo.dev and img.logo.dev allowed on the builder's network. Until E15-4 the key comes from MEDICI_LOGO_KEY. The styles for a logo over the letters come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
     {
       "id": "E15-4",
