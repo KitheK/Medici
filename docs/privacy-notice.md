@@ -51,8 +51,8 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
   - Drafts: `src/medici/drafts/email.py`.
   - Resumes: `src/medici/resume/prompt/generate.py`.
   - Postings: `src/medici/posting/parser.py`.
-- **Logo.dev**, only when the user has added a key for it. Medici sends the names of companies with a
-  live listing, and nothing about a person, a role or the user (`src/medici/logos/source.py`).
+- **Logo.dev**, only when the user has added a key for it. Medici sends the company's
+  name for each live listing whose logo the page asks for, and nothing about a person, a role or the user (`src/medici/logos/source.py`).
 - **Key tests.** Pressing Test asks Anthropic or Logo.dev one fixed question with that key. It sends
   nothing about the user and runs no model (`src/medici/settings/keys.py`, `test`).
 - **DNS.** To judge an email guess, Medici asks DNS whether the company's domain takes mail. It

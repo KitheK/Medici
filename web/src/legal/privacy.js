@@ -20,7 +20,7 @@ export function mountPrivacy(element) {
         "p",
         { class: "lead with-icon" },
         icon("lock"),
-        "Medici runs on this computer. What it finds stays in its own database here.",
+        "Medici runs on this computer. What it finds stays on this computer too.",
       ),
       h("h2", { class: "with-icon" }, icon("facts"), "What Medici collects"),
       h(
@@ -51,7 +51,7 @@ export function mountPrivacy(element) {
         ),
         item(
           "roles",
-          "If you add a Logo.dev key, Medici sends Logo.dev each company's name to find its logo. Never a person, a role or your facts. Without the key it asks nothing.",
+          "If you add a Logo.dev key, here or in the terminal, Medici sends Logo.dev the company's name for each role it shows, to find the logo. Never a person, a role or your facts. Without the key it asks nothing.",
         ),
         item(
           "no",
