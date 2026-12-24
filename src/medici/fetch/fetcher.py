@@ -4,13 +4,18 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Literal
 from urllib.error import HTTPError
 from urllib.parse import urljoin, urlparse
-from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+from urllib.request import Request
 
-from medici.fetch.allowlist import assert_allowed, host_allowed
+from medici.fetch.allowlist import (
+    ALLOWED_SUFFIXES,
+    FIXTURE_HOSTS,
+    NotAllowed,
+    assert_allowed,
+)
+from medici.fetch.connect import Connect, Resolve, checked_opener
 from medici.fetch.html import html_to_markdown
 from medici.fetch.ratelimit import RateLimiter
 from medici.fetch.robots import REDIRECT_CODES, USER_AGENT, RobotsCache
@@ -40,15 +45,6 @@ class Skipped:
     url: str
 
 
-@lru_cache(maxsize=1)
-def _no_redirect_opener():
-    class _NoRedirect(HTTPRedirectHandler):
-        def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ARG002
-            return None
-
-    return build_opener(_NoRedirect)
-
-
 def _read_limited(resp, limit: int = MAX_RESPONSE_BYTES) -> bytes:
     chunks: list[bytes] = []
     total = 0
@@ -64,6 +60,15 @@ def _read_limited(resp, limit: int = MAX_RESPONSE_BYTES) -> bytes:
 
 
 class Fetcher:
+    """Reads pages from the hosts it was given, and only at public addresses.
+
+    Build one for a company with ``medici.fetch.company_fetcher``. ``allow_fixture_hosts`` is for
+    the invented site on this computer (tests and ``--demo``): it opens loopback addresses, to
+    ``localhost`` and the reserved ``example.test`` names only, never to a company host.
+    ``resolve`` looks names up and ``connect`` opens a connection to an address already checked;
+    ``urlopen_fn`` replaces the network, and its checks, altogether. All three are for tests.
+    """
+
     def __init__(
         self,
         *,
@@ -72,17 +77,26 @@ class Fetcher:
         clock=None,
         sleep=None,
         urlopen_fn=None,
+        resolve: Resolve | None = None,
+        connect: Connect | None = None,
     ) -> None:
         self._company_hosts = company_hosts
         self._allow_fixture_hosts = allow_fixture_hosts
         self._limiter = RateLimiter(clock=clock, sleep=sleep)
         self._robots = RobotsCache(may_redirect=self._robots_may_redirect)
-        self._use_default_urlopen = urlopen_fn is None
-        self._urlopen = urlopen if urlopen_fn is None else urlopen_fn
+        if urlopen_fn is None:
+            urlopen_fn = checked_opener(
+                resolve=resolve, connect=connect, may_use_loopback=self._is_fixture_name
+            ).open
+        self._urlopen = urlopen_fn
+
+    def _is_fixture_name(self, host: str) -> bool:
+        name = host.lower()
+        return self._allow_fixture_hosts and (
+            name in FIXTURE_HOSTS or name.endswith(ALLOWED_SUFFIXES)
+        )
 
     def _open(self, req: Request, timeout: int = 30):
-        if self._use_default_urlopen:
-            return _no_redirect_opener().open(req, timeout=timeout)
         return self._urlopen(req, timeout=timeout)
 
     def _robots_urlopen(self, req: Request, timeout: int = 15):
@@ -90,14 +104,15 @@ class Fetcher:
 
     def _robots_may_redirect(self, from_url: str, to_url: str) -> bool:
         """Follow robots.txt within one site, or to a host the caller named, and nowhere else."""
-        target = urlparse(to_url)
-        host = target.hostname or ""
-        if target.scheme not in {"http", "https"} or not host_allowed(
-            host,
-            company_hosts=self._company_hosts,
-            allow_fixture_hosts=self._allow_fixture_hosts,
-        ):
+        try:
+            assert_allowed(
+                to_url,
+                company_hosts=self._company_hosts,
+                allow_fixture_hosts=self._allow_fixture_hosts,
+            )
+        except NotAllowed:
             return False
+        host = urlparse(to_url).hostname or ""
         origin = urlparse(from_url).hostname or ""
         same_site = host.removeprefix("www.") == origin.removeprefix("www.")
         return same_site or host in self._company_hosts
