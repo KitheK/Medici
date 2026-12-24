@@ -2334,7 +2334,7 @@
         "The shared fetch rules hold: fixed Logo.dev hosts, robots.txt, at most 1 request a second for each host, and no redirect to another host (tested)",
         "The image file is kept on this computer outside the repository and the database, and deleted once no live listing has that company (tested)"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Owner chose Logo.dev. Needs www.logo.dev, api.logo.dev and img.logo.dev allowed on the builder's network. Until E15-4 the key comes from MEDICI_LOGO_KEY. The styles for a logo over the letters come from PR 122. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
