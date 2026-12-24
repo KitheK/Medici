@@ -94,7 +94,8 @@ test("keys, the profile and your data use the agreed addresses", async () => {
   await api.deleteKey("logos");
   await api.profile();
   await api.saveProfile("education", 7, []);
-  await api.suggestProfile("Oakmoss Labs");
+  await api.suggestProfile("Oakmoss Labs", "Wren");
+  await api.suggestProfile("Oakmoss Labs", "Wren", { send: true });
   await api.profilePdf();
   await api.dataSummary();
   await api.exportData();
@@ -109,7 +110,8 @@ test("keys, the profile and your data use the agreed addresses", async () => {
       ["POST", "/api/keys/logos/delete", "{}"],
       ["GET", "/api/profile", undefined],
       ["PUT", "/api/profile/education", '{"version":7,"value":[]}'],
-      ["POST", "/api/profile/suggest", '{"text":"Oakmoss Labs"}'],
+      ["POST", "/api/profile/suggest", '{"text":"Oakmoss Labs","name":"Wren","send":false}'],
+      ["POST", "/api/profile/suggest", '{"text":"Oakmoss Labs","name":"Wren","send":true}'],
       ["GET", "/api/profile/preview.pdf", undefined],
       ["GET", "/api/data", undefined],
       ["GET", "/api/data/export", undefined],

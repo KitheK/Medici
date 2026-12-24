@@ -75,7 +75,9 @@ export function createApi(request = (path, options) => fetch(path, options)) {
     deleteKey: (name) => post(`/api/keys/${name}/delete`),
     profile: () => get("/api/profile"),
     saveProfile: (section, version, value) => put(`/api/profile/${section}`, { version, value }),
-    suggestProfile: (text) => post("/api/profile/suggest", { text }),
+    /** First cleans the text and shows it. A second request sends it to the model. */
+    suggestProfile: (text, name, { send = false } = {}) =>
+      post("/api/profile/suggest", { text, name, send }),
     profilePdf: async () => (await ask("GET", "/api/profile/preview.pdf")).blob(),
     dataSummary: () => get("/api/data"),
     exportData: () => get("/api/data/export"),
