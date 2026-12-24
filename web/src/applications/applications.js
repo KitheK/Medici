@@ -74,7 +74,7 @@ function card(listing, marks, redraw) {
     h(
       "div",
       { class: "job-top" },
-      companyMonogram(listing.company),
+      companyMonogram(listing.company, { id: listing.id }),
       h("p", { class: "company" }, listing.company),
     ),
     h("h3", {}, h("a", { href: `#/listing/${listing.id}` }, listing.title)),

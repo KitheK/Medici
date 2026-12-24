@@ -2255,7 +2255,7 @@
         "The role list and the profile each have their own style file, and nothing looks different apart from scrolling",
         "Keys, logos and the profile each have their own API file, so later issues share none"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Today .rail and main never scroll, and overscroll-behavior: contain stops the wheel reaching the page. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },

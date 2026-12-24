@@ -117,7 +117,7 @@ function listingHead(listing, now, { marks, onMark, people, match, savers }) {
     h(
       "div",
       { class: "listing-title" },
-      companyMonogram(listing.company, { size: "md" }),
+      companyMonogram(listing.company, { size: "md", id: listing.id }),
       h(
         "div",
         {},

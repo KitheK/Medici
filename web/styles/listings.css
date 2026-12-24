@@ -1,0 +1,266 @@
+/* The role list and the cards that open a role. */
+
+.rail > div:not(.page-head) {
+  display: grid;
+  gap: 0.75rem;
+}
+.rail .page-head {
+  display: grid;
+  gap: 0.75rem;
+}
+.rail .page-head h1 {
+  font-size: 1.3rem;
+}
+.rail .page-head .actions > * {
+  flex: 1;
+  white-space: nowrap;
+}
+.filters {
+  display: grid;
+  gap: 0.5rem;
+}
+.filters .more {
+  margin: 0;
+}
+.more-body {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+.count {
+  font-size: 0.875rem;
+}
+.jobs {
+  display: grid;
+  gap: 0.6rem;
+  list-style: none;
+}
+.job {
+  position: relative;
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.85rem 0.95rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.job:hover {
+  border-color: var(--control);
+  box-shadow: var(--shadow);
+}
+.job.is-selected {
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
+  background: color-mix(in oklab, var(--accent-soft) 60%, var(--surface));
+  box-shadow:
+    inset 4px 0 0 var(--accent),
+    0 4px 16px color-mix(in oklab, var(--accent) 12%, transparent);
+}
+.job-top {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.job-top .company {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.job h2 {
+  font-size: 1.02rem;
+  font-weight: 620;
+  letter-spacing: -0.005em;
+}
+.job h2 a {
+  color: var(--text);
+  text-decoration: none;
+}
+/* The whole card opens the role; the bookmark and the posting link sit above that. */
+.job h2 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.job h2 a:focus-visible {
+  outline: none;
+}
+.job:has(h2 a:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.job > .muted {
+  font-size: 0.875rem;
+}
+.job-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.7rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.job .outside,
+.bookmark-btn {
+  position: relative;
+  z-index: 1;
+}
+.job .outside {
+  width: fit-content;
+  font-size: 0.8125rem;
+}
+.bookmark-btn {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0.2rem 0.75rem;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  gap: 0.35rem;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.12s ease,
+    box-shadow 0.15s ease;
+}
+.bookmark-btn:hover {
+  background: var(--sunken);
+  border-color: var(--control);
+}
+.bookmark-btn:active {
+  transform: scale(0.97);
+}
+.bookmark-btn.is-on {
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--line));
+  background: color-mix(in oklab, var(--accent-soft) 75%, var(--surface));
+  box-shadow: 0 2px 12px color-mix(in oklab, var(--accent) 16%, transparent);
+}
+.bookmark-btn.is-on .icon {
+  color: var(--accent);
+}
+.bookmark-btn.bookmark-pop {
+  animation: bookmark-pop 0.38s ease;
+}
+.bookmark-btn .icon {
+  width: 1.05em;
+  height: 1.05em;
+  transition: fill 0.15s ease, transform 0.15s ease;
+}
+.job-foot .bookmark-btn {
+  margin-inline-start: auto;
+}
+.spotlight {
+  display: grid;
+  gap: clamp(0.75rem, 1.5vw, 1rem);
+  container-type: inline-size;
+  container-name: spotlight;
+}
+.spotlight-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(0.65rem, 1.5vw, 1rem);
+  container-type: inline-size;
+  container-name: spotlight-grid;
+  transition: gap 0.2s ease;
+}
+@container spotlight (min-width: 26rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container spotlight (min-width: 48rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container spotlight (min-width: 78rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container spotlight-grid (min-width: 26rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container spotlight-grid (min-width: 48rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container spotlight-grid (min-width: 78rem) {
+  .spotlight-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.spotlight-card {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition:
+    border-color 0.15s ease,
+    transform 0.12s ease,
+    box-shadow 0.15s ease;
+}
+.spotlight-card:hover {
+  border-color: color-mix(in oklab, var(--accent) 24%, var(--line));
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgb(18 21 32 / 0.07);
+}
+.spotlight-open {
+  display: grid;
+  gap: 0.35rem;
+  color: inherit;
+  text-decoration: none;
+}
+.spotlight-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.spotlight-card h3 {
+  font-size: 1.02rem;
+  line-height: 1.25;
+}
+.filters-summary .icon-chevronDown {
+  transition: transform 0.2s ease;
+}
+.more[open] .filters-summary .icon-chevronDown {
+  transform: rotate(180deg);
+}
+.since {
+  margin-top: 0.3rem;
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* The rail's cards */
+
+.job-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.job-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.job-tags:empty {
+  display: none;
+}

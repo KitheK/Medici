@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from medici.api import schemas
+from medici.api import data, keys, logos, profile, schemas
 from medici.api.refresher import Refresher
 from medici.api.schemas import ApiError, not_available
 from medici.api.stages import DraftRejected, SavedStage, Stages
@@ -45,9 +45,21 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/api/refresh", "refresh_state"),
     ("POST", "/api/refresh", "refresh_now"),
 )
+
+
+def _pattern(address: str) -> re.Pattern[str]:
+    shape = address.replace(".", r"\.")
+    return re.compile(
+        shape.replace("{id}", r"(?P<id>[0-9]{1,15})").replace("{name}", r"(?P<name>[a-z_]{1,30})")
+    )
+
+
+# Parts with a file of their own. Each lists its ROUTES; its functions take the service, the id or
+# name in the address if there is one, and the body.
 _COMPILED = [
-    (method, re.compile(pattern.replace(".", r"\.").replace("{id}", r"([0-9]{1,15})")), name)
-    for method, pattern, name in ROUTES
+    (method, _pattern(address), name, part)
+    for part in (None, logos, keys, profile, data)
+    for method, address, name in (ROUTES if part is None else part.ROUTES)
 ]
 
 
@@ -56,23 +68,27 @@ class Answer:
     status: int
     data: Any = None
     pdf: bytes | None = None
+    image: tuple[str, bytes] | None = None  # its type and content
 
 
 @dataclass(frozen=True, slots=True)
 class Route:
     name: str
-    item_id: int | None
+    item: int | str | None
+    part: Any = None  # the module that answers, or None for Service itself
 
 
 def find_route(method: str, path: str) -> Route:
     known = False
-    for route_method, pattern, name in _COMPILED:
+    for route_method, pattern, name, part in _COMPILED:
         match = pattern.fullmatch(path)
         if match is None:
             continue
         known = True
         if route_method == method:
-            return Route(name, int(match.group(1)) if match.groups() else None)
+            found = match.groupdict()
+            item = int(found["id"]) if "id" in found else found.get("name")
+            return Route(name, item, part)
     if known:
         raise ApiError(405, "method", "That is not possible here.")
     raise ApiError(404, "not_found", "There is nothing at this address.")
@@ -112,9 +128,11 @@ class Service:
         self.refresher = Refresher(stages, clock)
 
     def handle(self, route: Route, body: Any) -> Answer:
-        handler = getattr(self, f"_{route.name}")
+        args = (body,) if route.item is None else (route.item, body)
         try:
-            return handler(body) if route.item_id is None else handler(route.item_id, body)
+            if route.part is not None:
+                return getattr(route.part, route.name)(self, *args)
+            return getattr(self, f"_{route.name}")(*args)
         except ModelError:
             raise ApiError(
                 502, "model_failed", "The model did not give a usable answer. Try again."

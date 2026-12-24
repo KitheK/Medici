@@ -84,3 +84,36 @@ test("the PDF comes back as a file", async () => {
   assert.equal(await api.resumePdf(3), "blob");
   assert.equal(calls[0].path, "/api/listings/3/resume.pdf");
 });
+
+test("keys, the profile and your data use the agreed addresses", async () => {
+  const { api, calls } = recorder(reply(200, {}));
+  await api.keys();
+  await api.saveKey("logos", "invented");
+  await api.testKey("logos");
+  await api.createKey("opt_outs");
+  await api.deleteKey("logos");
+  await api.profile();
+  await api.saveProfile("education", 7, []);
+  await api.suggestProfile("Oakmoss Labs");
+  await api.profilePdf();
+  await api.dataSummary();
+  await api.exportData();
+  await api.deleteData("facts");
+  assert.deepEqual(
+    calls.map((call) => [call.method, call.path, call.body]),
+    [
+      ["GET", "/api/keys", undefined],
+      ["PUT", "/api/keys/logos", '{"value":"invented"}'],
+      ["POST", "/api/keys/logos/test", "{}"],
+      ["POST", "/api/keys/opt_outs/create", "{}"],
+      ["POST", "/api/keys/logos/delete", "{}"],
+      ["GET", "/api/profile", undefined],
+      ["PUT", "/api/profile/education", '{"version":7,"value":[]}'],
+      ["POST", "/api/profile/suggest", '{"text":"Oakmoss Labs"}'],
+      ["GET", "/api/profile/preview.pdf", undefined],
+      ["GET", "/api/data", undefined],
+      ["GET", "/api/data/export", undefined],
+      ["POST", "/api/data/delete", '{"what":"facts"}'],
+    ],
+  );
+});

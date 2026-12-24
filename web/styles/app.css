@@ -226,24 +226,27 @@ nav a[aria-current] .icon {
   border: 1px solid color-mix(in oklab, var(--good) 22%, transparent);
 }
 
+/* The page itself scrolls, so the wheel works wherever the pointer is. The role list stays beside
+   it and scrolls on its own; at its end the wheel carries on to the page. */
 .workspace {
   width: 100%;
-  height: calc(100dvh - var(--top));
 }
 .workspace-grid {
   display: grid;
   grid-template-columns: var(--rail-width) minmax(0, 1fr);
-  min-height: 100%;
-  align-items: stretch;
+  min-height: calc(100dvh - var(--top));
+  align-items: start;
 }
 .rail,
 main {
   position: relative;
   min-width: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .rail {
+  position: sticky;
+  top: var(--top);
+  height: calc(100dvh - var(--top));
+  overflow-y: auto;
   padding: 1.25rem clamp(0.9rem, 1.5vw, 1.25rem) 3rem;
   border-right: 1px solid var(--line);
   background: var(--surface);
@@ -540,10 +543,6 @@ summary {
   align-content: start;
   gap: 1rem;
 }
-.rail > div:not(.page-head) {
-  display: grid;
-  gap: 0.75rem;
-}
 .page-head,
 .section-head {
   display: flex;
@@ -562,29 +561,6 @@ summary {
 }
 .section-titles h2 {
   margin: 0;
-}
-.rail .page-head {
-  display: grid;
-  gap: 0.75rem;
-}
-.rail .page-head h1 {
-  font-size: 1.3rem;
-}
-.rail .page-head .actions > * {
-  flex: 1;
-  white-space: nowrap;
-}
-.filters {
-  display: grid;
-  gap: 0.5rem;
-}
-.filters .more {
-  margin: 0;
-}
-.more-body {
-  display: grid;
-  gap: 0.75rem;
-  padding-top: 0.5rem;
 }
 .pills {
   display: flex;
@@ -617,167 +593,11 @@ summary {
   color: var(--surface);
   box-shadow: var(--shadow);
 }
-.count {
-  font-size: 0.875rem;
-}
-.jobs {
-  display: grid;
-  gap: 0.6rem;
-  list-style: none;
-}
-.job {
-  position: relative;
-  display: grid;
-  gap: 0.3rem;
-  padding: 0.85rem 0.95rem 0.9rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-.job:hover {
-  border-color: var(--control);
-  box-shadow: var(--shadow);
-}
-.job.is-selected {
-  border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
-  background: color-mix(in oklab, var(--accent-soft) 60%, var(--surface));
-  box-shadow:
-    inset 4px 0 0 var(--accent),
-    0 4px 16px color-mix(in oklab, var(--accent) 12%, transparent);
-}
-.job-top {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-}
-.job-top .company {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-.job h2 {
-  font-size: 1.02rem;
-  font-weight: 620;
-  letter-spacing: -0.005em;
-}
-.job h2 a {
-  color: var(--text);
-  text-decoration: none;
-}
-/* The whole card opens the role; the bookmark and the posting link sit above that. */
-.job h2 a::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-.job h2 a:focus-visible {
-  outline: none;
-}
-.job:has(h2 a:focus-visible) {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-.job > .muted {
-  font-size: 0.875rem;
-}
-.job-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.2rem 0.7rem;
-  font-size: 0.8125rem;
-  color: var(--muted);
-}
-.job .outside,
-.bookmark-btn {
-  position: relative;
-  z-index: 1;
-}
-.job .outside {
-  width: fit-content;
-  font-size: 0.8125rem;
-}
-.bookmark-btn {
-  flex: none;
-  min-height: 2.25rem;
-  padding: 0.2rem 0.75rem;
-  border-radius: 99px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  gap: 0.35rem;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease,
-    transform 0.12s ease,
-    box-shadow 0.15s ease;
-}
-.bookmark-btn:hover {
-  background: var(--sunken);
-  border-color: var(--control);
-}
-.bookmark-btn:active {
-  transform: scale(0.97);
-}
-.bookmark-btn.is-on {
-  color: var(--accent);
-  border-color: color-mix(in oklab, var(--accent) 55%, var(--line));
-  background: color-mix(in oklab, var(--accent-soft) 75%, var(--surface));
-  box-shadow: 0 2px 12px color-mix(in oklab, var(--accent) 16%, transparent);
-}
-.bookmark-btn.is-on .icon {
-  color: var(--accent);
-}
 .icon.is-saved .ico-fill {
   fill-opacity: 0;
 }
 .icon.is-saved.is-filled .ico-fill {
   fill-opacity: 1;
-}
-.bookmark-btn.bookmark-pop {
-  animation: bookmark-pop 0.38s ease;
-}
-.bookmark-btn .icon {
-  width: 1.05em;
-  height: 1.05em;
-  transition: fill 0.15s ease, transform 0.15s ease;
-}
-.job-foot .bookmark-btn {
-  margin-inline-start: auto;
-}
-
-/* Company monograms: drawn here, never fetched */
-
-.company-logo {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  border-radius: 9px;
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--text);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-.company-logo-sm {
-  width: 1.9rem;
-  height: 1.9rem;
-  font-size: 0.72rem;
-}
-.company-logo-md {
-  width: 3.25rem;
-  height: 3.25rem;
-  border-radius: 12px;
-  font-size: 1.05rem;
 }
 
 /* Home workspace (desktop beside the role rail) */
@@ -881,84 +701,6 @@ summary {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
-.spotlight {
-  display: grid;
-  gap: clamp(0.75rem, 1.5vw, 1rem);
-  container-type: inline-size;
-  container-name: spotlight;
-}
-.spotlight-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: clamp(0.65rem, 1.5vw, 1rem);
-  container-type: inline-size;
-  container-name: spotlight-grid;
-  transition: gap 0.2s ease;
-}
-@container spotlight (min-width: 26rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container spotlight (min-width: 48rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@container spotlight (min-width: 78rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@container spotlight-grid (min-width: 26rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container spotlight-grid (min-width: 48rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@container spotlight-grid (min-width: 78rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-.spotlight-card {
-  display: grid;
-  gap: 0.55rem;
-  padding: 0.95rem;
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  transition:
-    border-color 0.15s ease,
-    transform 0.12s ease,
-    box-shadow 0.15s ease;
-}
-.spotlight-card:hover {
-  border-color: color-mix(in oklab, var(--accent) 24%, var(--line));
-  transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgb(18 21 32 / 0.07);
-}
-.spotlight-open {
-  display: grid;
-  gap: 0.35rem;
-  color: inherit;
-  text-decoration: none;
-}
-.spotlight-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-.spotlight-card h3 {
-  font-size: 1.02rem;
-  line-height: 1.25;
-}
 .workflow-strip {
   display: grid;
   gap: 0.65rem;
@@ -1004,36 +746,6 @@ summary {
 .workflow-step span {
   color: var(--muted);
   font-size: 0.8125rem;
-}
-.description-card summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.75rem;
-  list-style: none;
-  cursor: pointer;
-}
-.description-card summary::-webkit-details-marker {
-  display: none;
-}
-.description-preview {
-  flex: 1 1 12rem;
-  font-size: 0.8125rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.description-card:not([open]) .description-preview {
-  opacity: 0.9;
-}
-.description-card[open] .description-preview {
-  display: none;
-}
-.filters-summary .icon-chevronDown {
-  transition: transform 0.2s ease;
-}
-.more[open] .filters-summary .icon-chevronDown {
-  transform: rotate(180deg);
 }
 .quick-actions {
   display: grid;
@@ -1176,128 +888,14 @@ summary {
 .steps span {
   color: var(--muted);
 }
-
-/* One role */
-
-.listing-head {
-  display: grid;
-  gap: 0.8rem;
-  padding: clamp(1.1rem, 2.5vw, 1.6rem);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  container-type: inline-size;
-  container-name: listing-hero;
-}
-@container listing-hero (min-width: 40rem) {
-  .listing-head {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-  .listing-title {
-    grid-column: 1;
-  }
-  .tally {
-    grid-column: 2;
-    justify-self: end;
-  }
-}
-@container listing-hero (min-width: 70rem) {
-  .listing-head {
-    grid-template-columns: minmax(0, 1.15fr) auto;
-    gap: 2rem 2.5rem;
-    padding: clamp(1.25rem, 2.8vw, 2rem);
-  }
-}
-.listing-title {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-.facts-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  color: var(--muted);
-}
-.description {
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--line);
-}
 .prose {
   max-width: 68ch;
   padding-top: 0.5rem;
   white-space: pre-line;
 }
-.lanes {
-  display: grid;
-  gap: clamp(1.25rem, 2.5vw, 2rem);
-  align-items: start;
-  grid-template-columns: 1fr;
-}
-.lanes.role-layout {
-  container-type: inline-size;
-  container-name: role;
-}
-@container role (min-width: 52rem) {
-  .lanes.role-layout {
-    grid-template-columns: minmax(16rem, 0.95fr) minmax(0, 1.25fr);
-    gap: clamp(1.25rem, 2vw, 1.85rem);
-  }
-}
-@container role (min-width: 85rem) {
-  .lanes.role-layout {
-    grid-template-columns: minmax(18rem, 1fr) minmax(0, 1.4fr);
-    gap: clamp(1.75rem, 2.8vw, 2.5rem);
-  }
-  .lane-people .cards {
-    grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
-  }
-}
-.lane {
-  display: grid;
-  gap: 1rem;
-  min-width: 0;
-}
-.lane-people {
-  position: sticky;
-  top: calc(var(--top) + 0.75rem);
-  align-self: start;
-}
-.cards {
-  display: grid;
-  gap: 1rem;
-}
 .cards:empty,
 [role="status"]:empty {
   display: none;
-}
-
-/* A person */
-
-.card {
-  display: grid;
-  gap: 0.3rem;
-  padding: clamp(1.05rem, 2.5vw, 1.5rem);
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.12s ease;
-}
-.card:hover {
-  border-color: color-mix(in oklab, var(--accent) 22%, var(--line));
-  box-shadow: 0 4px 18px rgb(18 21 32 / 0.07);
-}
-.card:active {
-  transform: scale(0.995);
-}
-.card.first {
-  border-top: 3px solid var(--accent);
 }
 .kind {
   color: var(--accent);
@@ -1305,9 +903,6 @@ summary {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-.card h3 {
-  font-size: 1.3rem;
 }
 .role {
   color: var(--muted);
@@ -1373,15 +968,6 @@ blockquote::before {
 blockquote::after {
   content: "”";
 }
-.card-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: 0.6rem;
-  margin-top: 0.75rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--line);
-}
 .saved-people {
   display: grid;
   gap: 1rem;
@@ -1405,17 +991,6 @@ blockquote::after {
 }
 .drafts:empty {
   display: none;
-}
-.lane .drafts {
-  padding: clamp(1.05rem, 2.5vw, 1.5rem);
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-.lane .drafts .editor {
-  padding-top: 0;
-  border-top: 0;
 }
 
 /* Who is who */
@@ -1496,36 +1071,6 @@ blockquote::after {
   gap: 1.1rem;
   max-width: 40rem;
 }
-.facts {
-  display: grid;
-  gap: 2.5rem;
-  max-width: 52rem;
-}
-.fact-section {
-  display: grid;
-  gap: 1rem;
-  justify-items: start;
-}
-.fact-section > .field,
-.items {
-  width: 100%;
-}
-.items {
-  display: grid;
-  gap: 1rem;
-}
-.items:empty {
-  display: none;
-}
-.item {
-  display: grid;
-  gap: 1rem;
-  justify-items: start;
-  padding: 1.1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius);
-  background: var(--surface);
-}
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1573,17 +1118,14 @@ blockquote::after {
   .theme {
     margin-inline-start: auto;
   }
-  .workspace {
-    height: auto;
-  }
   .workspace-grid {
     display: block;
   }
-  .rail,
-  main {
-    overflow: visible;
-  }
   .rail {
+    position: relative;
+    top: auto;
+    height: auto;
+    overflow: visible;
     border-right: 0;
     background: none;
   }
@@ -1697,12 +1239,6 @@ blockquote::after {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-.since {
-  margin-top: 0.3rem;
-  color: var(--accent);
-  font-size: 0.8125rem;
-  font-weight: 600;
 }
 .tag.stage {
   background: var(--ink);
@@ -1836,49 +1372,6 @@ blockquote::after {
 [data-step="20"] {
   --p: 100%;
 }
-
-/* The role page, as a band with its tally on the right */
-
-@media (min-width: 56.01rem) {
-  .head-slot {
-    margin: calc(-1 * clamp(1.1rem, 2.5vw, 2rem)) calc(-1 * clamp(1rem, 3vw, 2.5rem)) 0;
-  }
-}
-@media (max-width: 56rem) {
-  .head-slot .listing-head {
-    margin-inline: calc(-1 * clamp(1rem, 3vw, 2.5rem));
-    border-top: 1px solid var(--line);
-  }
-}
-.head-slot .listing-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.25rem 2rem;
-  padding: clamp(1.1rem, 2.5vw, 1.6rem) clamp(1rem, 3vw, 2.5rem);
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  box-shadow: none;
-}
-.listing-title {
-  align-items: flex-start;
-  min-width: min(100%, 22rem);
-  flex: 1;
-}
-.listing-title > div {
-  display: grid;
-  gap: 0.35rem;
-}
-.listing-title .actions {
-  margin-top: 0.3rem;
-}
-.tally {
-  display: flex;
-  align-items: center;
-  gap: 1.1rem;
-}
 .panel {
   display: grid;
   gap: 0.6rem;
@@ -1906,27 +1399,6 @@ blockquote::after {
 }
 .panel.description {
   margin: 0;
-}
-.lane .description {
-  padding-top: clamp(1.05rem, 2.5vw, 1.4rem);
-  border-top: 1px solid var(--line);
-}
-.stage-bar {
-  position: static;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  margin-top: clamp(1.25rem, 2.5vw, 2rem);
-  padding: 1rem 1.15rem;
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-.stage-bar .muted {
-  font-size: 0.8125rem;
 }
 .stage-picker {
   display: grid;
@@ -1975,14 +1447,6 @@ blockquote::after {
 }
 .stage-picker .status {
   font-size: 0.8125rem;
-}
-
-/* The rail's cards */
-
-.job-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
 }
 
 /* Applications board */
@@ -2065,12 +1529,6 @@ blockquote::after {
   }
 }
 @media (max-width: 56rem) {
-  .stage-bar {
-    position: static;
-  }
-  .lane-people {
-    position: static;
-  }
   .stage-segments {
     gap: 0.28rem;
   }
@@ -2138,14 +1596,6 @@ nav a,
 .job-meta .icon,
 .facts-line .icon {
   color: var(--muted);
-}
-.job-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-}
-.job-tags:empty {
-  display: none;
 }
 .local-chip .icon {
   width: 1em;

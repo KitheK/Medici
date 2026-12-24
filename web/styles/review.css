@@ -1,0 +1,235 @@
+/* One role: its heading, people, drafts and progress. */
+
+.description-card summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  list-style: none;
+  cursor: pointer;
+}
+.description-card summary::-webkit-details-marker {
+  display: none;
+}
+.description-preview {
+  flex: 1 1 12rem;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.description-card:not([open]) .description-preview {
+  opacity: 0.9;
+}
+.description-card[open] .description-preview {
+  display: none;
+}
+
+/* One role */
+
+.listing-head {
+  display: grid;
+  gap: 0.8rem;
+  padding: clamp(1.1rem, 2.5vw, 1.6rem);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  container-type: inline-size;
+  container-name: listing-hero;
+}
+@container listing-hero (min-width: 40rem) {
+  .listing-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .listing-title {
+    grid-column: 1;
+  }
+  .tally {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
+@container listing-hero (min-width: 70rem) {
+  .listing-head {
+    grid-template-columns: minmax(0, 1.15fr) auto;
+    gap: 2rem 2.5rem;
+    padding: clamp(1.25rem, 2.8vw, 2rem);
+  }
+}
+.listing-title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.facts-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--muted);
+}
+.description {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+.lanes {
+  display: grid;
+  gap: clamp(1.25rem, 2.5vw, 2rem);
+  align-items: start;
+  grid-template-columns: 1fr;
+}
+.lanes.role-layout {
+  container-type: inline-size;
+  container-name: role;
+}
+@container role (min-width: 52rem) {
+  .lanes.role-layout {
+    grid-template-columns: minmax(16rem, 0.95fr) minmax(0, 1.25fr);
+    gap: clamp(1.25rem, 2vw, 1.85rem);
+  }
+}
+@container role (min-width: 85rem) {
+  .lanes.role-layout {
+    grid-template-columns: minmax(18rem, 1fr) minmax(0, 1.4fr);
+    gap: clamp(1.75rem, 2.8vw, 2.5rem);
+  }
+  .lane-people .cards {
+    grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+  }
+}
+.lane {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.lane-people {
+  position: sticky;
+  top: calc(var(--top) + 0.75rem);
+  align-self: start;
+}
+.cards {
+  display: grid;
+  gap: 1rem;
+}
+
+/* A person */
+
+.card {
+  display: grid;
+  gap: 0.3rem;
+  padding: clamp(1.05rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease;
+}
+.card:hover {
+  border-color: color-mix(in oklab, var(--accent) 22%, var(--line));
+  box-shadow: 0 4px 18px rgb(18 21 32 / 0.07);
+}
+.card:active {
+  transform: scale(0.995);
+}
+.card.first {
+  border-top: 3px solid var(--accent);
+}
+.card h3 {
+  font-size: 1.3rem;
+}
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+.lane .drafts {
+  padding: clamp(1.05rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.lane .drafts .editor {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The role page, as a band with its tally on the right */
+
+@media (min-width: 56.01rem) {
+  .head-slot {
+    margin: calc(-1 * clamp(1.1rem, 2.5vw, 2rem)) calc(-1 * clamp(1rem, 3vw, 2.5rem)) 0;
+  }
+}
+@media (max-width: 56rem) {
+  .head-slot .listing-head {
+    margin-inline: calc(-1 * clamp(1rem, 3vw, 2.5rem));
+    border-top: 1px solid var(--line);
+  }
+}
+.head-slot .listing-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  padding: clamp(1.1rem, 2.5vw, 1.6rem) clamp(1rem, 3vw, 2.5rem);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.listing-title {
+  align-items: flex-start;
+  min-width: min(100%, 22rem);
+  flex: 1;
+}
+.listing-title > div {
+  display: grid;
+  gap: 0.35rem;
+}
+.listing-title .actions {
+  margin-top: 0.3rem;
+}
+.tally {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+.lane .description {
+  padding-top: clamp(1.05rem, 2.5vw, 1.4rem);
+  border-top: 1px solid var(--line);
+}
+.stage-bar {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: clamp(1.25rem, 2.5vw, 2rem);
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.stage-bar .muted {
+  font-size: 0.8125rem;
+}
+@media (max-width: 56rem) {
+  .stage-bar {
+    position: static;
+  }
+  .lane-people {
+    position: static;
+  }
+}
