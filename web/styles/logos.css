@@ -1,8 +1,10 @@
 /* A company's logo, or its letters. */
 
-/* Company monograms: drawn here, never fetched */
+/* The letters are drawn here. A logo comes from Medici's own server and covers them. */
 
 .company-logo {
+  position: relative;
+  overflow: hidden;
   display: inline-grid;
   flex: none;
   place-items: center;
@@ -23,4 +25,20 @@
   height: 3.25rem;
   border-radius: 12px;
   font-size: 1.05rem;
+}
+/* Logos are made for a white page, so they keep one in the dark theme. */
+.company-logo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  object-fit: contain;
+  background: #ffffff;
+}
+.logo-credit {
+  padding-block: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: center;
 }

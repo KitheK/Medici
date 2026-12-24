@@ -27,16 +27,23 @@ as that role. Rows get shorter: logo, title, company, place, one line of tags, S
 on this computer, and hands it to the page, so the browser still talks only to Medici. If there is no
 logo, or no logo key, the two letters stay. Only the company's name is sent: never a person, a role or
 your profile. The shared rule of one request a second applies, so logos fill in one by one the first
-time. Logo.dev's terms, read from search results of its own pages on 2026-12-24 because the site was
-blocked where this was written:
+time. Logo.dev's terms, read from its live pages on 2026-12-24 (`logo.dev/docs/platform/...`):
 
-- A server that fetches ordinary image addresses (`img.logo.dev/NAME?token=...`) and passes the images
-  on is **not** fair use.
-- Files from its API (`api.logo.dev`, secret key) may be stored and served, on every plan. The answer
-  holds a signed download address that expires, so the file is kept, not the address. The review of
-  #189 reports that this address is under `img.logo.dev/assets/`, and that the live pages agree.
-- A commercial project on the free plan must show a credit link on a page anyone can open. Medici
-  shows it wherever a logo is shown.
+- A server that passes on ordinary image addresses (`img.logo.dev/NAME?token=...`) is **not** fair use:
+  "A server that fetches `img.logo.dev` images and passes them on to your users" (`fair-use`).
+- Files from its API may be stored and served: "Every plan can self-host the images that the Logo.dev
+  API returns" (`self-hosting`). The answer holds "a temporary signed download URL" under
+  `img.logo.dev/assets/`, which lasts about 24 hours, so the file is kept, not the address. "Send no
+  key with it." Both hosts' robots.txt allow everything.
+- The logo answer does not say which company it is for, and "the top match can be the wrong company for
+  a short or common name". So Medici first asks the search for its top match and goes on only if the
+  names agree. Two companies with the very same name cannot be told apart.
+- The free plan has $5 of API credits a month, and one credit is 1 cent. A logo costs 2 credits, a
+  search 1 for each 1,000: about 250 new companies a month. When they run out, letters stay.
+- The credit link is required for "a commercial project on the free Community plan", not for a personal
+  one. Medici shows it wherever a logo is shown. That alone does not meet the rule for a commercial
+  project: the link must also be "on your production site, not on staging or localhost", on a page
+  anyone can open.
 
 **From PR 122.** Its colours, fonts, giraffe logo and themes are already in the app. Three things are
 still worth taking: the styles for a logo sitting over the letters until it loads (E15-3), the People
@@ -180,6 +187,8 @@ E15-1 Frame ->        E15-5 Profile data         ->    E15-9 Fill from a    ->  
 
 ```
 GET    /api/listings/{id}/logo    an image, or 404 (the page shows letters)
+GET    /api/logos/{id}            the same for a listing, but {"logo": null} in place of 404. The page
+                                  uses this one: browsers note every 404 in their console
 
 GET    /api/keys                  {"keys": [Key, ...]}
 PUT    /api/keys/{name}           {"value": "..."}  ->  {"key": Key}
