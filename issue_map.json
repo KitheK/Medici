@@ -2019,8 +2019,8 @@
         "The server and the refresh install the masking before any other work",
         "A name or address logged by either is masked (tested through the real entry points)"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
     },
     {

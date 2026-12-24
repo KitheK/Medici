@@ -13,6 +13,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from medici.listings.models import RawListing
+from medici.logging.names import saved_names
+from medici.logging.safe import RedactingFilter, install
 from medici.refresh.reader import HttpsReader
 from medici.refresh.run import (
     RefreshReport,
@@ -86,6 +88,7 @@ def main(
     argv: list[str] | None = None,
     *,
     make_sources: Callable[[sqlite3.Connection, datetime], Sources] = real_sources,
+    mask: RedactingFilter | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(prog="python -m medici.refresh", description=__doc__)
     parser.add_argument(
@@ -106,6 +109,8 @@ def main(
     )
     args = parser.parse_args(argv)
     database = args.db.absolute()
+    if mask:
+        mask.names_from(lambda: saved_names(database))
     if args.schedule:
         print(instructions(Path(sys.executable), database))
         return 0
@@ -145,4 +150,6 @@ def _outcome(source: SourceReport) -> str:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # Installed here, before anything else runs, and not in main(): it changes the whole process,
+    # which a test that calls main() must not do to the tests after it.
+    raise SystemExit(main(mask=install()))
