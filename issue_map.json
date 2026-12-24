@@ -2124,8 +2124,8 @@
         "The full test suite passes twice in a row on one computer",
         "`model/local_client.py` is gone and nothing refers to it; the loopback-only rule for a local model stays tested"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
     },
     {

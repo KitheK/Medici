@@ -13,7 +13,6 @@ import pytest
 
 from medici.model.anthropic_client import AnthropicModelClient
 from medici.model.client import ModelClient, ModelError, TransportError
-from medici.model.local_client import LocalModelClient
 from medici.model.openai_compatible_client import OpenAICompatibleClient
 
 SCHEMA = {
@@ -41,10 +40,6 @@ CASES = {
             "stop_reason": "end_turn",
             "usage": {"input_tokens": 1, "output_tokens": 2},
         },
-    ),
-    "local": Case(
-        build=lambda post: LocalModelClient(post_json=post),
-        wrap=lambda text: {"message": {"content": text}},
     ),
     "openai-compatible": Case(
         build=lambda post: OpenAICompatibleClient(
