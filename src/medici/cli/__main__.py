@@ -106,7 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
     review = commands.add_parser("review", help="print a review card for one job posting")
     review.add_argument("posting_file", type=Path, help="text file holding the job posting")
     review.add_argument(
-        "--facts", type=Path, help="your facts JSON, for the resume (the app's Your facts page)"
+        "--facts", type=Path, help="facts JSON with employers, schools and tools (not the app's download)"
     )
     review.add_argument(
         "--out",
