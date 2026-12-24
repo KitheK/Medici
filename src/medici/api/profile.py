@@ -131,7 +131,7 @@ def suggest(service: Any, body: Any) -> Any:
         )
     if service._stages.demo:
         raise ApiError(
-            409, "demo", "This is the demo: it asks no service, so nothing was sent. Real Medici would."
+            409, "demo", "This is the demo: it asks no service, so nothing was sent."
         )
     client = _model_client()
     with service._busy.job("suggest", 0):
