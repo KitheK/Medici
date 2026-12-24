@@ -1,0 +1,32 @@
+/* The profile: facts, section by section. */
+
+.facts {
+  display: grid;
+  gap: 2.5rem;
+  max-width: 52rem;
+}
+.fact-section {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+.fact-section > .field,
+.items {
+  width: 100%;
+}
+.items {
+  display: grid;
+  gap: 1rem;
+}
+.items:empty {
+  display: none;
+}
+.item {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+}

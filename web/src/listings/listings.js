@@ -59,7 +59,7 @@ export function spotlightListingCard(listing, now, { marks, onMark }) {
       h(
         "div",
         { class: "spotlight-top" },
-        companyMonogram(company),
+        companyMonogram(company, { id }),
         ring(left, LIFETIME, {
         text: String(left),
         label: daysLeft(left),
@@ -98,7 +98,7 @@ function listingRow(listing, now, { selected, marks, onMark }) {
     h(
       "div",
       { class: "job-top" },
-      companyMonogram(company),
+      companyMonogram(company, { id }),
       h("p", { class: "company" }, company),
       ring(left, LIFETIME, {
         text: String(left),

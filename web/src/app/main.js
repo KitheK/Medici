@@ -2,6 +2,7 @@
 
 import { mountApplications } from "../applications/applications.js";
 import { mountOptOut } from "../legal/optout.js";
+import { mountProfile } from "../profile/index.js";
 import { mountPrivacy } from "../legal/privacy.js";
 import { mountListings, spotlightListingCard } from "../listings/listings.js";
 import { mountPaste } from "../listings/paste.js";
@@ -11,7 +12,6 @@ import { createApi } from "./api.js";
 import { brand } from "./brand.js";
 import { failed, h, loading } from "./dom.js";
 import { icon } from "./icons.js";
-import { mountFacts } from "./facts.js";
 import { createMarks, liveCounts } from "./marks.js";
 import { applyTheme, loadTheme, saveTheme } from "./theme.js";
 import { isNew } from "../listings/filter.js";
@@ -27,7 +27,7 @@ const go = (hash) => {
 document.getElementById("brand").replaceWith(brand());
 
 const NAV_ICONS = { "#/": "roles", "#/applications": "board", "#/saved": "people", "#/facts": "facts", "#/privacy": "privacy" };
-for (const tab of document.querySelectorAll("nav a")) {
+for (const tab of document.querySelectorAll(".top nav a")) {
   tab.prepend(icon(NAV_ICONS[tab.getAttribute("href")]));
 }
 const localChip = document.querySelector(".local-chip");
@@ -204,7 +204,7 @@ const SCREENS = [
   [/^#\/applications$/, "Applications", (el) => mountApplications(el, { api, marks, onChange: marked })],
   [/^#\/saved$/, "Saved people", (el) => mountSaved(el, { api })],
   [/^#\/add$/, "Paste a job", (el) => mountPaste(el, { api, go })],
-  [/^#\/facts$/, "Your facts", (el) => mountFacts(el, { api })],
+  [/^#\/(?:facts|profile(?:\/([a-z]+))?)$/, "Your facts", (el, name) => mountProfile(el, { api, go, name })],
   [/^#\/privacy$/, "Privacy", (el) => mountPrivacy(el)],
   [/^#\/opt-out$/, "Opt out", (el) => mountOptOut(el, { api })],
   [/^(#\/?)?$/, "Roles", (el) => welcome(el)],
@@ -253,11 +253,10 @@ function open() {
   document.body.className = title === "Roles" ? "at-home" : "at-page";
   rail.select(title === "Listing" ? Number(id) : null);
   screen = mount(element, id);
-  for (const tab of document.querySelectorAll("nav a")) {
+  for (const tab of document.querySelectorAll(".top nav a")) {
     if (tab.getAttribute("href") === NAV[title]) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
-  main.scrollTo?.(0, 0);
   window.scrollTo(0, 0);
   if (!first) (element.querySelector("h1") ?? main).focus({ preventScroll: true });
 }

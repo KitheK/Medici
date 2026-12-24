@@ -1,0 +1,26 @@
+/* A company's logo, or its letters. */
+
+/* Company monograms: drawn here, never fetched */
+
+.company-logo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.company-logo-sm {
+  width: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.72rem;
+}
+.company-logo-md {
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 12px;
+  font-size: 1.05rem;
+}

@@ -50,6 +50,7 @@ SECURITY_HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cache-Control": "no-store",
 }
+IMAGE_CACHE = "private, max-age=86400"  # a day, in this browser only
 PAGE_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -145,6 +146,9 @@ class Handler(BaseHTTPRequestHandler):
         if answer.pdf is not None:
             self._write_bytes(answer.status, "application/pdf", answer.pdf)
             return
+        if answer.image is not None:
+            self._write_bytes(answer.status, *answer.image, cache=IMAGE_CACHE)
+            return
         body = json.dumps(answer.data, ensure_ascii=False).encode()
         self._write_bytes(answer.status, "application/json; charset=utf-8", body)
 
@@ -154,13 +158,13 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(404, "not_found", "There is nothing at this address.")
         self._write_bytes(200, PAGE_TYPES[target.suffix], target.read_bytes())
 
-    def _write_bytes(self, status: int, kind: str, body: bytes) -> None:
+    def _write_bytes(self, status: int, kind: str, body: bytes, *, cache: str = "no-store") -> None:
         if self._unread_body:
             self.close_connection = True  # what is left must not be read as the next request
         self.send_response_only(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        for name, value in SECURITY_HEADERS.items():
+        for name, value in {**SECURITY_HEADERS, "Cache-Control": cache}.items():
             self.send_header(name, value)
         if self.close_connection:
             self.send_header("Connection", "close")

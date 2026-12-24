@@ -1,17 +1,20 @@
 # Styles
 
-Issues: E7-2. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md` and `web/AGENTS.md`.
+Issues: E7-2, E15-1. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md` and `web/AGENTS.md`.
 
 ## Purpose
 
-One stylesheet for the whole app.
+The look of the whole app, in one file for each part so that parallel work does not collide.
 
 ## Produce
 
-- `app.css`.
+- `app.css`: colours, the frame, controls and everything shared. Loaded first.
+- `listings.css`, `logos.css`, `review.css`, `profile.css`, `settings.css`, `import.css`: one part each.
 
 ## Rules for this area
 
+- The page itself scrolls. Never give `main` its own scrolling, and never use `overscroll-behavior`:
+  it stops the wheel reaching the page.
 - Readable on a phone, in light and dark.
 
 ## Tests

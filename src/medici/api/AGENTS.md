@@ -10,6 +10,7 @@ The contract between the Python core and the web review screen.
 
 - `app.py`: standard-library HTTP server on 127.0.0.1 that also serves `web/`. `python -m medici.api` starts it.
 - `schemas.py`: review payload models (contacts with source and confidence, email guess with label, resume diff).
+- `logos.py`, `keys.py`, `profile.py`, `data.py`: one part of the API each, with its own `ROUTES`.
 - Contract tests that pin the payload shape.
 
 ## Rules for this area

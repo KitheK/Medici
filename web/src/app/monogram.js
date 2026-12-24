@@ -1,7 +1,10 @@
 import { h } from "./dom.js";
 
-/** Local rounded monogram badges — never fetch third-party logos. */
-export function companyMonogram(company, { size = "sm" } = {}) {
+/**
+ * A company's letters. `id` is the listing, so E15-3 can ask Medici's own server for the logo at
+ * `/api/listings/{id}/logo`. The browser never asks any other site.
+ */
+export function companyMonogram(company, { size = "sm", id: _id = null } = {}) {
   const text = (company ?? "?").trim();
   const parts = text.split(/\s+/).filter(Boolean);
   const mono =

@@ -8,8 +8,10 @@ unverified, no third-party fetches) override anything here.
 - `index.html`: the top bar (brand, tagline, pill navigation with icons, "Saved locally" chip with
   shield icon, theme toggle with sun or moon), then `.workspace`. That holds the role list in
   `aside#rail` and the open screen in `main#main`.
-- `src/app/main.js` routes by `location.hash` to `#/listing/N`, `#/applications`, `#/facts`,
+- `src/app/main.js` routes by `location.hash` to `#/listing/N`, `#/applications`, `#/profile/NAME`, `#/facts`,
   `#/privacy`, `#/add` and `#/` (home workspace on desktop).
+- The page itself scrolls, so the wheel works over the screen, the margins and the top bar. The role
+  list stays beside it, scrolls when the pointer is over it, and at its end hands the wheel on.
 - At 56rem and narrower it's one column: `body.at-home` shows the list, `body.at-page` the screen.
   The home dashboard in `main` is desktop-only; phones land on the role rail.
 - The role page (`src/review/review.js`) has:
