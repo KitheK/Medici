@@ -1221,7 +1221,8 @@
         "E13-4",
         "E13-5",
         "E13-6",
-        "E13-7"
+        "E13-7",
+        "E14-8"
       ],
       "owner": "human",
       "labels": [
@@ -2170,6 +2171,50 @@
       "status": "todo",
       "passes": false,
       "notes": "From the E8-1 security review: these modules use SQLite directly."
+    },
+    {
+      "id": "E14-8",
+      "title": "Match opt-outs made with only a profile link",
+      "epic": "E14",
+      "depends_on": [
+        "E14-7",
+        "E8-2",
+        "E12-4",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/optout/**",
+        "src/medici/store/**",
+        "src/medici/listings/**",
+        "src/medici/research/**",
+        "src/medici/api/**",
+        "tests/**",
+        "web/src/legal/**",
+        "web/src/app/api.js",
+        "web/tests/legal/**",
+        "docs/privacy-notice.md"
+      ],
+      "acceptance": [
+        "$ pytest tests -q",
+        "$ npm test --prefix web",
+        "An opt-out with only a link deletes everyone it identifies from every listing, draft and saved list, for every owner, and research never suggests them again, even from another page",
+        "A person first found at an opted-out link after the opt-out is not suggested",
+        "A link to a page that names several people, such as a team page, removes nobody by itself: the Opt out page asks for the name and company",
+        "When a link matches nobody Medici holds, the Opt out page says a name and company are still needed to be sure, and the link is recorded only as a keyed hash",
+        "The privacy notice and the Privacy page say what a link alone can and cannot do"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Owner decision 13 on the data map (2026-12-24): build before anyone but the owner uses Medici, so E8-3 depends on it. Today a link is recorded but never matched: research asks by name, company and email, and listings.match.Target ignores the link because a source page may list colleagues too. After E14-7, which moves the same modules."
     }
   ]
 }
