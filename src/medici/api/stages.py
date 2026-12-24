@@ -137,9 +137,31 @@ def _store() -> Any:
 
 
 def _research() -> Callable[..., Any]:
+    from medici.discovery.search import AnthropicSearchClient
+    from medici.model.config import client_from_env
     from medici.research.run import research_listing
+    from medici.store.suppression import suppression_key_from_env
 
-    return research_listing
+    def research(conn: Any, listing_id: int, *, now: datetime) -> Any:
+        # Every setting research reads is checked first, so one message names all that is missing.
+        problems: list[str] = []
+        for read in (suppression_key_from_env, client_from_env, AnthropicSearchClient.from_env):
+            try:
+                read()
+            except (RuntimeError, ModelError) as error:
+                # These messages name settings, never their values.
+                if str(error) not in problems:
+                    problems.append(str(error))
+        if problems:
+            raise ApiError(
+                503,
+                "not_set_up",
+                f"Finding contacts is not set up: {'; '.join(problems)}. Set this where you start"
+                " Medici, then start it again. Nothing was looked up.",
+            )
+        return research_listing(conn, listing_id, now=now)
+
+    return research
 
 
 def _model_client() -> Any:

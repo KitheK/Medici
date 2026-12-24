@@ -1943,8 +1943,8 @@
         "Without MEDICI_SUPPRESSION_KEY or the model's key, research, drafts and opt-out name the missing setting and never say to try again",
         "No message or log line ever shows a key's value"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
     },
     {
