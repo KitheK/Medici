@@ -451,7 +451,7 @@
       ],
       "status": "done",
       "passes": true,
-      "notes": "E0-1 gate skipped per owner: retention uses AGENTS.md (30d unsaved, 180d saved from save time as stand-in until E6-2 re-verification). Suppression HMAC key from MEDICI_SUPPRESSION_KEY (vault in E8-1). Identifier normalized strip+lower before HMAC; save_contact requires identifier. E3-4 depends_on human gates so queue test passes without queue.py in this PR; H1-3 may still add picker filter for other epics. passes set by tools/issue_map.py complete."
+      "notes": "E0-1 gate skipped per owner: retention uses AGENTS.md (30d unsaved, 180d saved from save time as stand-in until E6-2 re-verification). Suppression HMAC key from MEDICI_SUPPRESSION_KEY (vault in E13-2). Identifier normalized strip+lower before HMAC; save_contact requires identifier. E3-4 depends_on human gates so queue test passes without queue.py in this PR; H1-3 may still add picker filter for other epics. passes set by tools/issue_map.py complete."
     },
     {
       "id": "E2-6",
@@ -1155,11 +1155,12 @@
       ],
       "acceptance": [
         "$ pytest tests/security -q",
-        "Secrets in a vault, encryption on, migration passes"
+        "Migration passes on SQLite and on Postgres",
+        "A connection to a database on another computer is refused unless it is encrypted and the server is verified; the opt-out key and the database address come from a variable or a mounted file, with no default"
       ],
-      "status": "todo",
-      "passes": false,
-      "notes": ""
+      "status": "done",
+      "passes": true,
+      "notes": "Secrets in a vault and encryption at rest moved to E13-2 (owner decision, 2026-12-24): both need hosting, and E13-2 depends on this issue."
     },
     {
       "id": "E8-2",
@@ -1757,6 +1758,8 @@
       "acceptance": [
         "$ pytest tests/deploy -q",
         "One documented command deploys a staging copy; secrets come from the host's secret store, never the repo",
+        "Every secret, including the model key and the opt-out key, is kept in the host's vault or secret store (moved from E8-1)",
+        "The database the hosted app uses is encrypted at rest (moved from E8-1)",
         "The daily refresh runs on the host on its schedule"
       ],
       "status": "todo",
