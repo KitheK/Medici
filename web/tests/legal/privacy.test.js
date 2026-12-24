@@ -17,8 +17,10 @@ test("the notice states the real rules: 14 days, removal everywhere, nothing sen
   assert.match(words, /deleted 14 days after Medici adds it/);
   assert.match(words, /removed from every listing/);
   assert.match(words, /never sends an email, a message or a connection request/);
-  // The 30 and 180 day rules belong to a contacts store the app does not use yet.
-  assert.doesNotMatch(words, /30 days|180 days/);
+  assert.match(words, /only when you click Save/);
+  assert.match(words, /deleted 180 days after their page was last checked/);
+  // The 30 day rule is for unsaved contacts, which the app never stores.
+  assert.doesNotMatch(words, /30 days/);
 });
 
 test("privacy sections pair icons with their headings", () => {

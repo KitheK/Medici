@@ -52,6 +52,11 @@ export function createApi(request = (path, options) => fetch(path, options)) {
     research: (id) => post(`/api/listings/${id}/research`),
     markGuess: (personId, status) => post(`/api/people/${personId}/guess`, { status }),
     optOut: (personId) => post(`/api/people/${personId}/opt-out`),
+    savePerson: (personId) => post(`/api/people/${personId}/save`),
+    saved: () => get("/api/saved"),
+    exportSaved: () => get("/api/saved/export"),
+    deleteSaved: (savedId) => post(`/api/saved/${savedId}/delete`),
+    deleteAllSaved: () => post("/api/saved/delete-all"),
     /** Someone asked to be left out: their name and company, and their email if known. */
     recordOptOut: ({ name, company, email }) =>
       post("/api/opt-out", { name, company, email: email || null }),

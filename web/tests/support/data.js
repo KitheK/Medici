@@ -33,6 +33,21 @@ export const person = (over = {}) => ({
   email_sources_agree: true,
   no_guess_reason: null,
   guess_status: "unconfirmed",
+  saved: false,
+  ...over,
+});
+
+export const savedPerson = (over = {}) => ({
+  id: 5,
+  name: "Marisol Fennimore",
+  company: "Brightloom Analytics",
+  role_text: "Early talent recruiter",
+  source_url: "https://brightloom.example.test/team",
+  excerpt: "Marisol Fennimore, Early talent recruiter",
+  saved_at: "2026-12-01T12:00:00+00:00",
+  last_verified_at: "2026-12-19T12:00:00+00:00",
+  expires_at: "2027-06-17T12:00:00+00:00",
+  stale_since: null,
   ...over,
 });
 

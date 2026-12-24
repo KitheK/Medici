@@ -186,6 +186,7 @@ nav {
 }
 nav a {
   padding: 0.4rem 0.85rem;
+  white-space: nowrap;
   border: 1px solid var(--line);
   border-radius: 99px;
   color: var(--muted);
@@ -1379,6 +1380,22 @@ blockquote::after {
   padding-top: 0.9rem;
   border-top: 1px solid var(--line);
 }
+.saved-people {
+  display: grid;
+  gap: 1rem;
+}
+.saved-people > h2 {
+  margin-top: 1rem;
+}
+.saved-people > p {
+  max-width: 68ch;
+}
+.saved-people > .status:empty {
+  display: none;
+}
+.saved-name {
+  font-size: 1.3rem;
+}
 .removal {
   display: grid;
   gap: 0.6rem;
@@ -2041,7 +2058,7 @@ blockquote::after {
 }
 @media (max-width: 80rem) {
   .tagline,
-  .local-chip {
+  .top .local-chip {
     display: none;
   }
 }

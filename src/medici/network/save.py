@@ -9,6 +9,7 @@ Opted-out people cannot be saved: the store checks the suppression list on every
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -103,6 +104,10 @@ def export_saved(conn: sqlite3.Connection, *, owner_id: str, now: datetime) -> d
     Holds what the user saw when they saved each person and when it expires; never the owner id
     or the keyed hashes the store keeps to match opt-outs.
     """
+    return export_contacts(list_saved(conn, owner_id=owner_id, now=now), now=now)
+
+
+def export_contacts(contacts: Iterable[StoredContact], *, now: datetime) -> dict[str, Any]:
     return {
         "exported_at": now.isoformat(),
         "contacts": [
@@ -116,19 +121,21 @@ def export_saved(conn: sqlite3.Connection, *, owner_id: str, now: datetime) -> d
                 "last_verified_at": c.last_verified_at.isoformat(),
                 "expires_at": c.expires_at.isoformat(),
             }
-            for c in list_saved(conn, owner_id=owner_id, now=now)
+            for c in contacts
         ],
     }
+
+
+def person_key(name: str, company: str) -> tuple[str, str]:
+    """What makes two entries the same person on one list, whatever the case and spacing."""
+    return " ".join(name.casefold().split()), " ".join(company.casefold().split())
 
 
 def _find(
     conn: sqlite3.Connection, owner_id: str, name: str, company: str, *, now: datetime
 ) -> StoredContact | None:
-    wanted = (" ".join(name.casefold().split()), " ".join(company.casefold().split()))
+    wanted = person_key(name, company)
     for contact in list_saved(conn, owner_id=owner_id, now=now):
-        if (
-            " ".join(contact.name.casefold().split()),
-            " ".join(contact.company.casefold().split()),
-        ) == wanted:
+        if person_key(contact.name, contact.company) == wanted:
             return contact
     return None

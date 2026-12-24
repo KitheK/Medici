@@ -38,6 +38,25 @@ test("writes are JSON to the agreed addresses", async () => {
   assert.ok(calls.every((call) => call.headers["Content-Type"] === "application/json"));
 });
 
+test("the saved list is written only through its own addresses", async () => {
+  const { api, calls } = recorder(reply(200, {}));
+  await api.savePerson(4);
+  await api.saved();
+  await api.exportSaved();
+  await api.deleteSaved(9);
+  await api.deleteAllSaved();
+  assert.deepEqual(
+    calls.map((call) => [call.method, call.path]),
+    [
+      ["POST", "/api/people/4/save"],
+      ["GET", "/api/saved"],
+      ["GET", "/api/saved/export"],
+      ["POST", "/api/saved/9/delete"],
+      ["POST", "/api/saved/delete-all"],
+    ],
+  );
+});
+
 test("a refusal carries the server's message, code and fields", async () => {
   const error = {
     code: "invalid",

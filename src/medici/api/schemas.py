@@ -105,7 +105,7 @@ def listing_payload(
     return out
 
 
-def person_payload(person: Any) -> dict[str, Any]:
+def person_payload(person: Any, *, saved: bool) -> dict[str, Any]:
     return {
         "id": person.id,
         "name": person.name,
@@ -123,6 +123,24 @@ def person_payload(person: Any) -> dict[str, Any]:
         "email_sources_agree": getattr(person, "email_sources_agree", None),
         "no_guess_reason": person.no_guess_reason,
         "guess_status": person.guess_status,
+        "saved": saved,
+    }
+
+
+def saved_payload(contact: Any, stale_since: datetime | None) -> dict[str, Any]:
+    """One entry of the saved list. It has no email: the store keeps only a keyed hash of one."""
+    return {
+        "id": contact.id,
+        "name": contact.name,
+        "company": contact.company,
+        "role_text": contact.role_text,
+        "source_url": web_url(contact.source_url),
+        "excerpt": contact.excerpt,
+        "saved_at": _time(contact.created_at),
+        "last_verified_at": _time(contact.last_verified_at),
+        "expires_at": _time(contact.expires_at),
+        # When a re-check first found the page gone or no longer naming the person.
+        "stale_since": _time(stale_since),
     }
 
 
