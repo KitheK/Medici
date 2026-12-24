@@ -109,6 +109,15 @@ def test_a_stray_file_in_migrations_is_refused(tmp_path):
         migrate.discover("sqlite", directory=tmp_path)
 
 
+def test_a_missing_or_empty_migrations_folder_is_an_error(tmp_path):
+    """An install without `migrations/` must not look like a database with nothing to do."""
+    with pytest.raises(FileNotFoundError, match="migrations"):
+        migrate.apply(connect(":memory:"), dialect="sqlite", directory=tmp_path / "missing")
+    (tmp_path / "0001_only.postgres.sql").write_text("CREATE TABLE a (x TEXT);\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="no sqlite migrations"):
+        migrate.apply(connect(":memory:"), dialect="sqlite", directory=tmp_path)
+
+
 def test_postgres_runner_uses_its_own_files_and_placeholders():
     executed: list[tuple[str, tuple]] = []
 

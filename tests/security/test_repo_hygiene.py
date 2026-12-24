@@ -81,14 +81,27 @@ def _fixed_names(tree: ast.AST) -> set[str]:
                 for inner in ast.walk(target):
                     if isinstance(inner, ast.Name):
                         values.setdefault(inner.id, []).append(ast.Name("?"))
-    for node in ast.walk(tree):  # loop variables, `with ... as`, parameters, augmented assignments
-        if isinstance(node, ast.For | ast.comprehension | ast.withitem | ast.AugAssign):
+    unknown = ast.Name("?")
+    for node in ast.walk(tree):  # every other binding makes a name unknown
+        if isinstance(
+            node, ast.For | ast.AsyncFor | ast.comprehension | ast.withitem | ast.AugAssign
+        ):
             target = getattr(node, "target", None) or getattr(node, "optional_vars", None)
             for inner in ast.walk(target) if target is not None else ():
                 if isinstance(inner, ast.Name):
-                    values.setdefault(inner.id, []).append(ast.Name("?"))
+                    values.setdefault(inner.id, []).append(unknown)
+        elif isinstance(node, ast.NamedExpr):
+            values.setdefault(node.target.id, []).append(unknown)
         elif isinstance(node, ast.arg):
-            values.setdefault(node.arg, []).append(ast.Name("?"))
+            values.setdefault(node.arg, []).append(unknown)
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            values.setdefault(node.name, []).append(unknown)
+        elif isinstance(node, ast.ExceptHandler | ast.MatchAs | ast.MatchStar) and node.name:
+            values.setdefault(node.name, []).append(unknown)
+        elif isinstance(node, ast.MatchMapping) and node.rest:
+            values.setdefault(node.rest, []).append(unknown)
+        elif isinstance(node, ast.alias):
+            values.setdefault((node.asname or node.name).partition(".")[0], []).append(unknown)
 
     fixed: set[str] = set()
     changed = True
@@ -185,3 +198,19 @@ def test_fixed_text_may_name_a_table():
     )
     fixed = frozenset(_fixed_names(tree))
     assert [_built_from_text(call.args[0], fixed) for call in _sql_calls(tree)] == [False]
+
+
+def test_every_other_way_of_rebinding_a_name_unfixes_it():
+    tree = ast.parse(
+        'A = B = C = D = E = F = G = "fixed"\n'
+        "import os as A\n"
+        "def B(): pass\n"
+        "class C: pass\n"
+        "try:\n    pass\nexcept ValueError as D:\n    pass\n"
+        "if (E := input()):\n    pass\n"
+        "match input():\n    case F:\n        pass\n"
+        "with open('x') as G:\n    pass\n"
+        'KEPT = "fixed"\n'
+    )
+    assert _fixed_names(tree) & set("ABCDEFG") == set()
+    assert "KEPT" in _fixed_names(tree)

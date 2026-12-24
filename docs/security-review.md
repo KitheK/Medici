@@ -58,11 +58,13 @@ SQL:
 - No `execute` call in `src/medici` builds its SQL from `+`, `%`, `.format()`, `.join()`,
   `.replace()`, or an f-string that puts in anything but fixed text. Values go in only as bound
   parameters. An f-string may put in a name whose every assignment in that file is a string
-  literal, such as `CHECKS_TABLE` in `network/verify.py`. The check looks at the call itself: SQL
+  literal, such as `CHECKS_TABLE` in `network/verify.py`. Any other binding of that name (a loop,
+  a parameter, `:=`, `except ... as`, an import, a `def`, a `match` capture) disqualifies it. The check looks at the call itself: SQL
   built into a variable first would get past it, so reviewers still look for that.
   - `tests/security/test_repo_hygiene.py::test_sql_is_never_built_from_text`
   - `tests/security/test_repo_hygiene.py::test_the_check_catches_built_sql`
   - `tests/security/test_repo_hygiene.py::test_fixed_text_may_name_a_table`
+  - `tests/security/test_repo_hygiene.py::test_every_other_way_of_rebinding_a_name_unfixes_it`
 
 Data on disk:
 
@@ -83,7 +85,8 @@ Migrations (`migrations/`, run by `src/medici/store/migrate.py`):
   database the result matches, column for column, what each area's own start-up code builds, and
   the app runs on it. Migrations are forward-only and numbered without gaps. Each one runs in one
   transaction and is recorded in `schema_migrations`. They hold schema only: no rows, addresses
-  or secrets.
+  or secrets. A missing or empty `migrations/` folder (an install that is not a checkout or an
+  editable install) is an error, never "nothing to do".
   - `tests/security/test_schema_migrations.py::test_migrations_run_on_an_empty_database`
   - `tests/security/test_schema_migrations.py::test_migrations_build_every_table_the_app_builds`
   - `tests/security/test_schema_migrations.py::test_running_again_changes_nothing`
@@ -92,6 +95,7 @@ Migrations (`migrations/`, run by `src/medici/store/migrate.py`):
   - `tests/security/test_schema_migrations.py::test_versions_are_numbered_without_gaps`
   - `tests/security/test_schema_migrations.py::test_every_migration_has_a_partner_for_each_database`
   - `tests/security/test_schema_migrations.py::test_a_stray_file_in_migrations_is_refused`
+  - `tests/security/test_schema_migrations.py::test_a_missing_or_empty_migrations_folder_is_an_error`
   - `tests/security/test_schema_migrations.py::test_migrations_hold_no_data_or_secrets`
 - The Postgres files define the same tables and columns as their SQLite partners and use no
   SQLite-only syntax. The runner uses them, with `%s` placeholders, on a Postgres connection.

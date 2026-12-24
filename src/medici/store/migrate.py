@@ -3,7 +3,10 @@
 Each migration is a pair of files, ``NNNN_name.sqlite.sql`` and ``NNNN_name.postgres.sql``, that
 build the same tables. Applied versions are recorded in ``schema_migrations``; each migration runs
 in its own transaction, so one that fails leaves nothing behind. The connection is any DB-API one:
-``sqlite3`` today, a Postgres driver once one is chosen (see docs/security-review.md).
+``sqlite3``, or psycopg from ``medici.store.postgres.connect``.
+
+The files are read from the repository's ``migrations/`` folder, so run from a checkout or an
+editable install (``pip install -e``). A missing or empty folder is an error, never "nothing to do".
 """
 
 from __future__ import annotations
@@ -61,6 +64,8 @@ class Migration:
 def discover(dialect: str, *, directory: Path = MIGRATIONS_DIR) -> list[Migration]:
     """This dialect's migrations in version order. A `.sql` file with any other name is refused."""
     _check(dialect)
+    if not directory.is_dir():
+        raise FileNotFoundError(f"no migrations folder at {directory}")
     found = []
     for path in sorted(directory.glob("*.sql")):
         match = _FILE.fullmatch(path.name)
@@ -68,6 +73,8 @@ def discover(dialect: str, *, directory: Path = MIGRATIONS_DIR) -> list[Migratio
             raise ValueError(f"{path.name} is not named NNNN_name.(sqlite|postgres).sql")
         if match[3] == dialect:
             found.append(Migration(int(match[1]), match[2], path))
+    if not found:
+        raise ValueError(f"no {dialect} migrations in {directory}")
     return found
 
 
