@@ -421,7 +421,7 @@ def test_a_refused_domain_is_explained_and_nothing_is_looked_up(domain, monkeypa
     def no_lookup(*_args, **_kwargs):
         raise AssertionError("a name was looked up")
 
-    monkeypatch.setattr("medici.fetch.connect.socket.getaddrinfo", no_lookup)
+    monkeypatch.setattr("medici.fetch.connect.system_resolve", no_lookup)
     fields = {"company": "", "domain": domain, "title": "", "team_text": "", "named_contact": ""}
     stages = Stages(client=FakeModelClient([fields]), fetcher=None, fetcher_for=company_fetcher)
     with pytest.raises(ReviewError, match="not read"):
@@ -429,19 +429,14 @@ def test_a_refused_domain_is_explained_and_nothing_is_looked_up(domain, monkeypa
 
 
 def test_a_public_name_that_leads_to_this_computer_is_not_read(monkeypatch):
-    import socket
-
     from medici.cli.__main__ import company_fetcher
     from medici.cli.review import ReviewError, Stages, run_review
-
-    def leads_here(_host, port, *_args, **_kwargs):
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
 
     def no_connection(*_args, **_kwargs):
         raise AssertionError("connected")
 
-    monkeypatch.setattr("medici.fetch.connect.socket.getaddrinfo", leads_here)
-    monkeypatch.setattr("medici.fetch.connect.socket.create_connection", no_connection)
+    monkeypatch.setattr("medici.fetch.connect.system_resolve", lambda _h, _p: ["127.0.0.1"])
+    monkeypatch.setattr("medici.fetch.connect.system_connect", no_connection)
     fields = {
         "company": "",
         "domain": "realcompany.example",

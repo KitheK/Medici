@@ -53,14 +53,18 @@ def search(monkeypatch):
 
 @pytest.fixture
 def looked_up(monkeypatch):
-    """Every name looked up. Each leads to this computer."""
+    """Every name the fetcher looks up. Each leads to this computer.
+
+    Only the fetcher's own lookup is replaced: another test's background thread may use
+    ``socket`` at the same moment.
+    """
     names: list[str] = []
 
-    def getaddrinfo(host, port, *_args, **_kwargs):
+    def resolve(host, _port):
         names.append(host)
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
+        return ["127.0.0.1"]
 
-    monkeypatch.setattr("medici.fetch.connect.socket.getaddrinfo", getaddrinfo)
+    monkeypatch.setattr("medici.fetch.connect.system_resolve", resolve)
     return names
 
 
@@ -121,10 +125,9 @@ def test_a_public_name_that_leads_here_is_not_read(conn, search, looked_up, monk
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    real = socket.create_connection
     monkeypatch.setattr(  # whatever address and port is dialled, it is this server that answers
-        "medici.fetch.connect.socket.create_connection",
-        lambda _address, timeout=None: real(server.server_address, timeout),
+        "medici.fetch.connect.system_connect",
+        lambda _address, _port, timeout: socket.create_connection(server.server_address, timeout),
     )
     try:
         assert research_listing(conn, _listing(conn, "brightwater.example"), now=NOW) == []
