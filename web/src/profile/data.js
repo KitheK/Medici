@@ -231,6 +231,11 @@ export function mount(
         icon("privacy"),
         "Opt-outs and their key stay. Deleting them would make Medici forget who asked to be left out, and suggest them again.",
       ),
+      h(
+        "p",
+        { class: "muted" },
+        "Open roles stay, with the people found for them. Each goes 14 days after Medici added the role.",
+      ),
       h("p", { class: "muted" }, "A key set in the terminal is not Medici's to delete. Remove it there."),
       h(
         "form",

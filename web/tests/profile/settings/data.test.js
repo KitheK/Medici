@@ -84,6 +84,11 @@ test("it says that deleting facts keeps preferences", async () => {
   assert.match(text(root), /Your preferences, drafts, saved people and keys stay/);
 });
 
+test("privacy: it says that people found for open roles are not part of everything", async () => {
+  await open();
+  assert.match(text(root), /Open roles stay, with the people found for them/);
+});
+
 test("a key set in the terminal is said not to be counted, or deleted here", async () => {
   await open();
   assert.match(text(root), /set in the terminal is not counted/);
