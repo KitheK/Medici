@@ -130,3 +130,63 @@ def test_the_demo_cleans_a_pasted_resume_but_sends_it_nowhere(client, monkeypatc
     reply = client.post("/api/profile/suggest", {**body, "text": shown, "send": True})
     assert (reply.status, reply.json["error"]["code"]) == (409, "demo")
     assert "nothing was sent" in reply.json["error"]["message"]
+
+
+def use_the_demo(client):
+    """A draft and a saved person, for the role that already has its people."""
+    listing = client.get("/api/listings/2").json
+    person = listing["people"][0]["id"]
+    assert client.post("/api/listings/2/drafts/email", {"person_id": person}).status == 201
+    assert client.post(f"/api/people/{person}/save").status in (200, 201)
+
+
+def test_the_demo_shows_a_resume_of_its_facts(client):
+    reply = client.get("/api/profile/preview.pdf")
+    assert (reply.status, reply.body[:5]) == (200, b"%PDF-")
+    assert b"Rowan Ellery-Marsh" in reply.body and b"Fernhill Entrance Award" in reply.body
+
+
+def test_the_demo_counts_and_downloads_what_it_holds(client):
+    use_the_demo(client)
+    counts = client.get("/api/data").json
+    assert counts["facts"] > 5
+    assert {**counts, "facts": 0} == {
+        "facts": 0, "drafts": 1, "saved_people": 1, "keys": 2, "opt_outs": 0
+    }  # fmt: skip
+    held = client.get("/api/data/export").json
+    assert held["facts"]["about"]["name"] == "Rowan Ellery-Marsh"
+    [draft], [saved] = held["drafts"], held["saved_people"]
+    assert (draft["company"], draft["kind"]) == ("Copperleaf Robotics", "email")
+    assert "person_id" not in draft["content"]
+    assert saved["company"] == "Copperleaf Robotics"
+
+
+def test_deleting_facts_in_the_demo_deletes_nothing_else(client):
+    use_the_demo(client)
+    before = client.get("/api/data").json
+    assert client.post("/api/data/delete", {"what": "facts"}).status == 200
+    assert client.get("/api/data").json == {**before, "facts": 0}
+
+
+@pytest.mark.privacy
+def test_delete_everything_in_the_demo_reaches_its_people_and_nothing_real(
+    client, monkeypatch, tmp_path
+):
+    logos_kept, keys_kept = tmp_path / "logos", tmp_path / "keys"
+    monkeypatch.setenv("MEDICI_LOGOS_DIR", str(logos_kept))
+    monkeypatch.setenv("MEDICI_KEYS_DIR", str(keys_kept))
+    keys.save("anthropic", "invented-stored-key-0001")
+    logos_kept.mkdir()
+    (logos_kept / ("a" * 64 + ".png")).write_bytes(b"an invented logo")
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    use_the_demo(client)
+    client.post("/api/opt-out", {"name": "Ines Okonjo", "company": "Brightloom Analytics"})
+    assert client.post("/api/data/delete", {"what": "everything"}).status == 200
+    # The opt-out and its key stay, as in the app.
+    assert client.get("/api/data").json == {
+        "facts": 0, "drafts": 0, "saved_people": 0, "keys": 1, "opt_outs": 1
+    }  # fmt: skip
+    assert client.get("/api/data/export").json["saved_people"] == []
+    assert client.get("/api/listings/2").json["people"]  # open roles stay, with their people
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before

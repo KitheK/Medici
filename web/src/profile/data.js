@@ -4,7 +4,7 @@ import { failed, field, h, loading, plural } from "../app/dom.js";
 import { icon } from "../app/icons.js";
 import { createMarks } from "../app/marks.js";
 
-export const ready = false;
+export const ready = true;
 
 const FILE = "medici-my-data.json";
 const WORD = "DELETE";
@@ -43,7 +43,7 @@ const stored = (counts, savedRoles) => [
     "Each goes 180 days after their page was last checked, or when you delete them.",
   ],
   ["saved", plural(savedRoles, "saved role"), "Marked in this browser only. Each mark goes with its role."],
-  ["lock", plural(counts.keys, "key"), "Kept until removed on the Keys page. A key set in the terminal is kept there."],
+  ["lock", plural(counts.keys, "key"), "Kept until removed on the Keys page. The opt-out key stays. A key set in the terminal is not counted."],
   [
     "privacy",
     plural(counts.opt_outs, "opt-out"),
@@ -178,7 +178,7 @@ export function mount(
       h(
         "p",
         {},
-        "Your name, contact details, education, experience, projects and skills. Drafts, saved people and keys stay.",
+        "Your name, contact details, education, experience, projects and skills. Your preferences, drafts, saved people and keys stay.",
       ),
       box,
       status,
@@ -203,7 +203,13 @@ export function mount(
         return;
       }
       run(status, "Deleting…", async () => {
-        await api.deleteData("everything");
+        try {
+          await api.deleteData("everything");
+        } catch (problem) {
+          if (problem.code !== "partly_deleted") throw problem;
+          await count(); // Most of it is gone, so what is listed above is out of date.
+          throw new Error(`${problem.message} The marks in this browser are still here too.`);
+        }
         attempt(() => clearMarks(local()));
         attempt(() => session().setItem(DONE, "yes"));
         // The rest of the page still holds the old marks in memory, and would write them back.
@@ -217,13 +223,18 @@ export function mount(
       h(
         "p",
         {},
-        "Facts, preferences, drafts, saved people, keys saved here, and the marks in this browser. This cannot be undone.",
+        "Facts, preferences, drafts, saved people, keys saved here, company logos, and the marks in this browser. This cannot be undone.",
       ),
       h(
         "p",
         { class: "with-icon" },
         icon("privacy"),
         "Opt-outs and their key stay. Deleting them would make Medici forget who asked to be left out, and suggest them again.",
+      ),
+      h(
+        "p",
+        { class: "muted" },
+        "Open roles stay, with the people found for them. Each goes 14 days after Medici added the role.",
       ),
       h("p", { class: "muted" }, "A key set in the terminal is not Medici's to delete. Remove it there."),
       h(

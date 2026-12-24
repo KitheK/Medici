@@ -52,6 +52,7 @@ class Logos:
         self._stopped_until = -math.inf
         self._last_key = ""
         self._next_tidy = -math.inf
+        self._cleared = 0  # how many times everything was deleted
 
     @property
     def waiting(self) -> int:
@@ -74,6 +75,20 @@ class Logos:
                     except queue.Full:
                         pass  # the page asks again
         return image
+
+    def clear(self) -> int:
+        """Delete every logo here, and never save one that is being fetched now.
+
+        Returns how many could not be deleted.
+        """
+        with self._lock:
+            self._cleared += 1
+            while not self._queue.empty():
+                try:
+                    self._names.discard(self._queue.get_nowait()[1])
+                except queue.Empty:  # the worker took it first
+                    break
+            return self._folder.clear()
 
     def _start(self) -> None:
         with self._lock:
@@ -116,7 +131,7 @@ class Logos:
             self._leave_until[name] = self._clock() + seconds
 
     def _look_up(self, listing_id: int, name: str) -> None:
-        key = self._key()
+        cleared, key = self._cleared, self._key()
         company = self._company_of(listing_id)
         if not key or company is None or file_name(company) != name or not self._may_ask(name, key):
             return
@@ -140,7 +155,9 @@ class Logos:
             # If it was this company's fault, the others must not wait behind it again.
             self._leave(name, 10 * MINUTE)
         else:
-            self._folder.write(name, image)
+            with self._lock:
+                if cleared == self._cleared:
+                    self._folder.write(name, image)
 
     def _tidy(self) -> None:
         """Delete the logos of companies that no live listing names, once an hour."""

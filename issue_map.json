@@ -2548,7 +2548,7 @@
         "The preview PDF is built from the user's facts with no model call",
         "Delete everything also empties the logo folder; Delete my facts leaves preferences alone, and the page says so (tested)"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },

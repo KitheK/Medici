@@ -64,6 +64,30 @@ def test_tidying_a_folder_that_is_not_there_is_no_problem(folder):
     assert not folder.exists()
 
 
+def test_everything_can_be_deleted_but_only_logos_are(folder, tmp_path):
+    assert folder.clear() == 0  # no folder yet
+    folder.write(file_name("Brightloom"), PNG)
+    (tmp_path / "logos" / ".new-logo-half").write_bytes(b"left by a crash")
+    (tmp_path / "logos" / "holiday.png").write_bytes(PNG)
+    assert folder.clear() == 0
+    assert [path.name for path in (tmp_path / "logos").iterdir()] == ["holiday.png"]
+
+
+def test_a_logo_that_cannot_be_deleted_is_counted_and_the_rest_go(folder, tmp_path, monkeypatch):
+    folder.write(file_name("Brightloom"), PNG)
+    folder.write(file_name("Oakmoss"), PNG)
+    stuck, unlink = file_name("Brightloom"), Path.unlink
+
+    def refuse(self, **options):
+        if self.name == stuck:
+            raise PermissionError
+        unlink(self, **options)
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    assert folder.clear() == 1
+    assert [path.name for path in (tmp_path / "logos").iterdir()] == [stuck]
+
+
 def test_the_folder_is_the_accounts_own(monkeypatch, tmp_path):
     monkeypatch.setenv(DIRECTORY_ENV, str(tmp_path / "chosen"))
     assert default_directory() == tmp_path / "chosen"

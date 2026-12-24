@@ -228,3 +228,29 @@ def test_an_unexpected_failure_says_nothing_and_does_not_stop_the_worker(world, 
     assert world.ask(2) is not None
     out = "".join(capfd.readouterr()) + caplog.text
     assert "Brightloom" not in out and world.key not in out
+
+
+def test_deleting_every_logo_also_stops_those_on_their_way(world):
+    world.ask(1)
+    world.work()
+    world.ask(2)  # waiting
+    assert world.logos.clear() == 0
+    assert world.logos.waiting == 0
+    assert list(world.folder._directory.iterdir()) == []
+
+    find = world.source.find
+
+    def deleted_meanwhile(*args, **options):
+        image = find(*args, **options)
+        world.logos.clear()
+        return image
+
+    world.source.find = deleted_meanwhile
+    world.ask(1)
+    world.work()
+    assert list(world.folder._directory.iterdir()) == []
+
+    world.source.find = find
+    world.ask(1)
+    world.work()
+    assert world.ask(1) == ("image/png", PNG)

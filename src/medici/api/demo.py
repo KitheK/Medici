@@ -28,6 +28,7 @@ from medici.listings.store import get_facts, init_listings, write_profile
 from medici.network import LOCAL_OWNER
 from medici.network.save import export_contacts, person_key
 from medici.posting.models import Posting
+from medici.profile import data as profile_data
 from medici.resume.prompt.generate import facts_to_resume_document
 from medici.resume.schema.facts import (
     EducationEntry,
@@ -372,6 +373,9 @@ class DemoKeys:
         self._set.add(name)
         return self.state(name)
 
+    def is_kept(self, name: str) -> bool:
+        return name in self._set
+
     def create(self, name: str, *, opt_outs_exist: bool) -> Key:
         if name == OPT_OUTS:
             raise KeyRefused("already_set", "There is already an opt-out key.")
@@ -553,6 +557,51 @@ class DemoSaved:
 
     def export(self, conn: Any, *, now: datetime) -> dict[str, Any]:
         return export_contacts((row for row, _stale in self.list(conn, now=now)), now=now)
+
+
+class DemoData:
+    """`medici.profile.data` for the demo: the facts are in its database, the rest in its store."""
+
+    delete_facts = staticmethod(profile_data.delete_facts)
+
+    def __init__(self, store: DemoStore) -> None:
+        self._store, self._saved = store, DemoSaved(store)
+
+    def counts(self, conn: Any, *, now: datetime) -> dict[str, int]:
+        return {
+            "facts": profile_data.counts(conn, now=now)["facts"],
+            "drafts": len(self._drafts(now)),
+            "saved_people": len(self._saved.list(conn, now=now)),
+            "opt_outs": len(self._store._opted_out),
+        }
+
+    def export(self, conn: Any, *, now: datetime) -> dict[str, Any]:
+        return {
+            **profile_data.export(conn, now=now),
+            "drafts": self._drafts(now),
+            "saved_people": self._saved.export(conn, now=now)["contacts"],
+        }
+
+    def delete_everything(self, conn: Any) -> None:
+        profile_data.delete_everything(conn)
+        with self._store._lock:
+            self._store._drafts.clear()
+            self._store._saved = []
+
+    def _drafts(self, now: datetime) -> list[dict[str, Any]]:
+        with self._store._lock:
+            held = sorted(self._store._drafts.items())
+        return [
+            {
+                "company": role.raw.company,
+                "title": role.raw.title,
+                "url": role.raw.url,
+                "kind": kind,
+                "content": {k: v for k, v in content.items() if k != "person_id"},
+            }
+            for (listing_id, kind), content in held
+            if (role := self._store.get_listing(None, listing_id, now=now))
+        ]
 
 
 def _fold(text: str | None) -> str:
@@ -765,4 +814,5 @@ def demo_stages(*, delay: float = 1.5, with_facts: bool = True) -> Stages:
         opt_out=store.opt_out,
         opt_out_request=store.opt_out_request,
         saved=DemoSaved(store),
+        data=DemoData(store),
     )

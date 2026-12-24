@@ -11,21 +11,6 @@ from medici.api.service import ROUTES, Answer, find_route
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
-@pytest.mark.parametrize(
-    ("method", "path"),
-    [
-        ("GET", "/api/profile/preview.pdf"),
-        ("GET", "/api/data"),
-        ("GET", "/api/data/export"),
-        ("POST", "/api/data/delete"),
-    ],
-)
-@pytest.mark.integration
-def test_the_agreed_addresses_answer_not_available_until_they_are_built(client, method, path):
-    reply = client.get(path) if method == "GET" else client.send(method, path)
-    assert (reply.status, reply.json["error"]["code"]) == (503, "not_available")
-
-
 @pytest.mark.integration
 def test_there_is_no_logo_yet_so_the_page_shows_letters(client):
     listing = client.get("/api/listings").json["listings"][0]["id"]

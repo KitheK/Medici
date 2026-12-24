@@ -537,6 +537,25 @@ def get_draft(
     return None if row is None else json.loads(row["content"])
 
 
+def list_drafts(conn: sqlite3.Connection, *, now: datetime) -> list[dict[str, Any]]:
+    """Every draft on a live listing, with the role it is for."""
+    rows = conn.execute(
+        """
+        SELECT l.company, l.title, l.url, d.kind, d.content
+        FROM listing_drafts d JOIN listings l ON l.id = d.listing_id
+        WHERE l.expires_at > ? ORDER BY l.id, d.kind
+        """,
+        (_iso(now),),
+    )
+    return [{**dict(row), "content": json.loads(row["content"])} for row in rows]
+
+
+def delete_drafts(conn: sqlite3.Connection) -> None:
+    """Delete every draft, on expired listings too."""
+    with write(conn):
+        conn.execute("DELETE FROM listing_drafts")
+
+
 def save_facts(conn: sqlite3.Connection, facts: UserFacts) -> None:
     """Store the facts from the first facts form, replacing earlier ones. They do not expire.
 
@@ -579,6 +598,25 @@ def write_profile(
             (json.dumps(preferences, ensure_ascii=False),),
         )
         return conn.execute("SELECT version FROM user_profile").fetchone()[0]
+
+
+def delete_profile(conn: sqlite3.Connection, *, keep_preferences: bool) -> None:
+    """Delete the facts, and the preferences too unless they are kept.
+
+    The version goes up, so a page still showing what was deleted cannot save it back. Nothing is
+    read, so facts that no longer load can still be deleted.
+    """
+    with write(conn):
+        conn.execute("DELETE FROM user_facts")
+        conn.execute(
+            """
+            INSERT INTO user_profile VALUES (1, 1, '{}')
+            ON CONFLICT (id) DO UPDATE SET
+                version = version + 1,
+                preferences = CASE WHEN ? THEN preferences ELSE excluded.preferences END
+            """,
+            (keep_preferences,),
+        )
 
 
 def get_facts(conn: sqlite3.Connection) -> UserFacts | None:

@@ -78,8 +78,37 @@ def save_section(service: Any, name: str, body: Any) -> Any:
         return _answer(service, conn, saved)
 
 
-def preview(_service: Any, _body: Any) -> Any:
-    raise not_available("The resume preview")
+def preview(service: Any, _body: Any) -> Any:
+    """The user's facts as a PDF, just as entered. No model is asked."""
+    from medici.api.service import Answer, _sentence
+    from medici.profile.preview import FactsMissing, latex_is_missing, resume_of
+    from medici.profile.store import load
+
+    with _database(service) as conn:
+        facts = load(conn).facts
+    resume = service._stages.resume
+    if resume is None:
+        raise not_available("The resume preview")
+    try:
+        # Read back as an edited resume is, so the same limits on its length hold.
+        doc = resume.document_from_edits(resume_of(facts).to_dict(complete=True))
+        return Answer(200, pdf=resume.edited_pdf(doc, facts.contact))
+    except FactsMissing as error:
+        message = "Your resume needs a little more before Medici can make it."
+        raise ApiError(409, "facts_needed", message, problems=error.messages) from None
+    except resume.page_limit_error as error:
+        raise ApiError(422, "too_long", _sentence(error)) from None
+    except resume.pdf_error as error:
+        if latex_is_missing():
+            raise ApiError(
+                503,
+                "no_latex",
+                "Medici makes the PDF with LaTeX, and this computer has none. Install MiKTeX or"
+                " TeX Live, then start Medici again.",
+            ) from None
+        raise ApiError(422, "pdf_failed", _sentence(error)) from None
+    except ValueError as error:  # longer than any resume could be
+        raise ApiError(422, "too_long", _sentence(error)) from None
 
 
 def suggest(service: Any, body: Any) -> Any:
@@ -130,9 +159,7 @@ def suggest(service: Any, body: Any) -> Any:
             "This is not the text you were shown, so it was not sent. Take your details out again.",
         )
     if service._stages.demo:
-        raise ApiError(
-            409, "demo", "This is the demo: it asks no service, so nothing was sent."
-        )
+        raise ApiError(409, "demo", "This is the demo: it asks no service, so nothing was sent.")
     client = _model_client()
     with service._busy.job("suggest", 0):
         suggestions, dropped = sort(text, client)

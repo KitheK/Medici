@@ -13,6 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 DIRECTORY_ENV = "MEDICI_KEYS_DIR"
+_HALF_SAVED = ".new-"
 
 Convert = Callable[[bytes], bytes]
 
@@ -85,9 +86,16 @@ class KeyStore:
             return False
         return True
 
+    def has(self, name: str) -> bool:
+        """Whether there is a file for this key, even one that cannot be read."""
+        return self._path(name).is_file()
+
     def delete(self, name: str) -> None:
+        """Delete the key, and what a crash left half saved: that may be a copy of it."""
         try:
             self._path(name).unlink(missing_ok=True)
+            for path in self._directory.glob(f"{_HALF_SAVED}*"):
+                path.unlink(missing_ok=True)
         except OSError:
             raise KeyStoreError(f"the {name} key could not be removed") from None
 
@@ -97,7 +105,7 @@ class KeyStore:
             protected = self._protect(value.encode("utf-8"))
             self._directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             # mkstemp makes a file only its owner can read, whatever the umask is.
-            handle, temporary = tempfile.mkstemp(prefix=".new-", dir=self._directory)
+            handle, temporary = tempfile.mkstemp(prefix=_HALF_SAVED, dir=self._directory)
             with os.fdopen(handle, "wb") as file:
                 file.write(protected)
                 file.flush()

@@ -81,6 +81,8 @@ class Stages:
     parse_posting: Callable[[str], Posting] | None = None
     # `medici.settings.keys`, plus has_opt_outs(conn). The demo has its own, which holds nothing.
     keys: Any | None = None
+    # The functions of `medici.profile.data`: count, download and delete what is the user's.
+    data: Any | None = None
     # Everything is invented: ask nobody, and touch no real key or file.
     demo: bool = False
     name_placeholder: str = NAME_PLACEHOLDER
@@ -106,6 +108,7 @@ def load_stages(database: Path) -> Stages:
         saved=_optional(_saved),
         parse_posting=_optional(_parse_posting),
         keys=_optional(_keys),
+        data=_optional(_data),
     )
 
 
@@ -270,12 +273,19 @@ def _parse_posting() -> Callable[[str], Posting]:
     return lambda text: parse_posting(text, client_from_env())
 
 
+def _data() -> Any:
+    from medici.profile import data
+
+    return data
+
+
 def _keys() -> Any:
     from medici.settings import keys
     from medici.store.suppression import has_suppressions
 
     return SimpleNamespace(
         names=keys.NAMES,
+        is_kept=keys.is_kept,
         state=keys.state,
         save=keys.save,
         create=keys.create,
