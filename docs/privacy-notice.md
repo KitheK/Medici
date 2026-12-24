@@ -58,7 +58,9 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
     that text go to Anthropic, and the server refuses to send text that cleaning would still change
     (`src/medici/api/profile.py`, `suggest`). The text is never stored or logged. Suggestions that
     are not word for word in it are dropped (`src/medici/profile/suggest.py`), and only what the user
-    ticks is saved. Cleaning works by pattern, so a detail written in an unusual way can be missed.
+    ticks is saved. The city saved in the profile is taken out only from the top of the text and from
+    lines that hold another contact detail, because elsewhere it is usually where a school or a job is
+    (`_contact_lines`). Cleaning works by pattern, so a detail written in an unusual way can be missed.
     That is why the user is shown the text first.
 - **Preferences are not sent.** They filter the role list in the browser
   (`web/src/listings/filter.js`). The user's own line at the end of an email is added after the model

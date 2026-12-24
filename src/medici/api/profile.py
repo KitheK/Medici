@@ -82,5 +82,58 @@ def preview(_service: Any, _body: Any) -> Any:
     raise not_available("The resume preview")
 
 
-def suggest(_service: Any, _body: Any) -> Any:
-    raise not_available("Filling the profile from a resume")
+def suggest(service: Any, body: Any) -> Any:
+    """Clean a pasted resume, or sort one that is already clean. Stores and logs none of it."""
+    from medici.api.service import Answer
+    from medici.api.stages import _model_client
+    from medici.profile.resume_text import MAX_TEXT, CannotClean, clean, is_name
+    from medici.profile.store import load
+    from medici.profile.suggest import suggest as sort
+
+    with _database(service) as conn:  # closed before the model is asked, which can take a minute
+        facts = load(conn).facts
+    shape = {"text": str, "name": str, "send": bool}
+    if (
+        not isinstance(body, dict)
+        or set(body) != set(shape)
+        or any(type(body[key]) is not kind for key, kind in shape.items())
+    ):
+        raise ApiError(422, "invalid", "Send the text, the name and whether to send it on.")
+    text, name = body["text"], body["name"].strip()
+    if len(text) > MAX_TEXT:
+        message = f"This is too long. Paste up to {MAX_TEXT:,} characters."
+        raise ApiError(422, "invalid", message, {"text": message})
+    if len(name) > 200:
+        raise ApiError(422, "invalid", "This name is too long.", {"name": "This is too long"})
+    contact = facts.contact if facts else None
+    names = [one for one in (name, contact.name if contact else "") if is_name(one)]
+    if not names:
+        message = "Enter your name, so Medici can take it out of the text."
+        raise ApiError(422, "invalid", message, {"name": message})
+    try:
+        cleaned = clean(text, names, contact)
+    except CannotClean:
+        raise ApiError(
+            422,
+            "not_cleaned",
+            "Your details could not be taken out of this text, so it was not sent.",
+        ) from None
+    if not cleaned:
+        message = "Paste the text of your resume."
+        raise ApiError(422, "invalid", message, {"text": message})
+    if not body["send"]:
+        return Answer(200, {"will_send": cleaned})
+    if cleaned != text:
+        raise ApiError(
+            422,
+            "not_cleaned",
+            "This is not the text you were shown, so it was not sent. Take your details out again.",
+        )
+    if service._stages.demo:
+        raise ApiError(
+            409, "demo", "This is the demo: it asks no service, so nothing was sent. Real Medici would."
+        )
+    client = _model_client()
+    with service._busy.job("suggest", 0):
+        suggestions, dropped = sort(text, client)
+    return Answer(200, {"suggestions": suggestions, "dropped": dropped})

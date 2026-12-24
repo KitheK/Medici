@@ -116,3 +116,17 @@ def test_the_demo_never_reads_changes_or_tests_a_real_key(start, monkeypatch, tm
     shown = b"".join(reply.body for reply in replies).decode() + "".join(capfd.readouterr())
     assert TYPED not in shown + repr(vars(stages.keys))
     assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
+@pytest.mark.privacy
+def test_the_demo_cleans_a_pasted_resume_but_sends_it_nowhere(client, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", TYPED)
+    monkeypatch.setattr(
+        "medici.api.stages._model_client", lambda: pytest.fail("the demo reached for a real model")
+    )
+    body = {"text": "Wren Talbot\nPython", "name": "Wren Talbot", "send": False}
+    shown = client.post("/api/profile/suggest", body).json["will_send"]
+    assert "Wren" not in shown and "Python" in shown
+    reply = client.post("/api/profile/suggest", {**body, "text": shown, "send": True})
+    assert (reply.status, reply.json["error"]["code"]) == (409, "demo")
+    assert "nothing was sent" in reply.json["error"]["message"]

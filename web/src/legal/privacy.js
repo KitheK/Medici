@@ -55,7 +55,7 @@ export function mountPrivacy(element) {
         ),
         item(
           "facts",
-          "If you fill your profile from a resume you paste, Medici first takes out your name, email addresses, phone numbers and links, and shows you what is left. Only after you agree does that text go to Anthropic, to be sorted into sections. Check it first: a detail written in an unusual way can be missed. Medici does not keep the text, and saves only the suggestions you tick.",
+          "If you fill your profile from a resume you paste, Medici first takes out your name, email addresses, phone numbers and links, and shows you what is left. Only after you agree does that text go to Anthropic, to be sorted into sections. The city in your profile is taken out only at the top of the text and on lines with other contact details, because elsewhere it is usually where a school or a job is. Read it first: a detail written in an unusual way can be missed. Medici does not keep the text, and saves only the suggestions you tick.",
         ),
         item("filters", "Your preferences never leave this computer. Medici adds the end of an email itself."),
         item(

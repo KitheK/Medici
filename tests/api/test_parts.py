@@ -15,7 +15,6 @@ PNG = b"\x89PNG\r\n\x1a\n"
     ("method", "path"),
     [
         ("GET", "/api/profile/preview.pdf"),
-        ("POST", "/api/profile/suggest"),
         ("GET", "/api/data"),
         ("GET", "/api/data/export"),
         ("POST", "/api/data/delete"),

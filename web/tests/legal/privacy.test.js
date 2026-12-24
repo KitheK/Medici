@@ -59,6 +59,7 @@ test("the notice covers the profile: preferences, filling it in, download and de
   assert.match(words, /Your preferences never leave this computer/);
   assert.match(words, /takes out your name, email addresses, phone numbers and links.*shows you/s);
   assert.match(words, /Only after you agree.*go to Anthropic.*does not keep the text/s);
+  assert.match(words, /city.*only at the top of the text and on lines with other contact details/);
   assert.match(words, /never holds a key/);
   assert.match(words, /Delete everything.*Opt-outs and their key stay/s);
   const links = all(root, "a").map((a) => a.getAttribute("href"));

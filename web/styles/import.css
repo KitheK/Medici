@@ -1,1 +1,62 @@
-/* Filling the profile from a resume. E15-9 fills this in. */
+/* Filling the profile from a resume. */
+
+.import-step,
+.import-group {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  min-width: 0;
+}
+.import-step > h2:focus {
+  outline: none;
+}
+.import-step textarea {
+  max-height: 60vh;
+}
+.import-text {
+  max-height: 26rem;
+  margin: 0;
+  padding: 1rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+  font: inherit;
+  font-size: 0.9375rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.import-group h3 {
+  font-size: 1.05rem;
+}
+.import-group > .items {
+  display: grid;
+}
+.import-group .item {
+  gap: 0.6rem;
+}
+.import-group .field.check {
+  flex: 1 1 12rem;
+}
+.import-group .field.check label {
+  font-size: 1rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.import-value {
+  display: grid;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.import-value p:empty {
+  display: none;
+}
+.import-value ul {
+  padding-inline-start: 1.25rem;
+}
+.import-from {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}

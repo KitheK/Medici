@@ -6,6 +6,7 @@ import * as about from "./about.js";
 import * as data from "./data.js";
 import * as education from "./education.js";
 import * as experience from "./experience.js";
+import * as resume from "./import.js";
 import * as keys from "./keys.js";
 import * as overview from "./overview.js";
 import * as preferences from "./preferences.js";
@@ -20,6 +21,7 @@ const SECTIONS = [
   { key: "experience", title: "Experience", ...experience },
   { key: "projects", title: "Projects", ...projects },
   { key: "skills", title: "Skills", ...skills },
+  { key: "import", title: "Fill from a resume", ...resume },
   { key: "preferences", title: "Preferences", ...preferences },
   { key: "keys", title: "Keys", ...keys },
   { key: "data", title: "Your data", ...data },
