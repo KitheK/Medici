@@ -123,7 +123,9 @@ def test_the_app_works_in_a_browser(app):
     assert (seen["found"], seen["sameVisit"], seen["keyLeftInPage"]) == (True, True, False)
     assert asked and {key for _url, key in asked} == {KEY}
 
-    assert seen["outside"] == [] and seen["problems"] == []
+    assert seen["outside"] == []
+    assert not seen["problems"], "\n".join(seen["problems"])
+    assert seen["screens"] == 17 * 4  # every screen, at 1440 and 375 px, light and dark
     assert seen["oldLink"] == {"title": "Profile · Medici", "tab": "Profile"}
     assert seen["section"] == {"title": "Profile · Medici", "tab": "Profile"}
 

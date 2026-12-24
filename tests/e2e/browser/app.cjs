@@ -3,10 +3,10 @@
 const { chromium } = require("playwright");
 
 const [origin, key, person] = process.argv.slice(2);
-const seen = { problems: [], outside: [], scrolled: {} };
+const seen = { problems: [], outside: [], scrolled: {}, screens: 0 };
 
-async function open(browser, width, height) {
-  const page = await browser.newPage({ viewport: { width, height } });
+async function open(browser, width, height, colorScheme = "light") {
+  const page = await browser.newPage({ viewport: { width, height }, colorScheme });
   page.setDefaultTimeout(15_000);
   page.on("console", (message) => {
     if (["error", "warning"].includes(message.type())) seen.problems.push(message.text());
@@ -42,8 +42,46 @@ async function wheel(page, name, x, y) {
   seen.scrolled[name] = { page: window_ > 0, list: list > 0 };
 }
 
+/** What is wider than the window. The page clips it, so its scroll width would not show it. */
 const sideways = (page) =>
-  page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  page.evaluate(() => {
+    const wide = document.documentElement.clientWidth + 1;
+    const cut = (el) => {
+      for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+        if (getComputedStyle(up).overflowX !== "visible") return true;
+      }
+      return false;
+    };
+    return [...document.body.querySelectorAll("*")]
+      .filter((el) => el.checkVisibility() && el.getBoundingClientRect().right > wide && !cut(el))
+      .map((el) => `${el.tagName}.${el.getAttribute("class") ?? ""}`);
+  });
+
+const SCREENS = [
+  "", "listing/1", "applications", "saved", "add", "privacy", "opt-out", "profile",
+  ...["about", "education", "experience", "projects", "skills", "import", "preferences", "keys", "data"]
+    .map((name) => `profile/${name}`),
+];
+
+async function everyScreen(browser, width, height, theme) {
+  const page = await open(browser, width, height, theme);
+  for (const screen of SCREENS) {
+    await page.goto(`${origin}/#/${screen}`);
+    await page
+      .waitForFunction(() => {
+        const main = document.getElementById("main");
+        return main.querySelector("h1") && !/Loading|Counting/.test(main.innerText);
+      }, undefined, { timeout: 5000 })
+      .catch(() => seen.problems.push(`${screen} did not finish loading at ${width} ${theme}`));
+    const wide = await sideways(page);
+    const now = await page.evaluate(() => document.documentElement.dataset.theme);
+    const place = `${screen || "home"} ${width} ${theme}`;
+    if (wide.length) seen.problems.push(`${place} is too wide: ${wide}`);
+    if (now !== theme) seen.problems.push(`${place} is ${now}`);
+    seen.screens += 1;
+  }
+  await page.close();
+}
 
 async function scrolling(browser, width, height) {
   const page = await open(browser, width, height);
@@ -70,7 +108,6 @@ async function scrolling(browser, width, height) {
     await page.waitForTimeout(400);
     seen.scrolled[`${width} list at its end`] = { page: (await tops(page))[0] > 0 };
   }
-  if (await sideways(page)) seen.problems.push(`${width}: scrolls sideways`);
   await page.close();
 }
 
@@ -145,6 +182,10 @@ async function oldLink(browser) {
       await scrolling(browser, width, height);
     }
     await backOnAPhone(browser);
+    for (const theme of ["light", "dark"]) {
+      await everyScreen(browser, 1440, 900, theme);
+      await everyScreen(browser, 375, 760, theme);
+    }
   } finally {
     await browser.close();
   }
