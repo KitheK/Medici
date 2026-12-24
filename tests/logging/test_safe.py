@@ -9,7 +9,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from medici.listings.store import init_listings, save_facts
+from medici.listings.models import ListingPerson, RawListing
+from medici.listings.store import add_listings, init_listings, list_live, save_facts, save_people
 from medici.logging.names import saved_names
 from medici.logging.safe import install
 from medici.resume.schema.facts import ContactFact, UserFacts
@@ -87,7 +88,7 @@ def test_a_reader_that_logs_does_not_loop(written):
     assert out.getvalue() == "reading [email]\nchose [name]\n"
 
 
-def test_saved_names_are_the_contacts_and_the_user(tmp_path):
+def test_saved_names_are_the_people_found_the_contacts_and_the_user(tmp_path):
     path = tmp_path / "medici.db"
     conn = connect(path)
     init_schema(conn)
@@ -105,10 +106,28 @@ def test_saved_names_are_the_contacts_and_the_user(tmp_path):
         identifier=NAME,
         suppression_key=b"k" * 32,
     )
+    now = datetime.now(UTC)
+    url = "https://jobs.example.test/1"
+    add_listings(conn, [RawListing("simplify", "Brightloom", "Intern", url, (), None)], now=now)
+    found = ListingPerson(
+        id=None,
+        name="Dov Harkness",
+        role_text="Engineer",
+        label="team",
+        confidence="high",
+        source_url="https://brightloom.example.test/team",
+        excerpt="Dov Harkness, Engineer",
+        company_confirmed=True,
+        email=None,
+        email_alternate=None,
+        email_sources=(),
+        no_guess_reason="no examples",
+    )
+    save_people(conn, list_live(conn, now=now)[0].id, [found], now=now)
     save_facts(conn, UserFacts((), (), (), contact=ContactFact("Ines Calderbrook")))
     conn.commit()
     conn.close()
-    assert saved_names(path) == {NAME, "Ines Calderbrook"}
+    assert saved_names(path) == {NAME, "Dov Harkness", "Ines Calderbrook"}
 
 
 def test_a_missing_or_new_database_has_no_names_and_is_not_created(tmp_path):
