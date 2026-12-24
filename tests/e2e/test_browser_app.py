@@ -19,7 +19,7 @@ import pytest
 from medici.api.app import make_server
 from medici.api.stages import load_stages
 from medici.listings.models import RawListing
-from medici.listings.store import add_listings
+from medici.listings.store import add_listings, save_draft
 
 pytestmark = pytest.mark.e2e
 
@@ -46,6 +46,21 @@ ANSWER = {
             ],
         },
     ],
+}
+
+RESUME = {
+    "education": [
+        {
+            "school": "Fernhill College",
+            "degree": "BSc in Computer Science",
+            "dates": "Sep 2024 -- Expected Apr 2028",
+            "awards": ["Larkspur Scholarship"],
+            "courses": ["Compilers"],
+        }
+    ],
+    "experience": [],
+    "projects": [],
+    "skills": ["Python"],
 }
 
 
@@ -93,12 +108,13 @@ def app(tmp_path, monkeypatch):
             locations=("Toronto, ON",),
             posted_at=now - timedelta(hours=n + 1),
             company_domain=None,
-            description="You will write Python with a small team.\n\n" * 20,
+            description="You will write Python with a small team that ships every week.\n\n" * 20,
         )
         for n in range(40)
     ]
     with stages.connect() as conn:
         add_listings(conn, rows, now=now)
+        save_draft(conn, 1, "resume", RESUME)
     server = make_server(stages, port=0)
     threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
     yield f"http://127.0.0.1:{server.server_address[1]}", asked
@@ -139,6 +155,7 @@ def test_the_app_works_in_a_browser(app):
             assert seen["scrolled"][f"{width} list"] == {"page": False, "list": True}
             assert seen["scrolled"][f"{width} list at its end"]["page"]
 
+    assert seen["resume"] == "Larkspur Scholarship"
     phone = seen["phone"]
     assert phone["before"] > 200 and phone["onRole"] == 0
     assert phone["back"] == phone["link"] == phone["before"]

@@ -63,6 +63,18 @@ const SCREENS = [
     .map((name) => `profile/${name}`),
 ];
 
+/** The Resume tab of a role that has drafts: the longest screen, and the narrowest boxes. */
+async function resumeOnAPhone(browser) {
+  const page = await open(browser, 375, 760);
+  await page.goto(`${origin}/#/listing/1`);
+  await page.getByRole("tab", { name: "Resume" }).click();
+  await page.locator(".resume-form").waitFor();
+  const wide = await sideways(page);
+  if (wide.length) seen.problems.push(`Resume on a phone is too wide: ${wide}`);
+  seen.resume = await page.locator(".resume-form").getByLabel("Awards").inputValue();
+  await page.close();
+}
+
 async function everyScreen(browser, width, height, theme) {
   const page = await open(browser, width, height, theme);
   for (const screen of SCREENS) {
@@ -182,6 +194,7 @@ async function oldLink(browser) {
       await scrolling(browser, width, height);
     }
     await backOnAPhone(browser);
+    await resumeOnAPhone(browser);
     for (const theme of ["light", "dark"]) {
       await everyScreen(browser, 1440, 900, theme);
       await everyScreen(browser, 375, 760, theme);

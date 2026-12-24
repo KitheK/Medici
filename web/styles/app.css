@@ -1288,6 +1288,16 @@ blockquote::after {
   font-size: 0.8125rem;
   color: var(--muted);
 }
+@media (max-width: 26rem) {
+  .bars {
+    flex: 1;
+    min-width: 0;
+  }
+  .bar-row {
+    grid-template-columns: 7rem minmax(1.25rem, 1fr) auto;
+    gap: 0.4rem;
+  }
+}
 .bar {
   --fill: var(--accent);
   --p: 0%;

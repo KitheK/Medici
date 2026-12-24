@@ -1,6 +1,7 @@
 /* One role: its heading, people, drafts and progress. */
 
 .description-card summary {
+  max-width: 100%; /* so the one line shown when closed ends in dots */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -96,7 +97,7 @@
   display: grid;
   gap: clamp(1.25rem, 2.5vw, 2rem);
   align-items: start;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 .lanes.role-layout {
   container-type: inline-size;
@@ -119,6 +120,7 @@
 }
 .lane {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   min-width: 0;
 }

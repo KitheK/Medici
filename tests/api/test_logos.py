@@ -120,11 +120,16 @@ def test_no_folder_to_keep_logos_in_means_no_logo(app, asked, monkeypatch):
 def test_each_part_of_the_app_has_one_worker(app, asked, monkeypatch):
     monkeypatch.setenv("MEDICI_LOGO_KEY", KEY)
     before = {thread.ident for thread in threading.enumerate()}
-    for row in app.get("/api/listings").json["listings"]:
+    rows = app.get("/api/listings").json["listings"]
+    for row in rows:
         app.get(f"/api/logos/{row['id']}")
     workers = [
         thread
         for thread in threading.enumerate()
         if thread.name == WORKER_NAME and thread.ident not in before
     ]
-    assert len(workers) == 1
+    # The made-up Logo.dev goes when this test ends, so the worker must be done with it by then.
+    deadline = time.monotonic() + 10
+    while len(asked) < len(rows) and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert (len(workers), len(asked)) == (1, len(rows))
