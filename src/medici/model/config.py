@@ -3,7 +3,7 @@
 Settings:
   MEDICI_MODEL_PROVIDER       ``anthropic`` (default) or ``local``
   MEDICI_MODEL                model name; optional for Anthropic, required otherwise
-  ANTHROPIC_API_KEY           key for Anthropic
+  ANTHROPIC_API_KEY           key for Anthropic; without it, the key stored on this computer
   MEDICI_LOCAL_MODEL_API_KEY  key for the local model; any placeholder if it checks none
   MEDICI_LOCAL_BASE_URL       optional loopback base URL for the local model
 """
@@ -18,6 +18,7 @@ from medici.model.anthropic_client import ANTHROPIC_BASE_URL, HAIKU_MODEL, Anthr
 from medici.model.client import ModelClient, ModelError
 from medici.model.http import is_loopback_url
 from medici.model.openai_compatible_client import OpenAICompatibleClient
+from medici.settings import keys
 
 DEFAULT_PROVIDER = "anthropic"
 
@@ -53,6 +54,8 @@ def client_from_env(env: Mapping[str, str] | None = None) -> ModelClient:
         approved = ", ".join(APPROVED_PROVIDERS)
         raise ModelError(f"MEDICI_MODEL_PROVIDER is not an approved provider ({approved})")
     api_key = read(provider.key_variable)
+    if env is None and provider.name == "anthropic":
+        api_key = keys.current(keys.ANTHROPIC)
     if not api_key:
         raise ModelError(f"{provider.key_variable} is missing")
     model = read("MEDICI_MODEL")

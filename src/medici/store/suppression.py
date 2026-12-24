@@ -13,17 +13,26 @@ import sqlite3
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
-from medici.store.secret_source import read_secret
+from medici.settings import keys
+from medici.store.secret_source import SecretError, read_secret
 
 SUPPRESSION_KEY_ENV = "MEDICI_SUPPRESSION_KEY"
 MIN_SUPPRESSION_KEY_BYTES = 32
 
 
 def suppression_key_from_env() -> bytes:
-    """The key from MEDICI_SUPPRESSION_KEY, or from the file MEDICI_SUPPRESSION_KEY_FILE names.
+    """The key from MEDICI_SUPPRESSION_KEY, or from the file MEDICI_SUPPRESSION_KEY_FILE names,
+    or else the one stored on this computer.
 
     Raises RuntimeError when it is missing or shorter than 32 bytes; there is no default.
     """
+    if not keys.in_terminal(keys.OPT_OUTS):
+        try:
+            stored = keys.stored(keys.OPT_OUTS)
+        except keys.KeyStoreError as error:
+            raise SecretError(f"{error}, so {SUPPRESSION_KEY_ENV} must be set") from None
+        if stored:
+            return stored.encode("utf-8")
     return read_secret(SUPPRESSION_KEY_ENV, min_bytes=MIN_SUPPRESSION_KEY_BYTES)
 
 
@@ -53,6 +62,11 @@ def insert_digests(
         "INSERT OR IGNORE INTO suppressions (identifier_hmac, created_at) VALUES (?, ?)",
         [(digest, created) for digest in sorted(digests)],
     )
+
+
+def has_suppressions(conn: sqlite3.Connection) -> bool:
+    """Whether anyone at all has been left out."""
+    return conn.execute("SELECT 1 FROM suppressions LIMIT 1").fetchone() is not None
 
 
 def any_suppressed(conn: sqlite3.Connection, digests: Iterable[str]) -> bool:

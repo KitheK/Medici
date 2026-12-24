@@ -14,7 +14,7 @@ import pytest
 
 from medici.model.client import TransportError
 from medici.model.config import client_from_env
-from medici.model.http import default_post_json
+from medici.model.http import default_post_json, get_status
 
 
 def test_default_post_json_raises_transport_error_without_response_body():
@@ -148,3 +148,18 @@ def test_timeout_while_reading_is_a_transport_error():
     with mock.patch("urllib.request.OpenerDirector.open", side_effect=TimeoutError("late")):
         with pytest.raises(TransportError):
             _post("http://127.0.0.1:1/v1")
+
+
+@pytest.mark.integration
+def test_get_status_reads_only_the_status_and_follows_no_redirect(server):
+    for status in (200, 302, 401):
+        server.reply = (status, {"Location": f"{server.url}/elsewhere"}, b"")
+        assert get_status(server.url, {"Authorization": "Bearer invented"}) == status
+    assert [path for _method, path, _key in server.seen] == ["/v1"] * 3
+
+
+def test_get_status_hides_the_key_when_the_request_fails():
+    headers = {"Authorization": "invented\nkey"}
+    with pytest.raises(TransportError) as caught:
+        get_status("https://x", headers)
+    assert "invented" not in "".join(traceback.format_exception(caught.value))

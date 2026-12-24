@@ -77,6 +77,8 @@ class Stages:
     opt_out_request: Callable[[Any, str, str, str | None], None] | None = None
     saved: SavedStage | None = None
     parse_posting: Callable[[str], Posting] | None = None
+    # `medici.settings.keys`, plus has_opt_outs(conn). None in the demo, which must not touch them.
+    keys: Any | None = None
     name_placeholder: str = NAME_PLACEHOLDER
 
 
@@ -99,6 +101,7 @@ def load_stages(database: Path) -> Stages:
         opt_out_request=_optional(_opt_out_request),
         saved=_optional(_saved),
         parse_posting=_optional(_parse_posting),
+        keys=_optional(_keys),
     )
 
 
@@ -221,6 +224,23 @@ def _parse_posting() -> Callable[[str], Posting]:
 
     # A missing key raises ModelError here: the user is then asked for the fields instead.
     return lambda text: parse_posting(text, client_from_env())
+
+
+def _keys() -> Any:
+    from medici.settings import keys
+    from medici.store.suppression import has_suppressions
+
+    return SimpleNamespace(
+        names=keys.NAMES,
+        state=keys.state,
+        save=keys.save,
+        create=keys.create,
+        delete=keys.delete,
+        test=keys.test,
+        has_opt_outs=has_suppressions,
+        refused=keys.KeyRefused,
+        store_error=keys.KeyStoreError,
+    )
 
 
 def _resume() -> Any:

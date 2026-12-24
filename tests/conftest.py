@@ -8,9 +8,11 @@ ends. Subprocesses are not covered.
 from __future__ import annotations
 
 import ipaddress
+import os
 import socket
 import threading
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -74,6 +76,26 @@ def _only_this_computer() -> Iterator[None]:
         patch.setattr(threading.Thread, "start", start)
         yield
     _report()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _nobodys_own_keys(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Tests must not find, use or change the keys of whoever runs them.
+
+    The function is replaced as well as the setting, for tests that empty the environment.
+    """
+    from medici.settings import keystore
+
+    nowhere = tmp_path_factory.mktemp("no-keys")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv(keystore.DIRECTORY_ENV, str(nowhere))
+        patch.setattr(
+            keystore,
+            "default_directory",
+            lambda: Path(os.environ.get(keystore.DIRECTORY_ENV) or nowhere),
+        )
+        yield
+    assert not list(nowhere.iterdir()), "a test saved a key: give it a MEDICI_KEYS_DIR of its own"
 
 
 @pytest.fixture(autouse=True)

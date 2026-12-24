@@ -1,4 +1,4 @@
-"""Shared HTTP POST helper and address check for model clients."""
+"""Shared HTTP helpers and address check for model clients."""
 
 from __future__ import annotations
 
@@ -70,3 +70,18 @@ def default_post_json(
     if not isinstance(data, dict):
         raise TransportError(f"{provider} response was not a JSON object")
     return data
+
+
+def get_status(url: str, headers: dict[str, str]) -> int:
+    """The status of a GET. The answer itself is not read, and a redirect is not followed."""
+    opener = urllib.request.build_opener(_RefuseRedirects())
+    try:
+        request = urllib.request.Request(url, headers=headers, method="GET")
+        with opener.open(request, timeout=15) as response:
+            return response.status
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        return exc.code
+    except (OSError, http.client.HTTPException, ValueError) as exc:
+        # The message could quote the key.
+        raise TransportError(f"request failed: {type(exc).__name__}") from None
