@@ -12,16 +12,22 @@ from medici.listings.store import get_facts
 from medici.store.db import connect
 
 # A record may be made while a refresh is writing: do not hold the work up for long.
-WAIT_MS = 250
+WAIT_MS = 100
 
 
 def saved_names(database: Path) -> set[str]:
-    """Everyone found for a listing, every saved contact, and the user. Never creates the file."""
+    """Everyone found for a listing, every saved contact, and the user. Never creates the file.
+
+    Raises if the database is locked or damaged; the mask then keeps the names it already has.
+    """
     names: set[str] = set()
     if not database.is_file():
         return names
     with closing(connect(database)) as conn:
         conn.execute(f"PRAGMA busy_timeout = {WAIT_MS}")
+        # One read lock for all of it, so a locked database is waited for once, not per table.
+        conn.execute("BEGIN")
+        conn.execute("SELECT name FROM sqlite_master").fetchall()
         # One at a time: a table that does not exist yet must not hide the others.
         for query in ("SELECT name FROM listing_people", "SELECT name FROM contacts"):
             with suppress(Exception):

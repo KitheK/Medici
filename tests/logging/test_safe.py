@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import logging
+import sqlite3
 from datetime import UTC, datetime
 
 import pytest
@@ -115,6 +116,18 @@ def test_a_missing_or_new_database_has_no_names_and_is_not_created(tmp_path):
     assert list(tmp_path.iterdir()) == []
     connect(tmp_path / "medici.db").close()
     assert saved_names(tmp_path / "medici.db") == set()
+
+
+def test_a_locked_database_is_a_failure_not_an_empty_answer(tmp_path):
+    """It stops at the first wait, so one log line never waits once for each table."""
+    path = tmp_path / "medici.db"
+    writer = connect(path)
+    init_schema(writer)
+    writer.commit()
+    writer.execute("BEGIN EXCLUSIVE")
+    with pytest.raises(sqlite3.OperationalError, match="locked"):
+        saved_names(path)
+    writer.close()
 
 
 def test_what_the_mask_cannot_know(written):
