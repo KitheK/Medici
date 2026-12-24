@@ -10,7 +10,7 @@ Reads only from the API payload defined in `src/medici/api/schemas.py`. Tests us
 ## Produce
 
 - `package.json` and config (first web issue creates it).
-- Feature folders under `src/`: `app`, `listings`, `review`, `editor`, `resume`, `map`, `legal`.
+- Feature folders under `src/`: `app`, `listings`, `review`, `editor`, `resume`, `map`, `legal`, `saved`.
 
 ## Rules for this area
 

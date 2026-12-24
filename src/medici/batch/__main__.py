@@ -31,6 +31,8 @@ from medici.batch.runner import (
     run_batch,
 )
 from medici.listings.store import list_live, list_people
+from medici.logging.names import saved_names
+from medici.logging.safe import RedactingFilter, install
 from medici.research.run import tools_from_env
 
 
@@ -77,8 +79,11 @@ def main(
     *,
     make_tools: MakeTools = tools_from_env,
     pool: FetcherPool | None = None,
+    mask: RedactingFilter | None = None,
 ) -> int:
     args = build_parser().parse_args(argv)
+    if mask:
+        mask.names_from(lambda: saved_names(args.db))
     allow_any_text()
     now = datetime.now(UTC)
     try:
@@ -140,4 +145,6 @@ def _research(
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # Installed here, before anything else runs, and not in main(): it changes the whole process,
+    # which a test that calls main() must not do to the tests after it.
+    raise SystemExit(main(mask=install()))

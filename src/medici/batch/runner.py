@@ -74,16 +74,19 @@ def _default_fetcher(hosts: frozenset[str]) -> Fetcher:
 
 
 class FetcherPool:
-    """One fetcher per company domain, made when first needed."""
+    """One fetcher per company domain, made when first needed.
+
+    ``www.`` and the bare name are one site, as everywhere else (``medici.fetch.company``).
+    """
 
     def __init__(self, make: MakeFetcher) -> None:
         self._make = make
         self._made: dict[str, Fetcher] = {}
 
     def for_domain(self, domain: str | None) -> Fetcher:
-        key = (domain or "").strip().lower().rstrip(".")
+        key = (domain or "").strip().lower().rstrip(".").removeprefix("www.")
         if key not in self._made:
-            self._made[key] = self._make(frozenset({key}) if key else frozenset())
+            self._made[key] = self._make(frozenset({key, f"www.{key}"}) if key else frozenset())
         return self._made[key]
 
 
