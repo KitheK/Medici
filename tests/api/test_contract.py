@@ -37,6 +37,7 @@ PERSON_KEYS = {
     "email_sources_agree",
     "no_guess_reason",
     "guess_status",
+    "saved",
 }
 RESUME = {
     "education": [{"school": "Fernhill College", "degree": "BSc", "dates": "2023 -- 2027"}],

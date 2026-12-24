@@ -1943,8 +1943,8 @@
         "Without MEDICI_SUPPRESSION_KEY or the model's key, research, drafts and opt-out name the missing setting and never say to try again",
         "No message or log line ever shows a key's value"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
     },
     {
@@ -1973,6 +1973,9 @@
         "web/src/app/**",
         "web/src/review/**",
         "web/src/saved/**",
+        "web/src/legal/privacy.js",
+        "web/index.html",
+        "docs/privacy-notice.md",
         "web/styles/**",
         "web/tests/**",
         "tests/api/**",
@@ -1986,8 +1989,8 @@
         "`python -m medici.network` rechecks saved people and prints how to schedule itself; it installs nothing",
         "Opting a person out removes them from the saved list"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
     },
     {
@@ -2054,8 +2057,8 @@
         "`python -m medici.agent` asks before every save; no answer means no",
         "Both name a missing key before anything is fetched"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
     },
     {
@@ -2090,8 +2093,8 @@
         "IP addresses (also disguised), local names and LinkedIn are refused before any request, in research and in the review command",
         "A public name that resolves to a private, loopback or link-local address is refused, also after a redirect"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
     },
     {
@@ -2121,8 +2124,8 @@
         "The full test suite passes twice in a row on one computer",
         "`model/local_client.py` is gone and nothing refers to it; the loopback-only rule for a local model stays tested"
       ],
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Follow-up from testing the merged app by hand (2026-12-24)."
     },
     {

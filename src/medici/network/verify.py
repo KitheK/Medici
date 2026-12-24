@@ -145,22 +145,26 @@ def is_stale(conn: sqlite3.Connection, *, owner_id: str, contact_id: int) -> boo
     return stale_since(conn, owner_id=owner_id, contact_id=contact_id) is not None
 
 
+def stale_marks(conn: sqlite3.Connection, *, owner_id: str) -> dict[int, datetime]:
+    """The user's stale entries: contact id, and when a re-check first found the page gone."""
+    if not _has_checks(conn):
+        return {}
+    rows = conn.execute(
+        f"""
+        SELECT k.contact_id, k.stale_since FROM {CHECKS_TABLE} k
+        JOIN contacts c ON c.id = k.contact_id
+        WHERE c.owner_id = ? AND c.saved = 1
+        """,
+        (owner_id,),
+    )
+    return {row["contact_id"]: datetime.fromisoformat(row["stale_since"]) for row in rows}
+
+
 def list_stale(
     conn: sqlite3.Connection, *, owner_id: str, now: datetime | None = None
 ) -> list[StoredContact]:
     """The user's saved contacts that are stale and not yet expired, oldest first."""
-    if not _has_checks(conn):
-        return []
-    marked = {
-        row["contact_id"]
-        for row in conn.execute(
-            f"""
-            SELECT k.contact_id FROM {CHECKS_TABLE} k JOIN contacts c ON c.id = k.contact_id
-            WHERE c.owner_id = ? AND c.saved = 1
-            """,
-            (owner_id,),
-        )
-    }
+    marked = stale_marks(conn, owner_id=owner_id)
     return [c for c in list_saved(conn, owner_id=owner_id, now=now) if c.id in marked]
 
 

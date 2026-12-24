@@ -11,7 +11,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Protocol, TypeVar
@@ -45,6 +45,22 @@ class RefreshStage(Protocol):
         ...
 
 
+class SavedStage(Protocol):
+    """The user's saved people. Only a click on Save reaches ``save``."""
+
+    def save(self, conn: Any, person: Any, company: str, *, now: datetime) -> Any: ...
+
+    def list(self, conn: Any, *, now: datetime) -> list[tuple[Any, datetime | None]]:
+        """Each saved contact, and since when its page is gone (None while it is there)."""
+        ...
+
+    def delete(self, conn: Any, contact_id: int) -> bool: ...
+
+    def delete_all(self, conn: Any) -> int: ...
+
+    def export(self, conn: Any, *, now: datetime) -> dict[str, Any]: ...
+
+
 @dataclass(frozen=True)
 class Stages:
     connect: Callable[[], AbstractContextManager[Any]]
@@ -59,6 +75,7 @@ class Stages:
     opt_out: Callable[[Any, Any, str], None] | None = None  # (conn, person, company)
     # (conn, name, company, email or None): someone who asked to be left out
     opt_out_request: Callable[[Any, str, str, str | None], None] | None = None
+    saved: SavedStage | None = None
     parse_posting: Callable[[str], Posting] | None = None
     name_placeholder: str = NAME_PLACEHOLDER
 
@@ -80,6 +97,7 @@ def load_stages(database: Path) -> Stages:
         refresh=_optional(_refresh),
         opt_out=_optional(_opt_out),
         opt_out_request=_optional(_opt_out_request),
+        saved=_optional(_saved),
         parse_posting=_optional(_parse_posting),
     )
 
@@ -137,9 +155,31 @@ def _store() -> Any:
 
 
 def _research() -> Callable[..., Any]:
+    from medici.discovery.search import AnthropicSearchClient
+    from medici.model.config import client_from_env
     from medici.research.run import research_listing
+    from medici.store.suppression import suppression_key_from_env
 
-    return research_listing
+    def research(conn: Any, listing_id: int, *, now: datetime) -> Any:
+        # Every setting research reads is checked first, so one message names all that is missing.
+        problems: list[str] = []
+        for read in (suppression_key_from_env, client_from_env, AnthropicSearchClient.from_env):
+            try:
+                read()
+            except (RuntimeError, ModelError) as error:
+                # These messages name settings, never their values.
+                if str(error) not in problems:
+                    problems.append(str(error))
+        if problems:
+            raise ApiError(
+                503,
+                "not_set_up",
+                f"Finding contacts is not set up: {'; '.join(problems)}. Set this where you start"
+                " Medici, then start it again. Nothing was looked up.",
+            )
+        return research_listing(conn, listing_id, now=now)
+
+    return research
 
 
 def _model_client() -> Any:
@@ -228,6 +268,47 @@ def _opt_out_request() -> Callable[[Any, str, str, str | None], None]:
         opt_out_person(conn, PersonKey(name=name, company=company, email=address), key=key)
 
     return opt_out_request
+
+
+def _saved() -> SavedStage:
+    from medici.network import LOCAL_OWNER, save, verify
+    from medici.store.contacts import SuppressedContactError
+    from medici.store.expiry import delete_expired
+    from medici.store.suppression import suppression_key_from_env
+
+    class Saved:
+        def save(self, conn: Any, person: Any, company: str, *, now: datetime) -> Any:
+            try:
+                key = suppression_key_from_env()
+            except RuntimeError as error:
+                raise ApiError(503, "key_needed", f"{error}. Nobody was saved.") from None
+            click = save.SaveClick(LOCAL_OWNER, company, person, now)
+            try:
+                return save.save_on_click(conn, click, key=key)
+            except SuppressedContactError:
+                raise ApiError(
+                    409, "opted_out", "This person asked to be left out, so they were not saved."
+                ) from None
+
+        def list(self, conn: Any, *, now: datetime) -> list[tuple[Any, datetime | None]]:
+            # Asked first: a delete takes the write lock even when there is nothing to delete.
+            cutoff = now.astimezone(UTC).isoformat()
+            if conn.execute("SELECT 1 FROM contacts WHERE expires_at <= ?", (cutoff,)).fetchone():
+                delete_expired(conn, now=now)
+            stale = verify.stale_marks(conn, owner_id=LOCAL_OWNER)
+            rows = save.list_saved(conn, owner_id=LOCAL_OWNER, now=now)
+            return [(contact, stale.get(contact.id)) for contact in rows]
+
+        def delete(self, conn: Any, contact_id: int) -> bool:
+            return save.delete_saved(conn, owner_id=LOCAL_OWNER, contact_id=contact_id)
+
+        def delete_all(self, conn: Any) -> int:
+            return save.delete_all_saved(conn, owner_id=LOCAL_OWNER)
+
+        def export(self, conn: Any, *, now: datetime) -> dict[str, Any]:
+            return save.export_saved(conn, owner_id=LOCAL_OWNER, now=now)
+
+    return Saved()
 
 
 def _refresh() -> RefreshStage:

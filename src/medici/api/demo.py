@@ -15,6 +15,8 @@ from urllib.parse import urlsplit
 
 from medici.api.schemas import RESUME_FIELDS
 from medici.api.stages import Stages
+from medici.network import LOCAL_OWNER
+from medici.network.save import export_contacts, person_key
 from medici.posting.models import Posting
 from medici.resume.prompt.generate import facts_to_resume_document
 from medici.resume.schema.facts import (
@@ -24,6 +26,7 @@ from medici.resume.schema.facts import (
     ResumeDocument,
     UserFacts,
 )
+from medici.store.contacts import StoredContact, expires_at_for
 
 LIFE = timedelta(days=14)
 
@@ -286,6 +289,7 @@ class DemoStore:
         self._people: dict[int, list[Person]] = {}
         self._drafts: dict[tuple[int, str], dict[str, Any]] = {}
         self._opted_out: set[str] = set()
+        self._saved: list[StoredContact] = []
         self._next_id = 0
         self._facts = UserFacts.from_dict(_FACTS) if with_facts else None
         for job in _JOBS:
@@ -363,6 +367,7 @@ class DemoStore:
     def opt_out(self, _conn: Any, person: Person, _company: str) -> None:
         with self._lock:
             self._opted_out.add(person.name)
+            self._saved = [row for row in self._saved if row.name != person.name]
             for listing_id, people in self._people.items():
                 kept = [p for p in people if p.name != person.name]
                 if len(kept) != len(people):
@@ -373,6 +378,8 @@ class DemoStore:
         """Leave out whoever the name and company, or the email, points to, like the real stage."""
         with self._lock:
             self._opted_out.add(name)
+            wanted = person_key(name, company)
+            self._saved = [r for r in self._saved if person_key(r.name, r.company) != wanted]
             matches = [
                 person
                 for listing_id, people in self._people.items()
@@ -383,6 +390,53 @@ class DemoStore:
             ]
         for person in matches:
             self.opt_out(conn, person, "")
+
+
+class DemoSaved:
+    """The saved list, in memory. Nothing here is ever re-checked, so nothing goes stale."""
+
+    def __init__(self, store: DemoStore) -> None:
+        self._store = store
+
+    def save(self, _conn: Any, person: Person, company: str, *, now: datetime) -> StoredContact:
+        store, wanted = self._store, person_key(person.name, company)
+        with store._lock:
+            for row in store._saved:
+                if person_key(row.name, row.company) == wanted:
+                    return row
+            row = StoredContact(
+                id=store._id(),
+                owner_id=LOCAL_OWNER,
+                name=person.name,
+                company=company,
+                role_text=person.role_text,
+                source_url=person.source_url,
+                excerpt=person.excerpt,
+                saved=True,
+                last_verified_at=now,
+                expires_at=expires_at_for(saved=True, now=now),
+                created_at=now,
+            )
+            store._saved.append(row)
+            return row
+
+    def list(self, _conn: Any, *, now: datetime) -> list[tuple[StoredContact, None]]:
+        return [(row, None) for row in self._store._saved if row.expires_at > now]
+
+    def delete(self, _conn: Any, contact_id: int) -> bool:
+        with self._store._lock:
+            kept = [row for row in self._store._saved if row.id != contact_id]
+            found = len(kept) != len(self._store._saved)
+            self._store._saved = kept
+        return found
+
+    def delete_all(self, _conn: Any) -> int:
+        with self._store._lock:
+            count, self._store._saved = len(self._store._saved), []
+        return count
+
+    def export(self, conn: Any, *, now: datetime) -> dict[str, Any]:
+        return export_contacts((row for row, _stale in self.list(conn, now=now)), now=now)
 
 
 def _fold(text: str | None) -> str:
@@ -572,4 +626,5 @@ def demo_stages(*, delay: float = 1.5, with_facts: bool = True) -> Stages:
         refresh=DemoRefresh(store, now, delay),
         opt_out=store.opt_out,
         opt_out_request=store.opt_out_request,
+        saved=DemoSaved(store),
     )

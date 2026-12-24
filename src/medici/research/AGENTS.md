@@ -13,7 +13,9 @@ Run every people stage for one listing.
 ## Rules for this area
 
 - Check opt-outs before anything is stored.
-- Runs when the user opens a listing, never for all listings at once.
+- Runs when the user opens a listing, or for many listings only when the user runs a command that
+  says so: `python -m medici.batch`, or `python -m medici.agent` after a yes. Never on its own (no
+  schedule, no refresh).
 
 ## Tests
 

@@ -10,6 +10,8 @@ Private, per-user saved recruiter network.
 
 - `save.py`: save, delete and export a user's saved contacts (only on an explicit click).
 - `verify.py`: re-fetch the source, mark entries stale if the page is gone, delete 180 days after last verification.
+- `__main__.py`, `schedule.py`: `python -m medici.network` re-checks the saved people and prints
+  counts, never names; `--schedule` prints a weekly command and installs nothing.
 - `isolation` tests: user B never sees user A's contacts; a suppression hit clears both lists.
 
 ## Rules for this area
