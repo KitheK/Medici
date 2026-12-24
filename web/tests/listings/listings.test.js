@@ -366,3 +366,77 @@ test("a role in many places names two and counts the rest", async () => {
   await settle();
   assert.match(rows()[0], /Toronto, ON · Ottawa, ON and 2 more/);
 });
+
+const PREFERENCES = { places: ["Toronto"], remote: "any", show_words: [], hide_words: ["senior"] };
+const mixed = {
+  listings: {
+    listings: [
+      listing(),
+      listing({ id: 2, title: "Senior data engineer" }),
+      listing({ id: 3, title: "Web co-op", locations: ["Halifax, NS"] }),
+    ],
+    refresh: refresh(),
+  },
+};
+
+test("my preferences narrow the list, say how many they leave out, and one click shows all", async () => {
+  const { api } = fakeApi({ ...mixed, profile: { preferences: PREFERENCES } });
+  const filters = {};
+  mount(api, { filters });
+  await settle();
+  assert.equal(button(root, "Use my preferences").getAttribute("aria-pressed"), "false");
+  await click(root, "Use my preferences");
+  assert.equal(rows().length, 1);
+  assert.equal(button(root, "Use my preferences").getAttribute("aria-pressed"), "true");
+  assert.match(text(root), /leave out 2 of 3 roles: Toronto; or remote, no titles with senior\./);
+  assert.match(text(root), /Showing 1 of 1 matching role/);
+  await type(field(root, "Search"), "engineering");
+  assert.match(text(root), /leave out 2 of 3 roles.*Other filters: search “engineering”/);
+  await click(root, "Show all roles");
+  assert.equal(rows().length, 3);
+  assert.equal(filters.preferences, null);
+  await click(root, "Use my preferences");
+  await click(root, "Use my preferences");
+  assert.equal(rows().length, 3, "pressing it again turns it off");
+});
+
+test("preferences that leave nothing out say so and lead to where they are set", async () => {
+  const { api } = fakeApi({
+    ...mixed,
+    profile: { preferences: { places: [], remote: "any", show_words: [], hide_words: [] } },
+  });
+  mount(api);
+  await settle();
+  await click(root, "Use my preferences");
+  assert.equal(rows().length, 3);
+  assert.equal(button(root, "Say what you look for").getAttribute("href"), "#/profile/preferences");
+});
+
+test("a list that uses the preferences follows a change to them, and others do not", async () => {
+  const { api } = fakeApi({ ...mixed, profile: { preferences: PREFERENCES } });
+  const list = mount(api);
+  await settle();
+  list.preferencesSaved({ ...PREFERENCES, places: ["Halifax"] });
+  assert.equal(rows().length, 3);
+  await click(root, "Use my preferences");
+  list.preferencesSaved({ ...PREFERENCES, places: ["Halifax"] });
+  assert.deepEqual(rows().map((row) => /Web co-op/.test(row)), [true]);
+});
+
+test("a profile that cannot be read leaves the list as it is", async () => {
+  const { api } = fakeApi({ ...mixed, profile: new Problem("Medici is not running.") });
+  mount(api);
+  await settle();
+  await click(root, "Use my preferences");
+  assert.equal(rows().length, 3);
+  assert.match(text(root), /not running/);
+});
+
+test("the focus can go back to the role that was open", async () => {
+  const { api } = fakeApi(mixed);
+  const list = mount(api);
+  await settle();
+  assert.equal(list.focusRole(3), true);
+  assert.equal(document.activeElement, button(root, "Web co-op"));
+  assert.equal(list.focusRole(99), false);
+});

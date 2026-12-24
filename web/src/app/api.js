@@ -65,9 +65,7 @@ export function createApi(request = (path, options) => fetch(path, options)) {
     saveDraft: (id, kind, content, { last = false } = {}) =>
       put(`/api/listings/${id}/drafts/${kind}`, content, last ? { keepalive: true } : {}),
     resumePdf: async (id) => (await ask("GET", `/api/listings/${id}/resume.pdf`)).blob(),
-    facts: () => get("/api/facts"),
-    saveFacts: (facts) => put("/api/facts", facts),
-    // Agreed in docs/frontend-plan.md. They answer "not available yet" until each part is built.
+    // Agreed in docs/frontend-plan.md.
     keys: () => get("/api/keys"),
     saveKey: (name, value) => put(`/api/keys/${name}`, { value }),
     testKey: (name) => post(`/api/keys/${name}/test`),

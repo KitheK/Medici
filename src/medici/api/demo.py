@@ -339,11 +339,14 @@ class DemoDatabase:
             conn.close()
 
 
+DEMO_KEY = "demo-key"
+
+
 class DemoKeys:
     """Stands in for `medici.settings.keys`. It never sees a real key, stored or in the terminal.
 
-    It remembers only that something was entered. What was typed is dropped at once, so a real key
-    pasted here by mistake is kept nowhere, and no service is ever asked about one.
+    It takes one made-up key and refuses every other, so a real one pasted here by mistake is not
+    kept, and says so. No service is ever asked about a key.
     """
 
     names = NAMES
@@ -360,8 +363,12 @@ class DemoKeys:
 
     def save(self, name: str, value: object) -> Key:
         self._may_change(name)
-        if not isinstance(value, str) or not value.strip():
-            raise KeyRefused("invalid", "Type anything here: the demo keeps no key.")
+        if value != DEMO_KEY:
+            raise KeyRefused(
+                "invalid",
+                f"This is the demo: it keeps no real key, so nothing was saved. Type {DEMO_KEY} to"
+                " see what this page does.",
+            )
         self._set.add(name)
         return self.state(name)
 

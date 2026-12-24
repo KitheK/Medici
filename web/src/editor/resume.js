@@ -18,6 +18,10 @@ const SECTIONS = [
       ["dates", "Dates"],
       ["location", "Place"],
     ],
+    lists: [
+      ["awards", "Awards"],
+      ["courses", "Relevant courses"],
+    ],
   },
   {
     key: "experience",
@@ -40,14 +44,22 @@ const SECTIONS = [
     fields: [
       ["name", "Name"],
       ["dates", "Dates"],
+      ["link", "Link"],
     ],
     tools: true,
     bullets: true,
   },
 ];
 
+const LISTS = [
+  { key: "skills", title: "Skills", one: "Skill" },
+  { key: "certificates", title: "Certificates", one: "Certificate" },
+  { key: "spoken_languages", title: "Spoken languages", one: "Spoken language" },
+];
+
 const blank = (spec) => ({
   ...Object.fromEntries(spec.fields.map(([key]) => [key, ""])),
+  ...Object.fromEntries((spec.lists ?? []).map(([key]) => [key, []])),
   ...(spec.tools ? { tools: [] } : {}),
   ...(spec.bullets ? { bullets: [] } : {}),
 });
@@ -84,6 +96,8 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
   let previewUrl = null;
   let previewTimer = null;
   let previewOpen = true;
+  let downloaded = null;
+  let downloadTimer = null;
 
   const frame = h("iframe", { title: "Resume preview", class: "pdf", hidden: true });
   const previewNote = h("div", { class: "preview-note", role: "status" });
@@ -147,8 +161,16 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
   }
 
   function previewSoon() {
+    if (!alive) return; // the last save can finish after the editor has closed
     clearTimeout(previewTimer);
     previewTimer = later(refreshPreview, delay * 2);
+  }
+
+  /** Give back the memory of the last download. The browser has read it by then. */
+  function letGo() {
+    clearTimeout(downloadTimer);
+    if (downloaded) revokeUrl(downloaded);
+    downloaded = null;
   }
 
   async function downloadPdf() {
@@ -156,12 +178,16 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
     downloadStatus.textContent = "";
     try {
       await saver?.flush();
-      const url = createUrl(await api.resumePdf(listingId));
+      const file = await api.resumePdf(listingId);
+      if (!alive) return;
+      letGo();
+      const url = createUrl(file);
+      downloaded = url;
       const link = h("a", { href: url, download: "resume.pdf", hidden: true });
       el.append(link);
       link.click?.();
       link.remove();
-      setTimeout(() => revokeUrl(url), 60_000);
+      downloadTimer = setTimeout(letGo, 60_000);
     } catch (problem) {
       downloadStatus.className = "status tone-warn with-icon";
       downloadStatus.replaceChildren(icon("caution"), problem.message);
@@ -271,6 +297,13 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
         }, { hint: "Separate with commas." }).row,
       );
     }
+    for (const [key, label] of spec.lists ?? []) {
+      fields.push(
+        textInput(place, label, () => (entry[key] ?? []).join("\n"), (value) => {
+          entry[key] = value.split("\n").map((line) => line.trim()).filter(Boolean);
+        }, { rows: 2, hint: "One per line." }).row,
+      );
+    }
     return h(
       "div",
       { class: "entry", "data-entry": `${spec.key}-${n}` },
@@ -317,25 +350,28 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
     );
   }
 
-  function skillsBox() {
-    const rows = content.skills.map((skill, n) =>
+  /** A plain list, such as the skills: one box for each item. */
+  function listBox({ key, title, one }) {
+    const list = content[key];
+    const add = `Add a ${one.toLowerCase()}`;
+    const rows = list.map((item, n) =>
       h(
         "div",
         { class: "skill" },
-        textInput(`Skill ${n + 1}`, "", () => skill, (value) => {
-          content.skills[n] = value;
+        textInput(`${one} ${n + 1}`, "", () => item, (value) => {
+          list[n] = value;
         }).row,
-        smallButton("Remove", `Remove Skill ${n + 1}`, () => {
-          content.skills.splice(n, 1);
-          rebuild("Add a skill");
+        smallButton("Remove", `Remove ${one} ${n + 1}`, () => {
+          list.splice(n, 1);
+          rebuild(add);
         }),
-        slot(`skills:${n}:`),
+        slot(`${key}:${n}:`),
       ),
     );
     return h(
       "section",
       { class: "resume-section" },
-      h("h4", {}, "Skills"),
+      h("h4", {}, title),
       h("div", { class: "skills" }, rows),
       h(
         "button",
@@ -343,20 +379,20 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
           type: "button",
           class: "quiet small with-icon",
           onclick: () => {
-            content.skills.push("");
+            list.push("");
             rebuild();
-            findByName(form, `Skill ${content.skills.length}`)?.focus();
+            findByName(form, `${one} ${list.length}`)?.focus();
           },
         },
         icon("plus"),
-        "Add a skill",
+        add,
       ),
     );
   }
 
   function draw() {
     slots = new Map();
-    form.replaceChildren(...SECTIONS.map(sectionBox), skillsBox());
+    form.replaceChildren(...SECTIONS.map(sectionBox), ...LISTS.map(listBox));
     fillWarnings(warnings);
   }
 
@@ -364,8 +400,8 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
 
   function show(current) {
     content = structuredClone(current.content);
-    for (const spec of SECTIONS) content[spec.key] ??= [];
-    content.skills ??= [];
+    // A resume saved before some of these existed does not have them.
+    for (const { key } of [...SECTIONS, ...LISTS]) content[key] ??= [];
     saver = createSaver({
       delay,
       // Only the fields the server knows: helper keys such as __index stay here.
@@ -404,28 +440,28 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
 
   /** A new draft goes to the editor, and out as a PDF, only once each changed bullet is decided. */
   async function approve(made) {
-    el.replaceChildren(heading, loading("Comparing the draft with your facts…"));
-    let facts;
+    el.replaceChildren(heading, loading("Comparing the draft with your profile…"));
+    let profile;
     try {
-      facts = (await api.facts()).facts ?? {};
+      profile = await api.profile();
     } catch {
       if (!alive) return;
       el.replaceChildren(
         heading,
         failed(
-          "Medici could not read Your facts, so it cannot show what the draft changed yet.",
+          "Medici could not read your profile, so it cannot show what the draft changed yet.",
           () => approve(made),
         ),
       );
       return;
     }
     if (!alive) return;
-    if (!changedBullets(facts, made.content).length) {
+    if (!changedBullets(profile, made.content).length) {
       show(made);
       return;
     }
     const screen = approvalScreen({
-      facts,
+      profile,
       resume: made.content,
       onDone: async (content) => {
         el.replaceChildren(heading, loading("Saving your choices…"));
@@ -467,14 +503,16 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
     unsaved: () => saver?.unsaved() ?? false,
     destroy() {
       alive = false;
+      saver?.stop();
       clearTimeout(previewTimer);
+      letGo();
       if (previewUrl) revokeUrl(previewUrl);
     },
   };
 }
 
 function clean(content) {
-  const out = { skills: content.skills };
+  const out = Object.fromEntries(LISTS.map(({ key }) => [key, content[key]]));
   for (const spec of SECTIONS) {
     out[spec.key] = content[spec.key].map(({ __index, ...entry }) => entry);
   }

@@ -1,13 +1,13 @@
-// Changed bullets, side by side: your words from Your facts, and the draft's. Accept or reject each.
+// Changed bullets, side by side: your words from your profile, and the draft's. Accept or reject each.
 // Nothing goes on to the editor, or out as a PDF, until every changed bullet is decided.
 
 import { h, plural } from "../app/dom.js";
 import { icon } from "../app/icons.js";
 
-// Resume sections with bullets, and the facts list each one is written from.
+// Resume sections with bullets, and the profile section each one is written from.
 const SOURCES = [
-  { section: "experience", facts: "employers", name: "employer", factName: "name", what: "Experience" },
-  { section: "projects", facts: "projects", name: "name", factName: "name", what: "Project" },
+  { section: "experience", profile: "experience", name: "employer", profileName: "name", what: "Experience" },
+  { section: "projects", profile: "projects", name: "name", profileName: "name", what: "Project" },
 ];
 
 const fold = (value) => String(value ?? "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -36,13 +36,13 @@ function likeness(a, b) {
  * Each change is `{ section, entry, bullet, where, original, draft }`; `entry` and `bullet` index
  * into the resume.
  */
-export function changedBullets(facts, resume) {
+export function changedBullets(profile, resume) {
   const changes = [];
   for (const source of SOURCES) {
     const entries = resume?.[source.section] ?? [];
     entries.forEach((entry, entryIndex) => {
-      const own = (facts?.[source.facts] ?? []).find(
-        (item) => fold(item[source.factName]) === fold(entry[source.name]),
+      const own = (profile?.[source.profile] ?? []).find(
+        (item) => fold(item[source.profileName]) === fold(entry[source.name]),
       );
       const originals = (own?.bullets ?? []).filter((bullet) => fold(bullet));
       const drafted = new Set((entry.bullets ?? []).map(fold));
@@ -105,8 +105,8 @@ export function applyDecisions(resume, changes, decisions) {
  * The approval screen. `onDone(resume)` gets the resume with every decision applied; it is called
  * only once every change is decided. Returns `{ el, changes }`.
  */
-export function approvalScreen({ facts, resume, onDone }) {
-  const changes = changedBullets(facts, resume);
+export function approvalScreen({ profile, resume, onDone }) {
+  const changes = changedBullets(profile, resume);
   const decisions = changes.map(() => null);
   const count = h("p", { class: "approval-count", role: "status", "aria-live": "polite" });
   const finish = h(
@@ -164,9 +164,9 @@ export function approvalScreen({ facts, resume, onDone }) {
         h(
           "div",
           { class: "approval-side" },
-          h("p", { class: "approval-label" }, "Your facts"),
+          h("p", { class: "approval-label" }, "Your profile"),
           change.original === null
-            ? h("p", { class: "muted" }, "Not in your facts. Rejecting leaves it out.")
+            ? h("p", { class: "muted" }, "Not in your profile. Rejecting leaves it out.")
             : h("p", {}, change.original),
         ),
         h(

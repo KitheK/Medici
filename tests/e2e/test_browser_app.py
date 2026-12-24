@@ -1,0 +1,142 @@
+"""The whole app in a real browser: the real server and database, and a made-up Anthropic answer.
+
+It needs node and Playwright with its Chromium, which this repository does not install. CI has
+neither, so there it is skipped; run it on a machine that has them before changing the frame.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import threading
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from medici.api.app import make_server
+from medici.api.stages import load_stages
+from medici.listings.models import RawListing
+from medici.listings.store import add_listings
+
+pytestmark = pytest.mark.e2e
+
+SCRIPT = Path(__file__).parent / "browser" / "app.cjs"
+KEY = "invented-anthropic-key-0042"
+COMPANY = "Brightwater Sonics"
+PERSON = "Tamsin Rook"
+ANSWER = {
+    "stop_reason": "end_turn",
+    "usage": {"server_tool_use": {"web_search_requests": 1}},
+    "content": [
+        {"type": "server_tool_use", "id": "search-1", "name": "web_search"},
+        {"type": "web_search_tool_result", "tool_use_id": "search-1", "content": []},
+        {
+            "type": "text",
+            "text": f"PERSON | {PERSON} | Talent Acquisition Specialist | CURRENT",
+            "citations": [
+                {
+                    "type": "web_search_result_location",
+                    "url": "https://profiles.example.test/in/tamsin-rook",
+                    "title": f"{PERSON} - {COMPANY} | Profiles",
+                    "cited_text": f"{PERSON}. Talent Acquisition Specialist at {COMPANY}.",
+                }
+            ],
+        },
+    ],
+}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def browser() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("node is not installed, so the app was not checked in a browser")
+    check = (
+        "const { existsSync } = require('node:fs');"
+        "process.exit(existsSync(require('playwright').chromium.executablePath()) ? 0 : 1)"
+    )
+    found = subprocess.run(["node", "-e", check], capture_output=True, cwd=SCRIPT.parent)
+    if found.returncode != 0:
+        pytest.skip("Playwright or its Chromium is not installed: the app was not checked in one")
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    """The real app on an empty key folder. Every request to Anthropic gets the made-up answer."""
+    monkeypatch.setenv("MEDICI_KEYS_DIR", str(tmp_path / "keys"))
+    monkeypatch.setenv("MEDICI_LOGOS_DIR", str(tmp_path / "logos"))
+    for name in (
+        "ANTHROPIC_API_KEY",
+        "MEDICI_LOGO_KEY",
+        "MEDICI_SUPPRESSION_KEY",
+        "MEDICI_SUPPRESSION_KEY_FILE",
+        "MEDICI_MODEL_PROVIDER",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    asked: list[tuple[str, str]] = []
+
+    def anthropic(url, headers, _body, *, provider):
+        asked.append((url, headers["x-api-key"]))
+        return ANSWER
+
+    monkeypatch.setattr("medici.discovery.search.default_post_json", anthropic)
+    stages = replace(load_stages(tmp_path / "medici.db"), refresh=None)
+    now = datetime.now(UTC)
+    rows = [
+        RawListing(
+            source="boards",
+            company=COMPANY if n == 0 else f"Fernhill Works {n}",
+            title=f"Software co-op {n}",
+            url=f"https://jobs.example.test/{n}",
+            locations=("Toronto, ON",),
+            posted_at=now - timedelta(hours=n + 1),
+            company_domain=None,
+            description="You will write Python with a small team.\n\n" * 20,
+        )
+        for n in range(40)
+    ]
+    with stages.connect() as conn:
+        add_listings(conn, rows, now=now)
+    server = make_server(stages, port=0)
+    threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}", asked
+    server.shutdown()
+    server.server_close()
+
+
+def test_the_app_works_in_a_browser(app):
+    origin, asked = app
+    done = subprocess.run(
+        ["node", SCRIPT.name, origin, KEY, PERSON],
+        cwd=SCRIPT.parent,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert done.returncode == 0, done.stderr
+    seen = json.loads(done.stdout.splitlines()[-1])
+
+    # A key added in the page is used at once: same server, same page.
+    assert "Under Keys in your profile, add your Anthropic key" in seen["withoutKeys"]
+    assert (seen["found"], seen["sameVisit"], seen["keyLeftInPage"]) == (True, True, False)
+    assert asked and {key for _url, key in asked} == {KEY}
+
+    assert seen["outside"] == [] and seen["problems"] == []
+    assert seen["oldLink"] == {"title": "Profile · Medici", "tab": "Profile"}
+    assert seen["section"] == {"title": "Profile · Medici", "tab": "Profile"}
+
+    for width in (1440, 1024, 375):
+        for place in ("list", "page", "margin"):
+            moved = seen["scrolled"][f"{width} {place}"]
+            assert moved["page"] or moved["list"], f"the wheel did nothing over the {place}"
+        assert seen["scrolled"][f"{width} page"]["page"]
+        assert seen["scrolled"][f"{width} margin"]["page"]
+        if width > 600:
+            assert seen["scrolled"][f"{width} list"] == {"page": False, "list": True}
+            assert seen["scrolled"][f"{width} list at its end"]["page"]
+
+    phone = seen["phone"]
+    assert phone["before"] > 200 and phone["onRole"] == 0
+    assert phone["back"] == phone["link"] == phone["before"]

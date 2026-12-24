@@ -8,13 +8,18 @@ import { icon } from "../app/icons.js";
 const FILE = "medici-saved-people.json";
 const fullDate = (iso) => new Date(iso).toLocaleDateString("en-CA", { dateStyle: "long" });
 
+/** Returns how to give back the memory at once, for when the screen closes before the minute is up. */
 function downloadFile(name, content) {
   const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
   const anchor = h("a", { href: url, download: name, hidden: true });
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  const timer = setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return () => {
+    clearTimeout(timer);
+    URL.revokeObjectURL(url);
+  };
 }
 
 /** A button that asks before it deletes. A failure is said beside it and changes nothing. */
@@ -100,6 +105,7 @@ function savedCard(person, now, remove) {
 export function mountSaved(element, { api, now = () => new Date(), download = downloadFile }) {
   let alive = true;
   let people = [];
+  let letGo = null;
   const heading = h("h1", { tabindex: "-1" }, "Saved people");
   const news = h("p", { class: "status", role: "status" });
 
@@ -112,7 +118,10 @@ export function mountSaved(element, { api, now = () => new Date(), download = do
   async function exportAll() {
     news.textContent = "";
     try {
-      download(FILE, `${JSON.stringify(await api.exportSaved(), null, 2)}\n`);
+      const file = `${JSON.stringify(await api.exportSaved(), null, 2)}\n`;
+      if (!alive) return;
+      letGo?.();
+      letGo = download(FILE, file);
       news.textContent = "Exported. The file holds personal details: keep it somewhere private.";
     } catch (problem) {
       news.textContent = problem.message;
@@ -201,6 +210,7 @@ export function mountSaved(element, { api, now = () => new Date(), download = do
   return {
     destroy() {
       alive = false;
+      letGo?.();
     },
   };
 }

@@ -2,6 +2,7 @@
 
 import { field, h } from "../app/dom.js";
 import { icon } from "../app/icons.js";
+import { toProfile } from "../profile/link.js";
 
 /** The save line: "Saved", "Saving…", unsaved changes, or what went wrong with a way to try again. */
 export function saveStatus(retry) {
@@ -92,10 +93,11 @@ export function problemNotice(problem) {
     { class: "notice problem", role: "alert" },
     h("p", { class: "with-icon" }, icon("caution"), problem.message),
     problem.problems?.length ? h("ul", {}, problem.problems.map((item) => h("li", {}, item))) : null,
-    problem.code === "facts_needed" ? h("p", {}, h("a", { href: "#/facts" }, "Add your facts")) : null,
+    toProfile(problem),
   );
 }
 
+/** Its `stop` ends the wait before "Copied" goes away, for when the editor closes. */
 export const copyButton = (label, read, copy, status) => {
   const feedback = typeof status.copied === "function" ? status : copyFeedback(status);
   let reset = null;
@@ -103,7 +105,7 @@ export const copyButton = (label, read, copy, status) => {
     control.classList.remove("copied-state");
     control.replaceChildren(icon("copy"), label);
   };
-  return h(
+  const el = h(
     "button",
     {
       type: "button",
@@ -128,4 +130,5 @@ export const copyButton = (label, read, copy, status) => {
     icon("copy"),
     label,
   );
+  return { el, stop: () => clearTimeout(reset) };
 };

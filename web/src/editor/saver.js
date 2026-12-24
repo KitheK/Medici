@@ -16,6 +16,7 @@ export function createSaver({ save, show, delay }) {
   let running = null; // the save under way
   let timer = null;
   let failed = false;
+  let stopped = false;
 
   async function run({ last = false } = {}) {
     clearTimeout(timer);
@@ -45,7 +46,13 @@ export function createSaver({ save, show, delay }) {
     change(content) {
       waiting = content;
       clearTimeout(timer);
-      timer = later(() => run(), delay);
+      if (!stopped) timer = later(() => run(), delay);
+    },
+    /** The editor is closing. Call `flush` first: a save already under way still finishes. */
+    stop() {
+      stopped = true;
+      clearTimeout(timer);
+      timer = null;
     },
     retry: () => run(),
     flush: (options) => run(options),

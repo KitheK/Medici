@@ -16,6 +16,7 @@ const PROVINCES = [
   ["Yukon", "YT"],
 ].map(([name, code]) => ({
   name,
+  short: code,
   // A code counts only as capitals after a comma: "Toronto, ON", not "on-site".
   code: new RegExp(`,\\s*${code}\\b`),
   // "Quebec City" is found by its comma part, so a bare name must stand alone.
@@ -55,6 +56,60 @@ export function placesIn(listings) {
   return PLACES.filter((place) => found.has(place));
 }
 
+const escaped = (word) => fold(word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const whole = (word) => `(^|[^\\p{L}\\p{N}+#])${escaped(word)}s?(?![\\p{L}\\p{N}+#])`;
+/** A word to look for may go on, so "intern" finds "internship". A short one may not: "ml", "go". */
+const starts = (word) => (word.length > 3 ? `(^|[^\\p{L}\\p{N}+#])${escaped(word)}` : whole(word));
+const names = (title, words, pattern) =>
+  words.some((word) => new RegExp(pattern(word), "u").test(fold(title)));
+
+/** Whether a location is the place someone typed: "Toronto, ON", "Toronto", "Ontario" or "ON". */
+function isPlace(location, wanted) {
+  const text = plain(location);
+  return wanted
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .every((part) => {
+      const here = fold(part);
+      const province = PROVINCES.find(
+        ({ name, short }) =>
+          part === short || fold(name) === here || (here.length > 4 && fold(name).startsWith(here)),
+      );
+      if (province && (province.code.test(text) || province.word.test(text))) return true;
+      if (here === "canada") return true; // every role here is in Canada
+      return part !== province?.short && new RegExp(whole(part), "u").test(fold(location));
+    });
+}
+
+const isRemote = (location) => /\bremote\b/i.test(location);
+// "Canada" alone, or no place at all, says too little to leave a role out.
+const isVague = (location) => fold(location).trim() === "canada";
+
+/** Whether a role fits the preferences saved in the profile. */
+export function fitsPreferences({ title, locations }, preferences) {
+  const { places = [], remote = "any", show_words: show = [], hide_words: hide = [] } = preferences;
+  if (names(title, hide, whole)) return false;
+  if (show.length && !names(title, show, starts)) return false;
+  if (remote === "remote") return locations.some(isRemote);
+  const onSite = locations.filter((location) => !isRemote(location));
+  if (remote === "on_site" && locations.length && !onSite.length) return false;
+  if (!places.length || !locations.length || onSite.some(isVague)) return true;
+  if (remote === "any" && onSite.length < locations.length) return true; // can be done from there
+  return onSite.some((location) => places.some((place) => isPlace(location, place)));
+}
+
+/** The preferences that leave roles out, in plain words. None means they show every role. */
+export function preferenceParts({ places = [], remote = "any", show_words = [], hide_words = [] }) {
+  const parts = [];
+  if (remote === "remote") parts.push("remote only");
+  else if (places.length) parts.push(places.join("; ") + (remote === "any" ? "; or remote" : ""));
+  if (remote === "on_site") parts.push("on site only");
+  if (show_words.length) parts.push(`titles with ${show_words.join(" or ")}`);
+  if (hide_words.length) parts.push(`no titles with ${hide_words.join(" or ")}`);
+  return parts;
+}
+
 const newest = (listing) => Date.parse(listing.posted_at ?? listing.added_at);
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -87,7 +142,15 @@ export function filtersAreNarrowed(filters) {
 
 export function filterListings(
   listings,
-  { query = "", place = "", source = "", found = false, within = 0, order = "newest" },
+  {
+    query = "",
+    place = "",
+    source = "",
+    found = false,
+    within = 0,
+    order = "newest",
+    preferences = null,
+  },
   now = new Date(),
 ) {
   const words = fold(query).split(/\s+/).filter(Boolean);
@@ -101,7 +164,8 @@ export function filterListings(
         (!place || placesOf(listing).has(place)) &&
         (!source || listing.source === source) &&
         (!found || listing.contact_count > 0) &&
-        (!within || now - newest(listing) < within * DAY)
+        (!within || now - newest(listing) < within * DAY) &&
+        (!preferences || fitsPreferences(listing, preferences))
       );
     })
     .sort(order === "ending" ? byEnding : byNewest);

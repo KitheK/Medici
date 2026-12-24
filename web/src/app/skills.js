@@ -1,4 +1,4 @@
-// Which skills a posting names, and which of them are in Your facts. Only words found in both
+// Which skills a posting names, and which of them are in your profile. Only words found in both
 // places count: this is a tally to read, not a prediction of anything.
 
 // Skills that postings for software, data and hardware internships commonly name.
@@ -23,9 +23,14 @@ const pattern = (skill) =>
     EXACT.has(skill.toLowerCase()) ? "u" : "iu",
   );
 
-/** Your skills: the tools you listed, plus the tools of your projects. */
-export function skillsOf(facts) {
-  const named = [...(facts?.tools ?? []), ...(facts?.projects ?? []).flatMap((p) => p.tools ?? [])];
+const GROUPS = ["languages", "frameworks", "tools", "other"];
+
+/** Your skills: the tools you listed in the profile, plus the tools of your projects. */
+export function skillsOf(profile) {
+  const named = [
+    ...GROUPS.flatMap((group) => profile?.skills?.[group] ?? []),
+    ...(profile?.projects ?? []).flatMap((project) => project.tools ?? []),
+  ];
   const seen = new Map();
   for (const skill of named) {
     const name = String(skill).trim();
@@ -36,11 +41,11 @@ export function skillsOf(facts) {
 
 /**
  * `have`: your skills the posting names. `missing`: common skills the posting names that your
- * facts do not. Both in the order they first appear in the posting.
+ * profile does not. Both in the order they first appear in the posting.
  */
-export function matchSkills(posting, facts) {
+export function matchSkills(posting, profile) {
   const text = String(posting ?? "");
-  const mine = skillsOf(facts);
+  const mine = skillsOf(profile);
   const at = (skill) => text.search(pattern(skill));
   const inPosting = (skill) => at(skill) >= 0;
   const byPlace = (a, b) => at(a) - at(b);

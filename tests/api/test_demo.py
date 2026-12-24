@@ -91,19 +91,20 @@ def test_the_demo_never_reads_changes_or_tests_a_real_key(start, monkeypatch, tm
     states = {key["name"]: key["state"] for key in client.get("/api/keys").json["keys"]}
     assert states == {"anthropic": "set", "logos": "not_set", "opt_outs": "set"}
     replies = [
-        client.put("/api/keys/logos", {"value": TYPED}),
+        client.put("/api/keys/logos", {"value": "demo-key"}),
         client.post("/api/keys/logos/test"),
         client.post("/api/keys/anthropic/test"),
         client.post("/api/keys/anthropic/delete"),
         client.post("/api/keys/opt_outs/create"),
         client.post("/api/keys/opt_outs/delete"),
         client.put("/api/keys/opt_outs", {"value": TYPED}),
-        client.put("/api/keys/logos", {"value": " "}),
+        client.put("/api/keys/logos", {"value": TYPED}),
         client.get("/api/profile"),
         client.get("/api/listings/1/logo"),
     ]
     assert [r.status for r in replies] == [200, 409, 409, 200, 409, 409, 409, 422, 200, 404]
     assert "This is the demo" in replies[1].json["error"]["message"]
+    assert "nothing was saved" in replies[7].json["error"]["message"]
     people = replies[8].json["ready"][0]["missing"]
     assert [need["field"] for need in people] == ["anthropic"]
     # What was typed is kept nowhere: not in an answer, the output or the demo's own memory.

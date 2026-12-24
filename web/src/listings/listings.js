@@ -13,6 +13,7 @@ import {
   isNew,
   ORDERS,
   placesIn,
+  preferenceParts,
   SOURCES,
 } from "./filter.js";
 
@@ -181,6 +182,48 @@ export function mountListings(
     onclick: () => only(true),
   });
   const views = h("div", { class: "pills", role: "group", "aria-label": "Show" }, allButton, savedButton);
+  const mineButton = h(
+    "button",
+    { type: "button", class: "pill with-icon", "aria-pressed": "false", onclick: useMine },
+    icon("filters"),
+    "Use my preferences",
+  );
+  const mineNews = h("div", { class: "preferences-news", role: "status" });
+
+  /** The saved places, remote choice and words, read again each time so they are never old. */
+  async function useMine() {
+    mineNews.replaceChildren();
+    if (filters.preferences) {
+      filters.preferences = null;
+      drawFromTop();
+      return;
+    }
+    try {
+      const { preferences } = await api.profile();
+      if (alive) apply(preferences);
+    } catch (error) {
+      if (alive) mineNews.replaceChildren(notice(error.message, "notice problem"));
+    }
+  }
+
+  function apply(preferences) {
+    const useful = preferenceParts(preferences).length > 0;
+    filters.preferences = useful ? preferences : null;
+    mineNews.replaceChildren(
+      ...(useful
+        ? []
+        : [
+            h(
+              "p",
+              { class: "notice" },
+              "Your preferences show every role. ",
+              h("a", { href: "#/profile/preferences" }, "Say what you look for"),
+              ".",
+            ),
+          ]),
+    );
+    drawFromTop();
+  }
   const activeFilters = h("div", { class: "actions filter-active", hidden: true, role: "status" });
   let clearAllFilters = () => {};
 
@@ -238,9 +281,28 @@ export function mountListings(
 
   function drawActiveSummary(clearFilters) {
     const parts = activeFilterParts(filters);
-    activeFilters.hidden = parts.length === 0;
-    if (parts.length === 0) {
+    const mine = filters.preferences;
+    activeFilters.hidden = parts.length === 0 && !mine;
+    if (activeFilters.hidden) {
       activeFilters.replaceChildren();
+      return;
+    }
+    if (mine) {
+      const left = listings.length - filterListings(listings, { preferences: mine }, now()).length;
+      activeFilters.replaceChildren(
+        h(
+          "p",
+          { class: "muted" },
+          `Your preferences leave out ${left} of ${plural(listings.length, "role")}: ${preferenceParts(mine).join(", ")}.`,
+          parts.length ? ` Other filters: ${parts.join(", ")}.` : null,
+        ),
+        h(
+          "button",
+          { type: "button", class: "quiet", onclick: clearFilters },
+          icon("roles"),
+          "Show all roles",
+        ),
+      );
       return;
     }
     activeFilters.replaceChildren(
@@ -296,6 +358,7 @@ export function mountListings(
     savedButton.replaceChildren(icon("saved", { filled: filters.saved }), `Saved (${marks.count("saved")})`);
     allButton.setAttribute("aria-pressed", filters.saved ? "false" : "true");
     savedButton.setAttribute("aria-pressed", filters.saved ? "true" : "false");
+    mineButton.setAttribute("aria-pressed", filters.preferences ? "true" : "false");
     placeRows(
       drawn.map((listing) => {
         if (!rows.has(listing.id)) rows.set(listing.id, listingRow(listing, now(), { marks, onMark: mark }));
@@ -395,6 +458,7 @@ export function mountListings(
         saved: false,
         within: 0,
         order: "newest",
+        preferences: null,
       });
       for (const { input } of [search, place, source]) input.value = "";
       within.input.value = "0";
@@ -427,7 +491,7 @@ export function mountListings(
   }
 
   function drawEmptyState() {
-    const narrowed = filtersAreNarrowed(filters);
+    const narrowed = filtersAreNarrowed(filters) || Boolean(filters.preferences);
     if (filters.saved) {
       const message =
         narrowed || filters.query
@@ -483,7 +547,16 @@ export function mountListings(
       : 0;
     since.hidden = fresh === 0;
     since.textContent = `${plural(fresh, "role")} added since your last visit`;
-    body.replaceChildren(views, controls(), activeFilters, count, list, moreButton, nothing);
+    body.replaceChildren(
+      h("div", { class: "views" }, views, mineButton),
+      mineNews,
+      controls(),
+      activeFilters,
+      count,
+      list,
+      moreButton,
+      nothing,
+    );
     reach();
     draw();
   }
@@ -546,6 +619,7 @@ export function mountListings(
       saved: false,
       within: 0,
       order: "newest",
+      preferences: null,
     });
     limit = PAGE;
     if (listings.length) draw();
@@ -561,6 +635,17 @@ export function mountListings(
     },
     /** Redraw after a mark changed elsewhere, for example on the listing itself. */
     redraw: () => listings.length && draw(),
+    /** Put the focus on a role's link, if it is in the list as drawn. The list does not move. */
+    focusRole(id) {
+      const row = rows.get(id);
+      if (!row?.el.isConnected) return false;
+      row.open.focus({ preventScroll: true });
+      return true;
+    },
+    /** The preferences changed in the profile: a list that uses them follows. */
+    preferencesSaved(preferences) {
+      if (filters.preferences) apply(preferences);
+    },
     newest(count = 3) {
       return [...listings].sort(byNewest).slice(0, count);
     },

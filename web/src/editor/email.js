@@ -10,6 +10,7 @@ export function emailEditor({ listingId, personId, people, draft, api, copy, del
   const nameOf = (id) => people.find((person) => person.id === id)?.name ?? null;
   const chosen = nameOf(personId);
   let saver = null;
+  let copies = [];
 
   const heading = h("h3", { id: "email-heading" }, "Email");
 
@@ -80,11 +81,17 @@ export function emailEditor({ listingId, personId, people, draft, api, copy, del
     return box;
   }
 
+  function stop() {
+    saver?.stop();
+    for (const button of copies) button.stop();
+  }
+
   function show(current, notice = null) {
     draft = current;
     const content = { ...current.content };
     const status = saveStatus(() => saver.retry());
     const warnings = warningBox();
+    stop();
     const fill = (list) => warnings.fill(list.map((warning) => warning.message));
     saver = createSaver({
       delay,
@@ -107,6 +114,10 @@ export function emailEditor({ listingId, personId, people, draft, api, copy, del
     body.row.append(warnings.el);
     fill(current.warnings ?? []);
     const copied = h("p", { class: "status", role: "status", "aria-live": "polite" });
+    copies = [
+      copyButton("Copy subject", () => subject.input.value, copy, copied),
+      copyButton("Copy email", () => body.input.value, copy, copied),
+    ];
     el.replaceChildren(
       ...[heading, notice].filter(Boolean),
       addressee(content),
@@ -115,8 +126,7 @@ export function emailEditor({ listingId, personId, people, draft, api, copy, del
       h(
         "div",
         { class: "actions" },
-        copyButton("Copy subject", () => subject.input.value, copy, copied),
-        copyButton("Copy email", () => body.input.value, copy, copied),
+        copies.map((button) => button.el),
       ),
       copied,
       status.el,
@@ -129,5 +139,6 @@ export function emailEditor({ listingId, personId, people, draft, api, copy, del
     el,
     flush: (options) => saver?.flush(options),
     unsaved: () => saver?.unsaved() ?? false,
+    destroy: stop,
   };
 }
