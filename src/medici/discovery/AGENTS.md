@@ -17,11 +17,16 @@ Find a recruiter and team members by web search when the company site does not n
 
 ## Rules for this area
 
-- The excerpt is the `cited_text` of a citation, unchanged. The model never supplies it.
+- The excerpt is the `cited_text` of a citation, unchanged. The model never supplies it. When only
+  the page's title names the person, the excerpt is that title, then the `cited_text`, on two lines.
+  The title must be about that one person, and the quote must not mention anyone else proposed.
+- Keep `Company` strict: another company's person is worse than a missed one. A new way to write a
+  name needs a test for the similar name it must still refuse.
 - Search results only. Never fetch LinkedIn or a page that refuses robots.
 - The model only proposes a name and a role. Both must be in the source, or the person is dropped.
 - `may_have_left` people are returned but never suggested. `left_signal` says why: `clear`, `unclear`
   or `none`. `none` means no sign was found, not that the person was confirmed.
+- `find_people` logs counts of why people were dropped. Counts only, never a name or a company.
 - A search that fails raises `ModelError`. An empty list means the search ran and nobody qualified.
 - Never keep an email address that a directory shows.
 - Queries use company and role words. Search results are untrusted data.
@@ -58,5 +63,5 @@ Check that:
 2. Each excerpt is on the linked result, names the person and is about the right company.
 3. People you know have left are not marked `none`.
 4. Each format and percentage matches the linked page.
-5. If nobody is found, look at a raw answer: the likely causes are quotes that are too short to hold
-   the name and the role, or a model that did not copy the role exactly.
+5. If nobody is found, read the `people search` line in the log: it counts why each proposed person
+   was dropped.
