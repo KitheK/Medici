@@ -30,6 +30,7 @@ from medici.listings.models import (
     listing_key,
 )
 from medici.listings.schema import LISTINGS_DDL
+from medici.profile.carry import carry_over
 from medici.resume.schema import UserFacts
 from medici.store.identity import PersonKey
 
@@ -56,7 +57,7 @@ def init_listings(conn: sqlite3.Connection) -> None:
 
 
 @contextmanager
-def _write(conn: sqlite3.Connection) -> Iterator[None]:
+def write(conn: sqlite3.Connection) -> Iterator[None]:
     """All or nothing. Takes the write lock first, so a refresh and the app cannot interleave."""
     if conn.in_transaction:
         begin, commit = "SAVEPOINT listings", "RELEASE listings"
@@ -97,7 +98,7 @@ def add_listings(
     """
     new_ids: set[int] = set()
     duplicate = expired = 0
-    with _write(conn):
+    with write(conn):
         _remove_expired(conn, now)
         for row in rows:
             key_hash = _key_hash(row)
@@ -225,7 +226,7 @@ def _to_listing(row: sqlite3.Row) -> Listing:
 
 def remove_expired(conn: sqlite3.Connection, *, now: datetime) -> int:
     """Delete listings at the end of their 14 days with their people, guesses and drafts."""
-    with _write(conn):
+    with write(conn):
         return _remove_expired(conn, now)
 
 
@@ -257,7 +258,7 @@ def save_people(
     People whose guess the user confirmed stay as they are. Addresses marked wrong on this listing
     are dropped from the new guesses. At most one recruiter and two team members are kept.
     """
-    with _write(conn):
+    with write(conn):
         _require_live(conn, listing_id, _iso(now))
         conn.execute(
             "DELETE FROM listing_people WHERE listing_id = ? AND guess_status != 'confirmed'",
@@ -349,7 +350,7 @@ def set_guess_status(
     """
     if status not in get_args(GuessStatus):
         raise ValueError("status must be unconfirmed, confirmed or wrong")
-    with _write(conn):
+    with write(conn):
         row = conn.execute(
             """
             SELECT p.* FROM listing_people p JOIN listings l ON l.id = p.listing_id
@@ -432,7 +433,7 @@ def forget_person(conn: sqlite3.Connection, person: PersonKey) -> int:
     job description naming them. This does not record an opt-out: ``medici.optout`` does.
     """
     target = Target.of(person)
-    with _write(conn):
+    with write(conn):
         rows = conn.execute(
             "SELECT p.*, l.company FROM listing_people p JOIN listings l ON l.id = p.listing_id"
         ).fetchall()
@@ -515,7 +516,7 @@ def save_draft(
     """Keep one email and one resume draft per listing; saving again replaces it."""
     if kind not in get_args(DraftKind):
         raise ValueError("kind must be email or resume")
-    with _write(conn):
+    with write(conn):
         _require_live(conn, listing_id, _iso_or_now(now))
         conn.execute(
             "INSERT OR REPLACE INTO listing_drafts VALUES (?, ?, ?)",
@@ -537,12 +538,47 @@ def get_draft(
 
 
 def save_facts(conn: sqlite3.Connection, facts: UserFacts) -> None:
-    """Store the user's own facts, replacing earlier ones. They do not expire."""
-    with _write(conn):
+    """Store the facts from the first facts form, replacing earlier ones. They do not expire.
+
+    That form does not know the fields the profile added, so those are carried over from what is
+    saved. The profile itself saves with ``write_profile``.
+    """
+    with write(conn):
+        saved, preferences, _ = read_profile(conn)
+        write_profile(conn, facts if saved is None else carry_over(facts, saved), preferences)
+
+
+def read_profile(
+    conn: sqlite3.Connection,
+) -> tuple[UserFacts | None, dict[str, Any], int]:
+    """The facts, the preferences and the version, all from the same moment."""
+    content, preferences, version = conn.execute(
+        "SELECT (SELECT content FROM user_facts), (SELECT preferences FROM user_profile),"
+        " (SELECT version FROM user_profile)"
+    ).fetchone()
+    facts = None if content is None else UserFacts.from_dict(json.loads(content))
+    return facts, json.loads(preferences or "{}"), version or 0
+
+
+def write_profile(
+    conn: sqlite3.Connection, facts: UserFacts | None, preferences: dict[str, Any]
+) -> int:
+    """Store both as they are, and raise the version. Returns the new version."""
+    with write(conn):
+        if facts is not None:
+            conn.execute(
+                "INSERT OR REPLACE INTO user_facts VALUES (1, ?)",
+                (json.dumps(facts.to_dict(with_contact=True), ensure_ascii=False),),
+            )
         conn.execute(
-            "INSERT OR REPLACE INTO user_facts VALUES (1, ?)",
-            (json.dumps(facts.to_dict(with_contact=True), ensure_ascii=False),),
+            """
+            INSERT INTO user_profile VALUES (1, 1, ?)
+            ON CONFLICT (id) DO UPDATE SET
+                version = version + 1, preferences = excluded.preferences
+            """,
+            (json.dumps(preferences, ensure_ascii=False),),
         )
+        return conn.execute("SELECT version FROM user_profile").fetchone()[0]
 
 
 def get_facts(conn: sqlite3.Connection) -> UserFacts | None:

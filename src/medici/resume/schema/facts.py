@@ -25,6 +25,8 @@ def _required_str(data: Mapping[str, Any], key: str) -> str:
 EMAIL_SHAPE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
 PHONE_SHAPE = re.compile(r"^\+?[0-9 ().-]{7,25}$")
 MAX_CONTACT_LINKS = 3
+EXPERIENCE_KINDS = ("internship", "co-op", "job", "volunteer")
+PRESENT = "Present"  # the end date of a job the user still has
 
 
 def _optional_str(data: Mapping[str, Any], key: str) -> str | None:
@@ -32,7 +34,7 @@ def _optional_str(data: Mapping[str, Any], key: str) -> str | None:
     return str(value).strip() or None if value is not None else None
 
 
-def _link(value: Any) -> str:
+def web_link(value: Any) -> str:
     text = str(value).strip()
     parts = urlsplit(text)
     if parts.scheme not in {"http", "https"} or not parts.hostname or any(map(str.isspace, text)):
@@ -40,14 +42,24 @@ def _link(value: Any) -> str:
     return text
 
 
+def _given(entry: object, *keys: str) -> dict[str, Any]:
+    """The optional fields that hold something, as JSON. The rest are left out."""
+    values = {key: getattr(entry, key) for key in keys}
+    return {k: list(v) if isinstance(v, tuple) else v for k, v in values.items() if v}
+
+
 @dataclass(frozen=True, slots=True)
 class ContactFact:
-    """The user's own name and how to reach them, for the resume heading. Never sent to a model."""
+    """The user's own name and how to reach them, for the resume heading. Never sent to a model.
+
+    A name is needed with an email, phone or link. A city alone may have none.
+    """
 
     name: str
     email: str | None = None
     phone: str | None = None
     links: tuple[str, ...] = ()
+    city: str | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ContactFact:
@@ -57,10 +69,13 @@ class ContactFact:
         phone = _optional_str(data, "phone")
         if phone and not PHONE_SHAPE.match(phone):
             raise ValueError("phone may hold only digits, spaces and + ( ) . -")
-        links = tuple(_link(link) for link in data.get("links") or () if str(link).strip())
+        links = tuple(web_link(link) for link in data.get("links") or () if str(link).strip())
         if len(links) > MAX_CONTACT_LINKS:
             raise ValueError(f"at most {MAX_CONTACT_LINKS} links")
-        return cls(name=_required_str(data, "name"), email=email, phone=phone, links=links)
+        city = _optional_str(data, "city")
+        only_a_city = city and not (email or phone or links)
+        name = (_optional_str(data, "name") or "") if only_a_city else _required_str(data, "name")
+        return cls(name=name, email=email, phone=phone, links=links, city=city)
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"name": self.name}
@@ -70,7 +85,7 @@ class ContactFact:
             out["phone"] = self.phone
         if self.links:
             out["links"] = list(self.links)
-        return out
+        return out | _given(self, "city")
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +96,13 @@ class EmployerFact:
     start: str | None = None
     end: str | None = None
     bullets: tuple[str, ...] = ()
+    kind: str | None = None  # one of EXPERIENCE_KINDS
+    current: bool = False  # the user works there now, so there is no end date
+
+    @property
+    def shown_end(self) -> str | None:
+        """The end date as a resume shows it."""
+        return PRESENT if self.current else self.end
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> EmployerFact:
@@ -91,6 +113,8 @@ class EmployerFact:
             start=(str(data["start"]).strip() if data.get("start") else None),
             end=(str(data["end"]).strip() if data.get("end") else None),
             bullets=_tuple_str(data.get("bullets")),
+            kind=_optional_str(data, "kind"),
+            current=data.get("current") is True,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -105,7 +129,7 @@ class EmployerFact:
             out["end"] = self.end
         if self.bullets:
             out["bullets"] = list(self.bullets)
-        return out
+        return out | _given(self, "kind", "current")
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +139,14 @@ class SchoolFact:
     location: str | None = None
     start: str | None = None
     end: str | None = None
+    expected: bool = False  # the end date is still to come
+    awards: tuple[str, ...] = ()
+    courses: tuple[str, ...] = ()
+
+    @property
+    def shown_end(self) -> str | None:
+        """The end date as a resume shows it."""
+        return f"Expected {self.end}" if self.expected and self.end else self.end
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> SchoolFact:
@@ -124,6 +156,9 @@ class SchoolFact:
             location=(str(data["location"]).strip() if data.get("location") else None),
             start=(str(data["start"]).strip() if data.get("start") else None),
             end=(str(data["end"]).strip() if data.get("end") else None),
+            expected=data.get("expected") is True,
+            awards=_tuple_str(data.get("awards")),
+            courses=_tuple_str(data.get("courses")),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -136,7 +171,7 @@ class SchoolFact:
             out["start"] = self.start
         if self.end:
             out["end"] = self.end
-        return out
+        return out | _given(self, "expected", "awards", "courses")
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +181,7 @@ class ProjectFact:
     end: str | None = None
     tools: tuple[str, ...] = ()
     bullets: tuple[str, ...] = ()
+    link: str | None = None  # printed on the resume; never sent to a model
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ProjectFact:
@@ -155,9 +191,10 @@ class ProjectFact:
             end=(str(data["end"]).strip() if data.get("end") else None),
             tools=_tuple_str(data.get("tools")),
             bullets=_tuple_str(data.get("bullets")),
+            link=web_link(data["link"]) if data.get("link") else None,
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self, *, with_link: bool = False) -> dict[str, Any]:
         out: dict[str, Any] = {"name": self.name}
         if self.start:
             out["start"] = self.start
@@ -167,16 +204,39 @@ class ProjectFact:
             out["tools"] = list(self.tools)
         if self.bullets:
             out["bullets"] = list(self.bullets)
-        return out
+        return out | (_given(self, "link") if with_link else {})
+
+
+@dataclass(frozen=True, slots=True)
+class ToolGroups:
+    """Which of the user's tools belong to a named group. Any other tool is in "other"."""
+
+    languages: tuple[str, ...] = ()
+    frameworks: tuple[str, ...] = ()
+    tools: tuple[str, ...] = ()
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> ToolGroups:
+        return cls(
+            languages=_tuple_str(data.get("languages")),
+            frameworks=_tuple_str(data.get("frameworks")),
+            tools=_tuple_str(data.get("tools")),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return _given(self, "languages", "frameworks", "tools")
 
 
 @dataclass(frozen=True, slots=True)
 class UserFacts:
     employers: tuple[EmployerFact, ...]
     schools: tuple[SchoolFact, ...]
-    tools: tuple[str, ...]
+    tools: tuple[str, ...]  # every tool, whatever its group
     projects: tuple[ProjectFact, ...] = ()
     contact: ContactFact | None = None
+    tool_groups: ToolGroups = ToolGroups()
+    certificates: tuple[str, ...] = ()
+    spoken_languages: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> UserFacts:
@@ -198,19 +258,28 @@ class UserFacts:
             tools=_tuple_str(tools_raw),
             projects=tuple(ProjectFact.from_dict(p) for p in projects_raw),
             contact=_contact(data.get("contact")),
+            tool_groups=ToolGroups.from_dict(data.get("tool_groups") or {}),
+            certificates=_tuple_str(data.get("certificates")),
+            spoken_languages=_tuple_str(data.get("spoken_languages")),
         )
 
     def to_dict(self, *, with_contact: bool = False) -> dict[str, Any]:
-        """The facts as JSON. Contact details are left out unless asked for, so that what goes
-        to a model (prompts call `to_dict()`) never holds the user's name, email or phone."""
+        """The facts as JSON. `with_contact` gives everything, as it is stored.
+
+        Without it, contact details and project links are left out, so what goes to a model
+        (prompts call `to_dict()`) never holds the user's name, email, phone, city or links.
+        """
         out: dict[str, Any] = {
             "employers": [e.to_dict() for e in self.employers],
             "schools": [s.to_dict() for s in self.schools],
             "tools": list(self.tools),
-            "projects": [p.to_dict() for p in self.projects],
+            "projects": [p.to_dict(with_link=with_contact) for p in self.projects],
+            **_given(self, "certificates", "spoken_languages"),
         }
         if with_contact and self.contact:
             out["contact"] = self.contact.to_dict()
+        if with_contact and self.tool_groups != ToolGroups():
+            out["tool_groups"] = self.tool_groups.to_dict()
         return out
 
 
@@ -219,9 +288,10 @@ def _contact(raw: Any) -> ContactFact | None:
         return None
     if not isinstance(raw, Mapping):
         raise ValueError("contact must be an object")
-    if not any(str(raw.get(key) or "").strip() for key in ("name", "email", "phone")) and not any(
-        str(link).strip() for link in raw.get("links") or ()
-    ):
+    given = [raw.get(key) for key in ("name", "email", "phone", "city")] + list(
+        raw.get("links") or ()
+    )
+    if not any(str(value or "").strip() for value in given):
         return None
     return ContactFact.from_dict(raw)
 
@@ -232,6 +302,8 @@ class EducationEntry:
     degree: str
     dates: str
     location: str | None = None
+    awards: tuple[str, ...] = ()
+    courses: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> EducationEntry:
@@ -240,9 +312,11 @@ class EducationEntry:
             degree=_required_str(data, "degree"),
             dates=_required_str(data, "dates"),
             location=(str(data["location"]).strip() if data.get("location") else None),
+            awards=_tuple_str(data.get("awards")),
+            courses=_tuple_str(data.get("courses")),
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self, *, complete: bool = False) -> dict[str, Any]:
         out: dict[str, Any] = {
             "school": self.school,
             "degree": self.degree,
@@ -250,7 +324,7 @@ class EducationEntry:
         }
         if self.location:
             out["location"] = self.location
-        return out
+        return out | (_given(self, "awards", "courses") if complete else {})
 
 
 @dataclass(frozen=True, slots=True)
@@ -290,6 +364,7 @@ class ProjectEntry:
     dates: str
     tools: tuple[str, ...] = ()
     bullets: tuple[str, ...] = ()
+    link: str | None = None  # always copied from the user's facts, never written by a model
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ProjectEntry:
@@ -298,15 +373,16 @@ class ProjectEntry:
             dates=_required_str(data, "dates"),
             tools=_tuple_str(data.get("tools")),
             bullets=_tuple_str(data.get("bullets")),
+            link=_optional_str(data, "link"),
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self, *, complete: bool = False) -> dict[str, Any]:
         out: dict[str, Any] = {"name": self.name, "dates": self.dates}
         if self.tools:
             out["tools"] = list(self.tools)
         if self.bullets:
             out["bullets"] = list(self.bullets)
-        return out
+        return out | (_given(self, "link") if complete else {})
 
 
 @dataclass(frozen=True, slots=True)
@@ -317,6 +393,8 @@ class ResumeDocument:
     experience: tuple[ExperienceEntry, ...]
     skills: tuple[str, ...]
     projects: tuple[ProjectEntry, ...] = ()
+    certificates: tuple[str, ...] = ()
+    spoken_languages: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ResumeDocument:
@@ -337,15 +415,24 @@ class ResumeDocument:
             experience=tuple(ExperienceEntry.from_dict(e) for e in experience_raw),
             skills=_tuple_str(skills_raw),
             projects=tuple(ProjectEntry.from_dict(p) for p in projects_raw),
+            certificates=_tuple_str(data.get("certificates")),
+            spoken_languages=_tuple_str(data.get("spoken_languages")),
         )
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "education": [e.to_dict() for e in self.education],
+    def to_dict(self, *, complete: bool = False) -> dict[str, Any]:
+        """The resume as JSON.
+
+        Without `complete` the fields added in E15-5 (awards, courses, certificates, spoken
+        languages, project links) are left out: the app's resume editor refuses fields it does
+        not know, until E15-10 adds them there.
+        """
+        out = {
+            "education": [e.to_dict(complete=complete) for e in self.education],
             "experience": [e.to_dict() for e in self.experience],
             "skills": list(self.skills),
-            "projects": [p.to_dict() for p in self.projects],
+            "projects": [p.to_dict(complete=complete) for p in self.projects],
         }
+        return out | (_given(self, "certificates", "spoken_languages") if complete else {})
 
 
 def allowed_employers(facts: UserFacts) -> frozenset[str]:
@@ -376,10 +463,11 @@ def allowed_dates(facts: UserFacts) -> frozenset[str]:
 
     for employer in facts.employers:
         add(employer.start)
-        add(employer.end)
+        add(employer.shown_end)
     for school in facts.schools:
         add(school.start)
         add(school.end)
+        add(school.shown_end)
     for project in facts.projects:
         add(project.start)
         add(project.end)

@@ -58,4 +58,11 @@ CREATE TABLE IF NOT EXISTS user_facts (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     content TEXT NOT NULL
 );
+
+-- Preferences, and one number that every save of the profile raises, facts included.
+CREATE TABLE IF NOT EXISTS user_profile (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    version INTEGER NOT NULL,
+    preferences TEXT NOT NULL
+);
 """

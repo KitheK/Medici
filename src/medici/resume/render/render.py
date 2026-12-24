@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from medici.resume.render.escape import escape_latex
@@ -35,9 +35,9 @@ def _heading_block(contact: ContactFact | None) -> str:
     Links and the email are printed as text, not as clickable links, so nothing the user typed is
     ever read by LaTeX as a command.
     """
-    if contact is None:
+    if contact is None or not contact.name:
         return ""
-    reach = [contact.phone, contact.email, *(_shown_link(link) for link in contact.links)]
+    reach = [contact.city, contact.phone, contact.email, *map(shown_link, contact.links)]
     lines = [
         r"\begin{center}",
         f"    \\textbf{{\\Huge \\scshape {escape_latex(contact.name)}}} \\\\ \\vspace{{1pt}}",
@@ -49,7 +49,7 @@ def _heading_block(contact: ContactFact | None) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _shown_link(link: str) -> str:
+def shown_link(link: str) -> str:
     """A link as it reads on paper: no scheme, no "www.", no trailing slash."""
     text = link.split("://", 1)[-1]
     text = text[4:] if text.startswith("www.") else text
@@ -70,6 +70,12 @@ def _section(title: str, body: list[str]) -> str:
     )
 
 
+def _items(texts: Iterable[str]) -> list[str]:
+    """A bulleted list, or nothing: LaTeX refuses an empty list."""
+    items = [f" \\resumeItem{{{escape_latex(text)}}}" for text in texts]
+    return [r" \resumeItemListStart", *items, r" \resumeItemListEnd"] if items else []
+
+
 def _education_block(doc: ResumeDocument) -> str:
     """Left out entirely when there is no education: LaTeX refuses an empty list."""
     if not doc.education:
@@ -83,6 +89,8 @@ def _education_block(doc: ResumeDocument) -> str:
         lines.append(" \\resumeSubheading")
         lines.append(f" {{{school}}}{{{location}}}")
         lines.append(f" {{{degree}}}{{{dates}}}")
+        extra = [("Awards", entry.awards), ("Relevant courses", entry.courses)]
+        lines += _items([f"{title}: {', '.join(texts)}" for title, texts in extra if texts])
     return "%-----------EDUCATION-----------\n" + _section("Education", lines)
 
 
@@ -99,11 +107,7 @@ def _experience_block(doc: ResumeDocument) -> str:
         lines.append(" \\resumeSubheading")
         lines.append(f" {{{employer}}}{{{dates}}}")
         lines.append(f" {{{title}}}{{{location}}}")
-        if entry.bullets:
-            lines.append(r" \resumeItemListStart")
-            for bullet in entry.bullets:
-                lines.append(f" \\resumeItem{{{escape_latex(bullet)}}}")
-            lines.append(r" \resumeItemListEnd")
+        lines += _items(entry.bullets)
     return "%-----------EXPERIENCE-----------\n" + _section("Experience", lines)
 
 
@@ -124,30 +128,38 @@ def _projects_block(doc: ResumeDocument) -> str:
             heading += f" $|$ \\emph{{{tools}}}"
         lines.append(" \\resumeProjectHeading")
         lines.append(f" {{{heading}}}{{{dates}}}")
-        if entry.bullets:
-            lines.append(r" \resumeItemListStart")
-            for bullet in entry.bullets:
-                lines.append(f" \\resumeItem{{{escape_latex(bullet)}}}")
-            lines.append(r" \resumeItemListEnd")
+        # On its own line: beside a long list of tools it could run off the page.
+        link = [shown_link(entry.link)] if entry.link else []
+        lines += _items([*link, *entry.bullets])
     lines.append(r" \resumeSubHeadingListEnd")
     return "\n".join(lines) + "\n"
 
 
 def _skills_block(doc: ResumeDocument) -> str:
-    """Left out entirely when there are no skills."""
-    if not doc.skills:
+    """Left out entirely when there are no skills, certificates or spoken languages."""
+    groups = [
+        ("Skills", doc.skills),
+        ("Certificates", doc.certificates),
+        ("Spoken languages", doc.spoken_languages),
+    ]
+    lines = [
+        f" \\textbf{{{title}}}{{: {', '.join(map(escape_latex, texts))}}}"
+        for title, texts in groups
+        if texts
+    ]
+    if not lines:
         return ""
-    skill_text = ", ".join(escape_latex(s) for s in doc.skills)
+    title = "Technical Skills" if doc.skills else "Skills"
     return (
         "%-----------PROGRAMMING SKILLS-----------\n"
-        r"\section{Technical Skills}"
+        f"\\section{{{title}}}"
         "\n"
         r" \begin{itemize}[leftmargin=0.15in, label={}]"
         "\n"
         r" \small{\item{"
         "\n"
-        f" \\textbf{{Skills}}{{: {skill_text}}}"
-        "\n"
+        + " \\\\\n".join(lines)
+        + "\n"
         " }}\n"
         r" \end{itemize}"
         "\n"

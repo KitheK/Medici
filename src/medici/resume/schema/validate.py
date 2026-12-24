@@ -7,6 +7,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from medici.resume.schema.facts import (
+    PRESENT,
+    EducationEntry,
     EmployerFact,
     ProjectFact,
     ResumeDocument,
@@ -63,6 +65,8 @@ def _dates_for_employer(employer: EmployerFact) -> frozenset[str]:
         out.add(employer.start.strip())
     if employer.end:
         out.add(employer.end.strip())
+    if employer.current:
+        out.add(PRESENT)
     return frozenset(out)
 
 
@@ -72,6 +76,7 @@ def _dates_for_school(school: SchoolFact) -> frozenset[str]:
         out.add(school.start.strip())
     if school.end:
         out.add(school.end.strip())
+        out.add(school.shown_end.strip())
     return frozenset(out)
 
 
@@ -195,6 +200,29 @@ def _validate_bullets(
             problems.append(f"unknown number: {num!r} in {context} bullet")
 
 
+def _not_entered(what: str, claimed: tuple[str, ...], entered: tuple[str, ...]) -> list[str]:
+    """Awards, courses and the like are copied whole: any other wording is refused."""
+    return [f"unknown {what}: {text!r}" for text in claimed if text not in entered]
+
+
+def _education_problems(entry: EducationEntry, school: SchoolFact) -> list[str]:
+    problems: list[str] = []
+    if school.degree is not None and entry.degree != school.degree:
+        problems.append(
+            f"unknown degree: {entry.degree!r} for school {entry.school!r} "
+            f"(expected {school.degree!r})"
+        )
+    _validate_date_tokens(
+        entry.dates,
+        _dates_for_school(school),
+        problems,
+        context=f"education at {entry.school!r}",
+    )
+    problems += _not_entered("award", entry.awards, school.awards)
+    problems += _not_entered("course", entry.courses, school.courses)
+    return problems
+
+
 def validate_resume(
     resume: ResumeDocument | Mapping[str, object],
     facts: UserFacts | Mapping[str, object],
@@ -204,7 +232,6 @@ def validate_resume(
     user = _parse_facts(facts)
 
     employers_by_name = {e.name: e for e in user.employers}
-    schools_by_name = {s.name: s for s in user.schools}
     projects_by_name = {p.name: p for p in user.projects}
     global_tools = allowed_tools(user)
     allowed_numbers = _allowed_numbers(user)
@@ -238,21 +265,12 @@ def validate_resume(
         )
 
     for entry in doc.education:
-        school = schools_by_name.get(entry.school)
-        if school is None:
+        schools = [school for school in user.schools if school.name == entry.school]
+        if not schools:
             problems.append(f"unknown school: {entry.school!r}")
             continue
-        if school.degree is not None and entry.degree != school.degree:
-            problems.append(
-                f"unknown degree: {entry.degree!r} for school {entry.school!r} "
-                f"(expected {school.degree!r})"
-            )
-        _validate_date_tokens(
-            entry.dates,
-            _dates_for_school(school),
-            problems,
-            context=f"education at {entry.school!r}",
-        )
+        # Two degrees at one school are two facts: the entry must fit one of them whole.
+        problems += min((_education_problems(entry, school) for school in schools), key=len)
 
     for entry in doc.projects:
         project = projects_by_name.get(entry.name)
@@ -265,6 +283,8 @@ def validate_resume(
             problems,
             context=f"project {entry.name!r}",
         )
+        if entry.link and entry.link not in {p.link for p in user.projects if p.name == entry.name}:
+            problems.append(f"unknown link in project {entry.name!r}")
         project_tools = _tools_for_project(project, global_tools)
         for tool in entry.tools:
             if tool.casefold() not in project_tools:
@@ -281,6 +301,8 @@ def validate_resume(
     for skill in doc.skills:
         if skill.casefold() not in global_tools:
             problems.append(f"unknown tool: {skill!r} in skills")
+    problems += _not_entered("certificate", doc.certificates, user.certificates)
+    problems += _not_entered("spoken language", doc.spoken_languages, user.spoken_languages)
 
     if problems:
         raise ValidationError(tuple(problems))

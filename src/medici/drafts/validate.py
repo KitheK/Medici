@@ -338,11 +338,13 @@ class _Vocabulary:
 
 
 def _fact_names(facts: UserFacts) -> list[str | None]:
-    names: list[str | None] = list(facts.tools)
+    names: list[str | None] = [*facts.tools, *facts.certificates, *facts.spoken_languages]
     for employer in facts.employers:
         names += [employer.name, employer.title, employer.location, employer.start, employer.end]
+        names.append(employer.kind)
     for school in facts.schools:
         names += [school.name, school.degree, school.location, school.start, school.end]
+        names += [*school.awards, *school.courses]
     for project in facts.projects:
         names += [project.name, project.start, project.end, *project.tools]
     return names

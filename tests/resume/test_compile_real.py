@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from medici.resume.compile import compiler
@@ -151,3 +153,21 @@ def test_heading_empty_sections_and_angle_brackets_compile():
     )
     pdf = compile_pdf(render_resume(doc, contact=contact))
     assert pdf.startswith(b"%PDF")
+
+
+def test_the_profile_fields_compile_on_one_page():
+    doc = _resume(1, jobs=1, bullets=1, projects=1)
+    school = replace(
+        doc.education[0], awards=("Dean's List & Medal 100%",), courses=("Compilers", "C# {x}")
+    )
+    project = replace(doc.projects[0], link="https://code.example.test/a_b~c#d")
+    full = replace(
+        doc,
+        education=(school,),
+        projects=(project,),
+        certificates=("Quillmark Cloud #1",),
+        spoken_languages=("English", "Français"),
+    )
+    assert compile_pdf(render_resume(full)).startswith(b"%PDF")
+    only = ResumeDocument(education=(), experience=(), skills=(), spoken_languages=("Welsh",))
+    assert compile_pdf(render_resume(only)).startswith(b"%PDF")

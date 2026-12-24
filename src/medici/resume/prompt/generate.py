@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 
 from medici.model.client import ModelClient, ModelError
 from medici.resume.prompt.bullets import validate_bullet_content
@@ -23,8 +24,10 @@ def facts_to_resume_document(facts: UserFacts) -> ResumeDocument:
         EducationEntry(
             school=school.name,
             degree=school.degree or "",
-            dates=format_dates(school.start, school.end),
+            dates=format_dates(school.start, school.shown_end),
             location=school.location,
+            awards=school.awards,
+            courses=school.courses,
         )
         for school in facts.schools
     )
@@ -32,7 +35,7 @@ def facts_to_resume_document(facts: UserFacts) -> ResumeDocument:
         ExperienceEntry(
             employer=employer.name,
             title=employer.title or "",
-            dates=format_dates(employer.start, employer.end),
+            dates=format_dates(employer.start, employer.shown_end),
             location=employer.location,
             bullets=employer.bullets,
         )
@@ -44,6 +47,7 @@ def facts_to_resume_document(facts: UserFacts) -> ResumeDocument:
             dates=format_dates(project.start, project.end),
             tools=project.tools,
             bullets=project.bullets,
+            link=project.link,
         )
         for project in facts.projects
     )
@@ -52,7 +56,21 @@ def facts_to_resume_document(facts: UserFacts) -> ResumeDocument:
         experience=experience,
         skills=facts.tools,
         projects=projects,
+        certificates=facts.certificates,
+        spoken_languages=facts.spoken_languages,
     )
+
+
+def _with_links(doc: ResumeDocument, facts: UserFacts) -> ResumeDocument:
+    """Add the user's own project links. The model is never given one, so it cannot write them."""
+
+    def link(entry: ProjectEntry) -> str | None:
+        same = [project for project in facts.projects if project.name == entry.name]
+        if len(same) > 1:  # two projects with one name: only the dates tell them apart
+            same = [p for p in same if format_dates(p.start, p.end) == entry.dates]
+        return same[0].link if len(same) == 1 else None
+
+    return replace(doc, projects=tuple(replace(p, link=link(p)) for p in doc.projects))
 
 
 def generate_resume(
@@ -81,7 +99,7 @@ def generate_resume(
         except ModelError as exc:
             last_error = exc
             continue
-        return doc
+        return _with_links(doc, user)
     if isinstance(last_error, ValidationError):
         raise last_error
     if last_error is not None:
