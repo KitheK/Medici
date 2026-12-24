@@ -1,7 +1,9 @@
 /* One role: its heading, people, drafts and progress. */
 
 .description-card summary {
-  max-width: 100%; /* so the one line shown when closed ends in dots */
+  /* Both, so the one line shown when closed ends in dots. */
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
