@@ -13,6 +13,7 @@ from unittest import mock
 import pytest
 
 from medici.model.client import TransportError
+from medici.model.config import client_from_env
 from medici.model.http import default_post_json
 
 
@@ -103,6 +104,36 @@ def test_loopback_requests_ignore_a_configured_proxy(server, monkeypatch):
     monkeypatch.delenv("NO_PROXY", raising=False)
     server.reply = (200, {}, b"{}")
     assert _post(server.url) == {}
+
+
+def _ask_local_model(base_url: str) -> dict:
+    """One request through the ``local`` provider, as the app makes it."""
+    settings = {
+        "MEDICI_MODEL_PROVIDER": "local",
+        "MEDICI_MODEL": "test-model",
+        "MEDICI_LOCAL_MODEL_API_KEY": "k",
+        "MEDICI_LOCAL_BASE_URL": base_url,
+    }
+    return client_from_env(settings).complete_json("secret", {"type": "object"})
+
+
+@pytest.mark.integration
+@pytest.mark.privacy
+def test_local_provider_refuses_a_redirect(server):
+    server.reply = (302, {"Location": "/elsewhere"}, b"")
+    with pytest.raises(TransportError, match="302"):
+        _ask_local_model(server.url)
+    assert [path for _, path, _ in server.seen] == ["/v1/chat/completions"]
+
+
+@pytest.mark.integration
+@pytest.mark.privacy
+def test_local_provider_ignores_a_configured_proxy(server, monkeypatch):
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:1")
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    server.reply = (200, {}, json.dumps({"choices": [{"message": {"content": "{}"}}]}).encode())
+    assert _ask_local_model(server.url) == {}
 
 
 @pytest.mark.privacy

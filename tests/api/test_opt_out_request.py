@@ -3,6 +3,7 @@ if known, which is what research checks before it suggests anyone (``research/ru
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -13,6 +14,11 @@ KEY = "test-only-suppression-key-32-bytes-min!!"
 NAME = "Morgan Vale"
 COMPANY = "Quillfeather Labs"
 EMAIL = "morgan.vale@quillfeather.example.test"
+
+
+def real_stages(database):
+    """All but the refresh: a new database is due one, so the server would read live job boards."""
+    return replace(load_stages(database), refresh=None)
 
 
 def test_a_name_and_company_remove_the_person_and_are_not_echoed(client, researched):
@@ -73,7 +79,7 @@ def test_only_post_is_allowed(client):
 
 def test_real_stages_need_the_suppression_key(start, tmp_path, monkeypatch):
     monkeypatch.delenv("MEDICI_SUPPRESSION_KEY", raising=False)
-    client = start(load_stages(tmp_path / "medici.db"))
+    client = start(real_stages(tmp_path / "medici.db"))
     reply = client.post("/api/opt-out", {"name": NAME, "company": COMPANY, "email": EMAIL})
     assert reply.status == 503
     assert reply.json["error"]["code"] == "key_needed"
@@ -118,7 +124,7 @@ def test_real_stages_remove_the_person_and_keep_keyed_hashes_only(start, tmp_pat
     from medici.optout.service import PersonKey, is_person_suppressed
 
     monkeypatch.setenv("MEDICI_SUPPRESSION_KEY", KEY)
-    stages = load_stages(tmp_path / "medici.db")
+    stages = real_stages(tmp_path / "medici.db")
     with stages.connect() as conn:
         listing_id = _listing_with(conn, store)
         assert [p.name for p in store.list_people(conn, listing_id, now=datetime.now(UTC))]
