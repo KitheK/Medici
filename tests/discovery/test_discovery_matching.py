@@ -33,6 +33,8 @@ def find(cited, *, title="Profiles", company="Larkspur Imaging", domain=None, li
         ("Tallow (formerly Suttle)", "Tallow"),
         ("Tallow (formerly Suttle)", "Suttle"),
         ("Tallow (formerly Suttle)", "Tallow (formerly Suttle)"),
+        ("Tallow (formerly Suttle) Inc", "Suttle"),
+        ("Royal Fernhill of Kestrel (RFK) Ltd.", "RFK"),
         ("Fkbank", "FK Bank"),
         ("Larkspur Imaging", "LarkspurImaging"),
         ("Larkspur Imaging LP", "Larkspur Imaging"),
@@ -76,6 +78,17 @@ def test_a_short_name_counts_when_it_is_the_companys_own_domain():
     assert find(cited, company="Larkspur Imaging", domain="larkspur-imaging.example.test") == []
 
 
+@pytest.mark.parametrize("word", ["International", "Group", "Holdings", "Global", "Canada"])
+def test_a_word_is_left_out_only_when_the_domain_agrees(word):
+    cited = "Mara Quill, Recruiter at Larkspur"
+    company = f"Larkspur {word}"
+    assert len(find(cited, company=company, domain="larkspur.example.test")) == 1
+    assert find(cited, company=company) == []
+    assert find(cited, company=company, domain="larkspurdental.example.test") == []
+    dental = "Mara Quill, Recruiter at Larkspur Dental"
+    assert find(dental, company=company, domain="larkspur.example.test") == []
+
+
 @pytest.mark.parametrize(
     "title",
     [
@@ -110,6 +123,8 @@ def test_very_odd_company_names_are_safe():
         "Mara Quill - Larkspur Imaging | Profiles",
         "Mara Quill Email & Phone Number | Larkspur Imaging Recruiter Contact Information",
         "Mara Quill's profile",
+        "Mara Quill - Recruiter | Directory",
+        "Mara Quill | Directory",
         "Mara Quill",
     ],
 )
@@ -148,6 +163,22 @@ def test_a_quote_about_another_person_is_not_given_to_the_page_owner():
 
 
 @pytest.mark.privacy
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Mara Quill (Kestrel Labs)",
+        "Mara Quill | Kestrel Labs",
+        "Mara Quill | Kestrel Labs | Profiles",
+        "Mara Quill - Kestrel Labs",
+        "Mara Quill – Kestrel Labs | Profiles",
+        "Mara Quill Email & Phone Number | Kestrel Labs Recruiter Contact Information",
+    ],
+)
+def test_a_title_with_another_employer_is_never_suggested(title):
+    assert suggestable(find("Recruiter. Larkspur Imaging", title=title)) == []
+
+
+@pytest.mark.privacy
 @pytest.mark.parametrize("words", ["People also viewed", "Colleagues", "Similar profiles"])
 def test_a_list_of_other_people_on_their_page_is_not_about_them(words):
     title = "Mara Quill - Larkspur Imaging"
@@ -164,6 +195,8 @@ def test_a_list_of_other_people_on_their_page_is_not_about_them(words):
         "Shay Alder is a Recruiter at Larkspur Imaging",
         "Recruiter Shay Alder of Larkspur Imaging",
         "Recruiter: Shay Alder, Larkspur Imaging",
+        "Our recruiter is Shay Alder at Larkspur Imaging",
+        "A recruiter named Shay Alder works at Larkspur Imaging",
     ],
 )
 def test_a_colleague_the_model_did_not_mention_is_noticed(cited):

@@ -11,7 +11,8 @@ misses, not a proven one.
   or a former name), other spacing, "Canada" after it, and a job title after it. "International" or
   "Group" may be left out only when the short name is also the company's domain.
 - The title of a page about one person may name them. The excerpt then shows the title above the
-  quote. It is refused if the quote names someone else, lists other people or holds an address.
+  quote. It is refused if the title may name another employer, or if the quote names someone else,
+  lists other people or holds an address.
 - `find_people` logs one line of counts saying why people were dropped. No names.
 
 **Measured offline** on the owner's 37 quotes (kept out of the repository; counts only). The quotes

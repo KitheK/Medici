@@ -159,7 +159,7 @@ class Company:
     def _names(self, name: str) -> tuple[list[_Written], str | None]:
         names = {_Written(self.name): None}
         former = None
-        if noted := _NAME_AND_NOTE.fullmatch(name):
+        if noted := _NAME_AND_NOTE.fullmatch(name) or _NAME_AND_NOTE.fullmatch(self.name):
             main, note = _without_legal_words(noted[1]), _without_legal_words(noted[2])
             names[_Written(main, _is_acronym_of(main, note))] = None
             if _is_acronym_of(note, main) or _is_acronym_of(main, note):

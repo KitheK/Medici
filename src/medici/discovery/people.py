@@ -7,6 +7,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from medici.contacts.models import Contact
 from medici.discovery.departure import (
@@ -38,6 +39,10 @@ _ADDRESS = re.compile(r"\S@\S+\.\w")
 _ONE_PERSON = re.compile(
     r"\s*(?:$|[|(]|['’]s\b|,?\s*(?:e-?mail|phone|contact|profile)\b)|\s+[-–—]\s", re.IGNORECASE
 )
+_TITLE_PARTS = re.compile(r"\s+[-–—|]\s+|[()]")
+_PAGE_WORDS = frozenset(
+    "e email emails mail phone number numbers contact info information profile address s".split()
+)
 # Such a page may also quote other people.
 _OTHER_PEOPLE = re.compile(
     r"\b(?:also viewed|(?:similar|other) (?:people|profiles)|colleagues?|co-?workers?"
@@ -48,7 +53,7 @@ _NAME_LIKE = r"[^\W\d_a-z][\w'’-]+(?:\s+[^\W\d_a-z]\.?)?\s+[^\W\d_a-z][\w'’-
 _NAME_BEFORE = re.compile(
     rf"({_NAME_LIKE})\s*(?:[,|:(–—-]|\bis\b)?\s*(?:(?:an?|the|our)\s+)?$"
 )
-_NAME_AFTER = re.compile(rf"\s*:?\s*({_NAME_LIKE})")
+_NAME_AFTER = re.compile(rf"\s*(?::|\b(?:is|named|called)\b)?\s*({_NAME_LIKE})")
 # Why a proposed person is not suggested, in the order they are logged. Counted, never named.
 _REASONS = (
     "may_have_left",
@@ -151,13 +156,30 @@ def _names_a_colleague(role: str, cited: str, company: Company) -> bool:
     return any(found and _is_full_name(found[1], company) for found in beside)
 
 
-def _is_their_page(name: str, citation: Citation, others: Iterable[str]) -> bool:
+def _may_name_another_employer(rest: str, role: str, citation: Citation) -> bool:
+    """True when a title that does not name the company says something after the person's name
+    that is not their role, a word such as "email", or the name of the website itself."""
+    host = (urlsplit(citation.url).hostname or "").replace("-", "")
+    for part in _TITLE_PARTS.split(rest.casefold().replace(role.casefold(), " ")):
+        words = [word for word in re.findall(r"\w+", part) if word not in _PAGE_WORDS]
+        if words and "".join(words) not in host:
+            return True
+    return False
+
+
+def _is_their_page(
+    name: str, role: str, citation: Citation, company: Company, others: Iterable[str]
+) -> bool:
     """True when the title says the page is about this one person, and the quote names nobody else
     the model proposed. The quote itself need not repeat the name: directories often do not."""
     title, cited = citation.title.strip(), citation.cited_text
     if not title.startswith(name) or not _ONE_PERSON.match(title, len(name)):
         return False
     if _ADDRESS.search(title) or _OTHER_PEOPLE.search(cited):
+        return False
+    if not company.is_named_in(title) and _may_name_another_employer(
+        title[len(name) :], role, citation
+    ):
         return False
     return not any(_find(other, f"{title}\n{cited}") for other in others)
 
@@ -172,7 +194,9 @@ def _person(
 ) -> FoundPerson | str:
     """The person, or which of ``_REASONS`` rules them out."""
     quoted = [c for c in citations if _find(name, c.cited_text)]
-    theirs = [c for c in citations if c not in quoted and _is_their_page(name, c, others)]
+    theirs = [
+        c for c in citations if c not in quoted and _is_their_page(name, role, c, company, others)
+    ]
     naming = quoted + theirs
     furthest = _REASONS.index("not_named")
     for citation in naming:
@@ -203,7 +227,12 @@ def _person(
     if citation in theirs:
         excerpt = f"{citation.title.strip()}\n{excerpt}"
     contact = Contact(name, role_text, citation.url, excerpt)
-    return FoundPerson(contact, signal != "none", signal, only_the_model)
+    return FoundPerson(
+        contact,
+        may_have_left=signal != "none",
+        left_signal=signal,
+        only_the_model_doubts=only_the_model,
+    )
 
 
 def find_people(posting: Posting, client: SearchClient) -> list[FoundPerson]:
