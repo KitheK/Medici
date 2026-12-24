@@ -15,6 +15,21 @@ Keep the user's own keys on this computer and give them to the code that needs t
 - The opt-out key is created once and never shown, replaced or removed.
 - Local use only. Hosted accounts are E13-1.
 
+## Produce
+
+- `keystore.py`: one file for each key, in the account's own settings folder (`MEDICI_KEYS_DIR` changes
+  it). `dpapi.py`: Windows' encryption for the account.
+- `keys.py`: the state of each key, and save, create, delete and test. Code that needs a key calls
+  `current()`; the opt-out key is read through `store/suppression.py`.
+
+## Known limits
+
+- An opt-out key in the terminal that differs from the stored one wins, and opt-outs made with the
+  other key are then not recognised. Use one or the other, never both.
+- Losing the settings folder loses the opt-out key. It has to be backed up with the account's files.
+- Any program running as the same user can read the keys. DPAPI and file permissions keep out other
+  accounts, not other programs.
+
 ## Tests
 
 Mirror this folder under `tests/`. Write the failing test first. Use invented data and fakes; never the live web, a real model or a real key in tests.

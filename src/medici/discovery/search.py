@@ -15,6 +15,7 @@ from typing import Any, Protocol
 from medici.model.anthropic_client import ANTHROPIC_URL, ANTHROPIC_VERSION, HAIKU_MODEL
 from medici.model.client import ModelError, TransportError
 from medici.model.http import default_post_json
+from medici.settings import keys
 
 logger = logging.getLogger(__name__)
 
@@ -154,7 +155,7 @@ class AnthropicSearchClient:
     def from_env(cls) -> AnthropicSearchClient:
         if os.environ.get("MEDICI_MODEL_PROVIDER", "").strip() not in ("", "anthropic"):
             raise ModelError("web search needs MEDICI_MODEL_PROVIDER to be anthropic")
-        return cls(api_key=os.environ.get("ANTHROPIC_API_KEY", "").strip())
+        return cls(api_key=keys.current(keys.ANTHROPIC))
 
     def search(self, prompt: str, *, max_searches: int) -> SearchAnswer:
         if type(max_searches) is not int or max_searches < 1:

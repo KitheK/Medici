@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from collections.abc import Callable
 from typing import Any
 
@@ -13,6 +12,7 @@ from medici.model.client import (
     request_json_with_retry,
 )
 from medici.model.http import default_post_json
+from medici.settings import keys
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +48,7 @@ class AnthropicModelClient:
 
     @classmethod
     def from_env(cls) -> AnthropicModelClient:
-        return cls(api_key=os.environ.get("ANTHROPIC_API_KEY", ""))
+        return cls(api_key=keys.current(keys.ANTHROPIC))
 
     def complete_json(self, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
         def fetch_text() -> str:

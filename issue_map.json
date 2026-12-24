@@ -2380,7 +2380,7 @@
         "The opt-out key can be created once and never shown, replaced or removed; if opt-outs exist without it, creating one is refused",
         "Tests never read the keys of the person running them"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Local use only; hosted accounts are E13-1. Needs a security review. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
