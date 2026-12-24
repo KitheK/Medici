@@ -1,7 +1,7 @@
 # Medici privacy notice
 
 > **Draft — awaiting legal review (E0-2).** This is not the final notice. It describes what the
-> code does on 2026-12-23 and is written for the legal read in E0-2. A qualified reader must check
+> code does on 2026-12-24 and is written for the legal read in E0-2. A qualified reader must check
 > it, and the retention design behind it, before anyone relies on it. The app shows the same draft
 > on its Privacy page (`web/src/legal/privacy.js`) and its Opt out page (`web/src/legal/optout.js`).
 > Both pages say "Draft — awaiting legal review (E0-2)".
@@ -26,6 +26,7 @@ work email, and a one-page resume. Two groups of people are affected:
 | Job listings from its sources, and any the user pastes | `listings` table | `src/medici/listings/schema.py`, `src/medici/listings/store.py` (`add_listings`) |
 | For a listing the user opens: at most one recruiter and two team members, each with name, role, the public page and the excerpt that names them, a confidence level, and a guessed email marked unverified | `listing_people` table | `src/medici/listings/schema.py`, `src/medici/research/run.py` (runs only when a listing is opened) |
 | Addresses the user marked as wrong for a listing | `listing_wrong_emails` table | `src/medici/listings/schema.py` |
+| People the user saves by clicking Save: name, company, role, the public page and the excerpt that names them, and keyed hashes of their email. The guessed address itself is not kept here. | `contacts` table; pages found gone are marked in `saved_contact_checks` | `src/medici/network/save.py` (`save_on_click`), `src/medici/network/verify.py`, `src/medici/api/service.py` (`_save_person`) |
 | Email and resume drafts | `listing_drafts` table | `src/medici/listings/schema.py` |
 | The user's own facts (for drafts and resumes) | `user_facts` table | `src/medici/listings/schema.py` |
 | Opt-outs | `suppressions` table, keyed hashes only | `src/medici/store/suppression.py` |
@@ -68,13 +69,18 @@ written (`src/medici/logging/safe.py`). The server writes no access log (`src/me
 | The user's facts | Until the user changes or removes them | `src/medici/listings/store.py` (`save_facts`) |
 | Browser marks | Until their listing goes | `web/src/app/marks.js` |
 | Opt-outs | Kept, so the person stays left out | `src/medici/store/suppression.py` |
-| Contacts store (not used by the app yet) | **30 days** unsaved, **180 days** saved | `src/medici/store/contacts.py` (`UNSAVED_RETENTION_DAYS`, `SAVED_RETENTION_DAYS`) |
+| People the user saved | **180 days** after their page was last checked, or until the user deletes them or they opt out | `src/medici/store/contacts.py` (`SAVED_RETENTION_DAYS`), `src/medici/network/save.py` (`delete_saved`, `delete_all_saved`) |
 
-About the 30 and 180 day rules: they belong to the separate `contacts` store. Only
-`src/medici/network/save.py` writes it, and no screen or API route calls that module yet. So the
-app's Privacy page does not mention them, and a test (`web/tests/legal/privacy.test.js`) keeps it
-that way. `src/medici/store/expiry.py` (`delete_expired`) deletes expired contacts, but nothing
-runs it on a schedule yet. Reads already skip expired rows (`list_contacts`).
+About the 180 days: `python -m medici.network` reads each saved person's page again. A page that
+still names them starts another 180 days. A page that is gone, or no longer names them, is marked on
+the list and starts nothing. The user runs this command, or schedules it themself: Medici installs
+no schedule. Expired rows are deleted when the saved list or a listing is next opened
+(`src/medici/api/stages.py`, `_saved`) or when that command runs. Until then they stay in the file,
+but no screen shows them (`list_contacts`).
+
+The store also has a **30 day** rule for contacts nobody saved. The app never stores such contacts,
+so its Privacy page does not mention that rule, and a test (`web/tests/legal/privacy.test.js`)
+keeps it that way.
 
 ## 5. Opting out
 
@@ -128,10 +134,9 @@ These points need a decision or a check. They are not settled here.
    contacts store keep only keyed hashes. `listing_people.email` and `listing_wrong_emails.email`
    hold the guessed address itself, for up to 14 days (`src/medici/listings/schema.py`). The
    notice says this plainly rather than claiming that all addresses are hashed.
-2. **The 30 and 180 day rules are not in force in the app.** The store that has them is not
-   used yet, and nothing runs its expiry on a schedule (section 4). When `medici.network.save` is
-   wired in, the Privacy page and this notice must add them, along with a scheduled
-   `delete_expired`.
+2. **Expired saved people are deleted on use, not on a timer.** If the user never opens Medici or
+   runs the re-check, an expired row stays in the database file past 180 days, though no screen
+   shows it (section 4). Decide whether that is enough, or whether a schedule must be installed.
 3. **Profile links are not matched.** `medici.optout.routes` accepts an opt-out by profile link
    alone, but neither research nor `forget_person` ever looks one up. The Opt out page asks for
    name and company for that reason. Closing the gap belongs to `medici.optout` and

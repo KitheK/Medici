@@ -13,9 +13,10 @@ from typing import Any
 from medici.api import schemas
 from medici.api.refresher import Refresher
 from medici.api.schemas import ApiError, not_available
-from medici.api.stages import DraftRejected, Stages
+from medici.api.stages import DraftRejected, SavedStage, Stages
 from medici.api.warnings import resume_warnings
 from medici.model.client import ModelError
+from medici.network.save import person_key
 from medici.posting.models import Posting
 from medici.resume.schema.facts import UserFacts
 from medici.resume.schema.validate import ValidationError
@@ -33,7 +34,12 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/api/listings/{id}/resume.pdf", "resume_pdf"),
     ("POST", "/api/people/{id}/guess", "mark_guess"),
     ("POST", "/api/people/{id}/opt-out", "opt_out"),
+    ("POST", "/api/people/{id}/save", "save_person"),
     ("POST", "/api/opt-out", "opt_out_request"),
+    ("GET", "/api/saved", "list_saved"),
+    ("GET", "/api/saved/export", "export_saved"),
+    ("POST", "/api/saved/{id}/delete", "delete_saved"),
+    ("POST", "/api/saved/delete-all", "delete_all_saved"),
     ("GET", "/api/facts", "get_facts"),
     ("PUT", "/api/facts", "save_facts"),
     ("GET", "/api/refresh", "refresh_state"),
@@ -169,10 +175,21 @@ class Service:
             "listing": schemas.listing_payload(
                 listing, now=self._clock(), contact_count=len(people), detail=True
             ),
-            "people": [schemas.person_payload(person) for person in people],
+            "people": self._cards(conn, listing, people),
             "drafts": {kind: self._draft(conn, listing.id, kind) for kind in ("email", "resume")},
             "researching": self._busy.running("research", listing.id),
         }
+
+    def _cards(self, conn: Any, listing: Any, people: list[Any]) -> list[dict[str, Any]]:
+        saved = set()
+        if self._stages.saved is not None:
+            rows = self._stages.saved.list(conn, now=self._clock())
+            saved = {person_key(contact.name, contact.company) for contact, _stale in rows}
+        company = listing.raw.company
+        return [
+            schemas.person_payload(person, saved=person_key(person.name, company) in saved)
+            for person in people
+        ]
 
     def _draft(self, conn: Any, listing_id: int, kind: str) -> dict[str, Any] | None:
         content = self._store.get_draft(conn, listing_id, kind)
@@ -266,11 +283,11 @@ class Service:
     def _mark_guess(self, person_id: int, body: Any) -> Answer:
         status = schemas.parse_guess(body)
         with self._stages.connect() as conn:
-            _listing, person = self._find_person(conn, person_id)
+            listing, person = self._find_person(conn, person_id)
             if not person.email:
                 raise ApiError(409, "no_guess", "There is no address to mark.")
             person = self._store.set_guess_status(conn, person_id, status)
-        return Answer(200, {"person": schemas.person_payload(person)})
+            return Answer(200, {"person": self._cards(conn, listing, [person])[0]})
 
     def _opt_out(self, person_id: int, _body: Any) -> Answer:
         if self._stages.opt_out is None:
@@ -288,6 +305,48 @@ class Service:
         with self._stages.connect() as conn:
             self._stages.opt_out_request(conn, name, company, email)
         return Answer(200, {"recorded": True})
+
+    # --- the saved list --------------------------------------------------------------------
+
+    @property
+    def _saved(self) -> SavedStage:
+        if self._stages.saved is None:
+            raise not_available("The saved list")
+        return self._stages.saved
+
+    def _save_person(self, person_id: int, _body: Any) -> Answer:
+        """The user clicked Save. This is the only way onto the saved list."""
+        saved = self._saved
+        with self._stages.connect() as conn, self._busy.job("save", person_id):
+            listing, person = self._find_person(conn, person_id)
+            already = self._cards(conn, listing, [person])[0]["saved"]
+            contact = saved.save(conn, person, listing.raw.company, now=self._clock())
+            stale = dict((row.id, since) for row, since in saved.list(conn, now=self._clock()))
+        payload = schemas.saved_payload(contact, stale.get(contact.id))
+        return Answer(200 if already else 201, {"saved": payload})
+
+    def _list_saved(self, _body: Any) -> Answer:
+        saved = self._saved
+        with self._stages.connect() as conn:
+            rows = saved.list(conn, now=self._clock())
+        return Answer(200, {"saved": [schemas.saved_payload(*row) for row in rows]})
+
+    def _export_saved(self, _body: Any) -> Answer:
+        saved = self._saved
+        with self._stages.connect() as conn:
+            return Answer(200, saved.export(conn, now=self._clock()))
+
+    def _delete_saved(self, contact_id: int, _body: Any) -> Answer:
+        saved = self._saved
+        with self._stages.connect() as conn:
+            if not saved.delete(conn, contact_id):
+                raise ApiError(404, "not_found", "This person is no longer on your saved list.")
+        return Answer(200, {"deleted": 1})
+
+    def _delete_all_saved(self, _body: Any) -> Answer:
+        saved = self._saved
+        with self._stages.connect() as conn:
+            return Answer(200, {"deleted": saved.delete_all(conn)})
 
     # --- drafts ----------------------------------------------------------------------------
 

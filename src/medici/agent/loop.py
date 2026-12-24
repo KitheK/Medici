@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
@@ -91,9 +91,19 @@ def run_agent(
     tools: Mapping[str, Tool],
     *,
     max_steps: int = DEFAULT_MAX_STEPS,
+    on_step: Callable[[Step], None] | None = None,
 ) -> AgentRun:
-    """Work towards ``goal`` with ``tools`` until the planner finishes or a limit is reached."""
+    """Work towards ``goal`` with ``tools`` until the planner finishes or a limit is reached.
+
+    ``on_step`` is given each step once its tool has run, so a caller can show progress.
+    """
     steps: list[Step] = []
+
+    def add(step: Step) -> None:
+        steps.append(step)
+        if on_step is not None:
+            on_step(step)
+
     while len(steps) < max_steps:
         try:
             move = planner.next(goal, tuple(steps))
@@ -114,10 +124,10 @@ def run_agent(
         try:
             result = _run_call(move, tools)
         except BudgetExhausted:
-            steps.append(Step(move, {"error": "budget"}))
+            add(Step(move, {"error": "budget"}))
             log.info("agent step=%s tool=%s outcome=budget", len(steps), name)
             return AgentRun(tuple(steps), None, "budget")
-        steps.append(Step(move, result))
+        add(Step(move, result))
         log.info("agent step=%s tool=%s outcome=%s", len(steps), name, _outcome(result))
         if result.get("status") == "stopped" or result.get("stopped_because") == "budget":
             log.info("agent stopped steps=%s reason=budget", len(steps))

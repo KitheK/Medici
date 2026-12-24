@@ -160,6 +160,29 @@ test("removing a person asks first, then removes them", async () => {
   assert.doesNotMatch(text(root), /Marisol Fennimore/);
 });
 
+test("a person is saved only when Save is clicked, and the card then says so", async () => {
+  const { api, calls } = fakeApi({
+    listing: detail({ people: [person(), team] }),
+    savePerson: { saved: {} },
+  });
+  mount(api);
+  await settle();
+  assert.equal(calls.length, 1, "opening the role saves nobody");
+  await click(root, "Save Marisol Fennimore");
+  assert.deepEqual(calls[1], ["savePerson", 11]);
+  assert.match(text(cards()[0]), /Saved to this computer/);
+  assert.equal(button(cards()[0], "On your saved list").getAttribute("href"), "#/saved");
+  assert.ok(button(cards()[1], "Save Ines Okonjo-Hale"), "the other person is not saved");
+});
+
+test("someone already saved is shown as saved, with nothing left to click", async () => {
+  const { api } = fakeApi({ listing: detail({ people: [person({ saved: true })] }) });
+  mount(api);
+  await settle();
+  assert.ok(button(root, "On your saved list"));
+  assert.throws(() => button(root, "Save Marisol Fennimore"));
+});
+
 test("a failed action says so beside the person and changes nothing", async () => {
   const { api } = fakeApi({
     listing: detail({ people: [person()] }),

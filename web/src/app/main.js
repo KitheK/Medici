@@ -6,6 +6,7 @@ import { mountPrivacy } from "../legal/privacy.js";
 import { mountListings, spotlightListingCard } from "../listings/listings.js";
 import { mountPaste } from "../listings/paste.js";
 import { mountListing } from "../review/review.js";
+import { mountSaved } from "../saved/saved.js";
 import { createApi } from "./api.js";
 import { brand } from "./brand.js";
 import { failed, h, loading } from "./dom.js";
@@ -25,7 +26,7 @@ const go = (hash) => {
 
 document.getElementById("brand").replaceWith(brand());
 
-const NAV_ICONS = { "#/": "roles", "#/applications": "board", "#/facts": "facts", "#/privacy": "privacy" };
+const NAV_ICONS = { "#/": "roles", "#/applications": "board", "#/saved": "people", "#/facts": "facts", "#/privacy": "privacy" };
 for (const tab of document.querySelectorAll("nav a")) {
   tab.prepend(icon(NAV_ICONS[tab.getAttribute("href")]));
 }
@@ -201,6 +202,7 @@ const SCREENS = [
       }),
   ],
   [/^#\/applications$/, "Applications", (el) => mountApplications(el, { api, marks, onChange: marked })],
+  [/^#\/saved$/, "Saved people", (el) => mountSaved(el, { api })],
   [/^#\/add$/, "Paste a job", (el) => mountPaste(el, { api, go })],
   [/^#\/facts$/, "Your facts", (el) => mountFacts(el, { api })],
   [/^#\/privacy$/, "Privacy", (el) => mountPrivacy(el)],
@@ -212,6 +214,7 @@ const NAV = {
   Listing: "#/",
   "Paste a job": "#/",
   Applications: "#/applications",
+  "Saved people": "#/saved",
   "Your facts": "#/facts",
   Privacy: "#/privacy",
   "Opt out": "#/privacy",

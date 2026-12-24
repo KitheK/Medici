@@ -31,6 +31,10 @@ export function mountPrivacy(element) {
           "people",
           "For a role you open: at most one recruiter and two team members named on public pages, with their role, the page and the words that name them, and a guessed email address marked unverified.",
         ),
+        item(
+          "saved",
+          "The people you save, with their company, role, the page and the words that name them. Someone is saved only when you click Save on their card.",
+        ),
         item("facts", "The facts about you that you enter for drafts and resumes."),
       ),
       h("h2", { class: "with-icon" }, icon("search"), "What leaves this computer"),
@@ -58,6 +62,10 @@ export function mountPrivacy(element) {
           "remove",
           "Each listing is deleted 14 days after Medici adds it, with the people found for it and its drafts.",
         ),
+        item(
+          "saved",
+          "Someone you saved is deleted 180 days after their page was last checked, or as soon as you delete them or they opt out. Medici checks pages again only when you run that command.",
+        ),
         item("facts", "Your facts stay until you change or remove them on the Your facts page."),
         item(
           "lock",
@@ -68,7 +76,7 @@ export function mountPrivacy(element) {
       h(
         "p",
         {},
-        "Use Remove this person on their card. They are removed from every listing, with any email drafted to them, and Medici will not suggest them again.",
+        "Use Remove this person on their card. They are removed from every listing and from your saved people, with any email drafted to them, and Medici will not suggest them again.",
       ),
       h(
         "p",
