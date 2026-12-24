@@ -20,6 +20,14 @@ _LEGAL_WORDS = frozenset(
 _ROLE_WORDS = frozenset(
     "recruiter recruiters developer engineer manager specialist coordinator hr".split()
 )
+# Words that say what someone does. Beside a company name or in a title they are not an employer.
+JOB_WORDS = _ROLE_WORDS | frozenset(
+    """
+    acquisition advisor analyst architect assistant associate consultant designer developers
+    director engineering engineers generalist head human intern lead leader managers officer
+    partner people president recruiting recruitment resources scientist talent vp
+    """.split()
+)
 # Capitalised words that may touch the company name without being part of a longer name.
 _BEFORE = _ROLE_WORDS | frozenset(
     "at the join joined joining former formerly previously left leaving with from about".split()
@@ -27,11 +35,16 @@ _BEFORE = _ROLE_WORDS | frozenset(
 _AFTER = _LEGAL_WORDS | _ROLE_WORDS | frozenset("careers jobs team alumni".split())
 # "Larkspur Canada" is Larkspur's own Canadian office. What follows it is still checked.
 _CANADA = re.compile(r"\s+Canada\b(?!-)")
-# Two-word jobs that may follow. "Talent" or "Senior" alone could be part of a longer name.
+# Two-word jobs that may follow. "Talent" or "Senior" alone could be part of a longer name, and so
+# could the job itself: "Larkspur Talent Acquisition Partners" is another company.
+_AFTER_JOB = "|".join(
+    w.capitalize() for w in sorted(JOB_WORDS | {"contact", "email", "phone", "profile", "team"})
+)
+_JOB_ENDS = rf"\b(?!\s+(?:&\s+)?(?!(?:{_AFTER_JOB}|HR|VP|Business\s+Partner)\b)[^\W\d_a-z])"
 _JOB_AFTER = re.compile(
     r"\s+(?:(?:Senior|Sr\.?|Junior|Jr\.?|Lead|Principal|Technical|Campus|Corporate)\s+)+"
-    r"(?:Recruiters?|Talent\s+Acquisition)\b"
-    r"|\s+(?:Talent\s+Acquisition|Human\s+Resources)\b"
+    r"(?:Recruiter\b|(?:Recruiters|Talent\s+Acquisition)" + _JOB_ENDS + ")"
+    r"|\s+(?:Talent\s+Acquisition|Human\s+Resources)" + _JOB_ENDS
 )
 # Words a company often leaves out of its everyday name.
 _LEFT_OUT = frozenset("international group holdings global canada".split())

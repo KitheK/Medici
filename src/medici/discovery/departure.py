@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import re
 from typing import Literal
+from urllib.parse import urlsplit
 
-from medici.discovery.evidence import Company
+from medici.discovery.evidence import JOB_WORDS, Company
 
 LeftSignal = Literal["none", "unclear", "clear"]
 RANK: dict[LeftSignal, int] = {"none": 0, "unclear": 1, "clear": 2}
@@ -29,6 +30,14 @@ _ELSEWHERE = re.compile(
 )
 _STUDY = re.compile(r"\b(?:University|College|Institute|School|Polytechnic|Academy)\b")
 _ENDED = re.compile(r"\b(?:19|20)\d\d\s*(?:-|–|—|to)\s*(?:[A-Za-z]{3,9}\.?\s)?(?:19|20)\d\d\b")
+_TITLE_PARTS = re.compile(r"\s+[-–—|]\s+|[()]")
+# Words in a page's title that say what the page is, or how to address the person.
+_PAGE_WORDS = frozenset(
+    """
+    e email emails mail phone number numbers contact info information profile profiles
+    address s she he they her him his hers them theirs at the and
+    """.split()
+)
 
 
 def _in_sentence(sentence: str) -> LeftSignal:
@@ -63,9 +72,39 @@ def left_signal(text: str, company: Company) -> LeftSignal:
     return max(signals, key=RANK.__getitem__)
 
 
-def title_names_another_employer(title: str, name: str, role: str, company: Company) -> bool:
+def rest_names_another_employer(rest: str, role: str, url: str) -> bool:
+    """True when what follows a person's name in a title says something that is not their role, a
+    word such as "email", or the name of the website itself."""
+    host = (urlsplit(url).hostname or "").replace("-", "")
+    for part in _TITLE_PARTS.split(rest.casefold().replace(role.casefold(), " ")):
+        words = [word for word in re.findall(r"\w+", part) if word not in _PAGE_WORDS]
+        if words and "".join(words) not in host:
+            return True
+    return False
+
+
+def _another_beside_this_one(title: str, name: str, role: str, url: str, company: Company) -> bool:
+    """True for "Name - Other Company | This Company", in either order."""
+    host = (urlsplit(url).hostname or "").replace("-", "")
+    # The mark is a separator too, so "Other Company, This Company" is looked at in parts.
+    for part in _TITLE_PARTS.split(company.replace(title[len(name) :], " | ")):
+        words = {w for w in re.findall(r"\w+", part.casefold()) if w not in _PAGE_WORDS}
+        if not words or words & JOB_WORDS or role.casefold() in part.casefold():
+            continue
+        # "LinkedIn Canada" is the site too.
+        if not _STUDY.search(part) and not any(len(w) > 3 and w in host for w in words):
+            return True
+    return False
+
+
+def title_names_another_employer(
+    title: str, name: str, role: str, url: str, company: Company
+) -> bool:
     """True for a profile title such as "Name - Other Company | Site"."""
-    if company.is_named_in(title) or not title.startswith(name):
+    title = title.strip()
+    if not title.startswith(name):
         return False
+    if company.is_named_in(title):
+        return _another_beside_this_one(title, name, role, url, company)
     parts = re.split(r"\s+[-–—]\s+", title[len(name) :].partition(" | ")[0])[1:]
     return any(role.casefold() not in part.casefold() for part in parts)

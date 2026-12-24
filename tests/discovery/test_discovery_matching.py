@@ -64,6 +64,10 @@ def test_other_ways_to_write_the_same_company(company, written):
         ("Larkspur Imaging", "Larkspur Imaging Canada Dental"),
         ("Larkspur Imaging", "Larkspur Imaging Talent Partners"),
         ("Larkspur Imaging", "Larkspur Imaging People"),
+        ("Larkspur Imaging", "Larkspur Imaging Talent Acquisition Partners"),
+        ("Larkspur Imaging", "Larkspur Imaging Talent Acquisition & Staffing Partners"),
+        ("Larkspur Imaging", "Larkspur Imaging Human Resources Consulting"),
+        ("Larkspur Imaging", "Larkspur Imaging Technical Recruiters Inc"),
     ],
 )
 def test_a_different_company_is_still_not_this_one(company, written):
@@ -96,6 +100,11 @@ def test_a_word_is_left_out_only_when_the_domain_agrees(word):
         "Mara Quill | Larkspur Imaging Senior Recruiter",
         "Mara Quill | Larkspur Imaging Human Resources",
         "Mara Quill | Larkspur Imaging Technical Recruiter Contact Information",
+        "Mara Quill | Larkspur Imaging Talent Acquisition Partner",
+        "Mara Quill | Larkspur Imaging Senior Recruiter Mara Quill",
+        "Mara Quill | Larkspur Imaging Human Resources Manager",
+        "Mara Quill | Larkspur Imaging Human Resources Business Partner",
+        "Mara Quill | Larkspur Imaging Talent Acquisition Contact Information",
     ],
 )
 def test_a_job_may_follow_the_company_name(title):
@@ -179,6 +188,41 @@ def test_a_title_with_another_employer_is_never_suggested(title):
 
 
 @pytest.mark.privacy
+@pytest.mark.parametrize(
+    "cited", ["Recruiter. Larkspur Imaging", "Mara Quill, Recruiter at Larkspur Imaging"]
+)
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Mara Quill - Kestrel Labs | Larkspur Imaging",
+        "Mara Quill - Larkspur Imaging | Kestrel Labs",
+        "Mara Quill - Larkspur Imaging - Kestrel Labs | Directory",
+        "Mara Quill (Kestrel Labs) - Larkspur Imaging",
+        "Mara Quill - Kestrel Labs, Larkspur Imaging",
+    ],
+)
+def test_a_title_with_this_company_and_another_is_in_doubt(title, cited):
+    (person,) = find(cited, title=title)
+    assert person.left_signal == "unclear"
+    assert suggestable([person]) == []
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Mara Quill - Senior Recruiter - Larkspur Imaging | Directory",
+        "Mara Quill - Talent Partner at Larkspur Imaging | Directory Canada",
+        "Mara Quill (She/Her) - Larkspur Imaging | Directory",
+        "Mara Quill - Larkspur Imaging | Western University",
+        "Mara Quill - Larkspur Imaging",
+    ],
+)
+def test_other_words_in_a_title_are_not_taken_for_an_employer(title):
+    (person,) = find("Recruiter. Larkspur Imaging", title=title)
+    assert person.left_signal == "none"
+
+
+@pytest.mark.privacy
 @pytest.mark.parametrize("words", ["People also viewed", "Colleagues", "Similar profiles"])
 def test_a_list_of_other_people_on_their_page_is_not_about_them(words):
     title = "Mara Quill - Larkspur Imaging"
@@ -201,6 +245,38 @@ def test_a_list_of_other_people_on_their_page_is_not_about_them(words):
 )
 def test_a_colleague_the_model_did_not_mention_is_noticed(cited):
     assert find(cited, title="Mara Quill - Larkspur Imaging") == []
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize(
+    "cited",
+    [
+        "Shay Alder works at Larkspur Imaging",
+        "Shay Alder at Larkspur Imaging",
+        "Shay Alder, Larkspur Imaging",
+        "Shay Alder - Larkspur Imaging",
+        "Shay Alder posted about life at Larkspur Imaging",
+        "Larkspur Imaging: Shay Alder",
+        "Larkspur Imaging's Shay Alder",
+        "Shay Alder joined Larkspur Imaging. Recruiter.",
+        "Shay Alder at Larkspur Imaging. Recruiter.",
+    ],
+)
+def test_a_colleague_named_away_from_the_role_is_noticed(cited):
+    assert find(cited, title="Mara Quill - Recruiter | Directory") == []
+
+
+@pytest.mark.parametrize(
+    "cited",
+    [
+        "Experience: Larkspur Imaging · Education: Western University · Location: Toronto",
+        "Works at Larkspur Imaging. Greater Toronto Area",
+        "Recruiter, Capital Markets at Larkspur Imaging",
+        "Talent Acquisition at Larkspur Imaging",
+    ],
+)
+def test_a_quote_that_names_nobody_still_counts(cited):
+    assert len(find(cited, title="Mara Quill - Recruiter | Directory")) == 1
 
 
 @pytest.mark.parametrize(

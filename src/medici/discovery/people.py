@@ -7,13 +7,13 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-from urllib.parse import urlsplit
 
 from medici.contacts.models import Contact
 from medici.discovery.departure import (
     RANK,
     LeftSignal,
     left_signal,
+    rest_names_another_employer,
     title_names_another_employer,
 )
 from medici.discovery.evidence import Company, clean, is_usable
@@ -39,10 +39,6 @@ _ADDRESS = re.compile(r"\S@\S+\.\w")
 _ONE_PERSON = re.compile(
     r"\s*(?:$|[|(]|['’]s\b|,?\s*(?:e-?mail|phone|contact|profile)\b)|\s+[-–—]\s", re.IGNORECASE
 )
-_TITLE_PARTS = re.compile(r"\s+[-–—|]\s+|[()]")
-_PAGE_WORDS = frozenset(
-    "e email emails mail phone number numbers contact info information profile address s".split()
-)
 # Such a page may also quote other people.
 _OTHER_PEOPLE = re.compile(
     r"\b(?:also viewed|(?:similar|other) (?:people|profiles)|colleagues?|co-?workers?"
@@ -50,10 +46,16 @@ _OTHER_PEOPLE = re.compile(
     re.IGNORECASE,
 )
 _NAME_LIKE = r"[^\W\d_a-z][\w'’-]+(?:\s+[^\W\d_a-z]\.?)?\s+[^\W\d_a-z][\w'’-]+"
-_NAME_BEFORE = re.compile(
-    rf"({_NAME_LIKE})\s*(?:[,|:(–—-]|\bis\b)?\s*(?:(?:an?|the|our)\s+)?$"
-)
+_NAME_BEFORE = re.compile(rf"({_NAME_LIKE})\s*(?:[,|:(–—-]|\bis\b)?\s*(?:(?:an?|the|our)\s+)?$")
 _NAME_AFTER = re.compile(rf"\s*(?::|\b(?:is|named|called)\b)?\s*({_NAME_LIKE})")
+_HERE = "\ue000"  # stands for the company
+_NAME_BEFORE_HERE = re.compile(
+    rf"(?<![\w'’-])(?=({_NAME_LIKE})\s*[,|:(@–—-]?\s*(?:(?:at|of|from|with)\s+)?{_HERE})"
+)
+_NAME_AFTER_HERE = re.compile(rf"{_HERE}(?:['’]s|\s*:)\s*({_NAME_LIKE})")
+_NAME_AND_VERB = re.compile(
+    rf"(?<![\w'’-])(?=({_NAME_LIKE})\s+(?!(?:as|its|plus|across)\b)[a-z]+(?:s|ed)\b)"
+)
 # Why a proposed person is not suggested, in the order they are logged. Counted, never named.
 _REASONS = (
     "may_have_left",
@@ -147,24 +149,20 @@ def _role(role: str, citation: Citation) -> str | None:
 
 
 def _names_a_colleague(role: str, cited: str, company: Company) -> bool:
-    """True when what looks like a person's name stands right beside the role in the quote."""
-    match = re.search(re.escape(role), " ".join(cited.split()), re.IGNORECASE)
-    if not match:
-        return False
-    before, after = match.string[: match.start()], match.string[match.end() :]
-    beside = (_NAME_BEFORE.search(before), _NAME_AFTER.match(after))
-    return any(found and _is_full_name(found[1], company) for found in beside)
-
-
-def _may_name_another_employer(rest: str, role: str, citation: Citation) -> bool:
-    """True when a title that does not name the company says something after the person's name
-    that is not their role, a word such as "email", or the name of the website itself."""
-    host = (urlsplit(citation.url).hostname or "").replace("-", "")
-    for part in _TITLE_PARTS.split(rest.casefold().replace(role.casefold(), " ")):
-        words = [word for word in re.findall(r"\w+", part) if word not in _PAGE_WORDS]
-        if words and "".join(words) not in host:
-            return True
-    return False
+    """True when what looks like a person's name stands right beside the role or the company in the
+    quote, or does something: "Shay Alder works at"."""
+    text = " ".join(cited.split())
+    beside = [found[1] for found in _NAME_AND_VERB.finditer(text)]
+    if match := re.search(re.escape(role), text, re.IGNORECASE):
+        before, after = text[: match.start()], text[match.end() :]
+        beside += [f[1] for f in (_NAME_BEFORE.search(before), _NAME_AFTER.match(after)) if f]
+    marked = company.replace(text, _HERE)
+    for found in (*_NAME_BEFORE_HERE.finditer(marked), *_NAME_AFTER_HERE.finditer(marked)):
+        # After the role in the same sentence it is a department: "Recruiter, Capital Markets at".
+        sentence = re.split(r"[.;!?|]\s", marked[: found.start(1)])[-1]
+        if role.casefold() not in sentence.casefold():
+            beside.append(found[1])
+    return any(_is_full_name(name, company) for name in beside)
 
 
 def _is_their_page(
@@ -177,8 +175,8 @@ def _is_their_page(
         return False
     if _ADDRESS.search(title) or _OTHER_PEOPLE.search(cited):
         return False
-    if not company.is_named_in(title) and _may_name_another_employer(
-        title[len(name) :], role, citation
+    if not company.is_named_in(title) and rest_names_another_employer(
+        title[len(name) :], role, citation.url
     ):
         return False
     return not any(_find(other, f"{title}\n{cited}") for other in others)
@@ -216,7 +214,7 @@ def _person(
         return _REASONS[furthest]
 
     signals = [left_signal(t, company) for c in naming for t in (c.cited_text, c.title)]
-    if any(title_names_another_employer(c.title, name, role_text, company) for c in naming):
+    if any(title_names_another_employer(c.title, name, role_text, c.url, company) for c in naming):
         signals.append("unclear")
     signal = max(signals, key=RANK.__getitem__)
     # The model's opinion can add doubt. It cannot remove any.
