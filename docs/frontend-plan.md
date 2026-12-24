@@ -142,12 +142,12 @@ suggestion whose words are not in what you pasted. Text only: reading a PDF need
 | Issue | Builder | Work | Done when |
 |---|---|---|---|
 | **E15-1** Frame | Claude | Fix scrolling. Give the role list and the profile their own style files. Add the entry points the others fill in | A browser check scrolls from the list, page, margin and top bar at 1440, 1024 and 375 px |
-| **E15-2** Role list | Cursor | "Show more", shorter rows, phone tabs | 300 roles draw 15 rows; search covers all 300; works by keyboard and screen reader |
+| **E15-2** Role list | Claude | "Show more", shorter rows, phone tabs | 300 roles draw 15 rows; search covers all 300; works by keyboard and screen reader |
 | **E15-3** Logos | Claude | Look up, check and serve logos | Only real images under a size limit are served; any failure shows letters; the browser contacts nobody else |
 | **E15-4** Key store | Claude | Store, test, create and remove keys; everything that needs a key reads it here | Tests prove no answer, log, error or download holds a key |
 | **E15-5** Profile data | Claude | New fields, resume rules for them, save by section, preferences, what is missing | Old facts load unchanged; an award you did not enter is refused in a resume |
-| **E15-6** Profile screens | Cursor | Overview, About you, Education, Experience, Projects, Skills | Every section saves alone, warns before losing changes, and works at 375 px |
-| **E15-7** Settings screens | Cursor | Preferences, Keys, Your data | Every key state is shown; a key never stays in the page after saving |
+| **E15-6** Profile screens | Claude | Overview, About you, Education, Experience, Projects, Skills | Every section saves alone, warns before losing changes, and works at 375 px |
+| **E15-7** Settings screens | Claude | Preferences, Keys, Your data | Every key state is shown; a key never stays in the page after saving |
 | **E15-8** Download, delete, preview | Claude | The three actions behind the screens | Delete everything keeps opt-outs; the preview uses no model |
 | **E15-9** Fill from a resume | Claude | Paste, review, tick, save | Contact details never reach the model; words not in the paste are refused |
 | **E15-10** Join and check | Claude | Connect the parts, whole-app browser test, privacy page and guides | Add a key in the page, then research a role without restarting |
@@ -163,7 +163,7 @@ Step 1        Step 2: six at once, no shared files     Step 3, in order         
               Claude: E15-3 Logos
                       E15-4 Key store                  E15-8 Download, delete
 E15-1 Frame ->        E15-5 Profile data         ->    E15-9 Fill from a    ->   E15-10 Join
-              Cursor: E15-2 Role list                        resume               and check
+                      E15-2 Role list                        resume               and check
                       E15-6 Profile screens
                       E15-7 Settings screens
 ```
@@ -202,5 +202,26 @@ GET    /api/data/export           a JSON file
 POST   /api/data/delete           {"what": "facts" | "everything"}  ->  {"deleted": true}
 POST   /api/profile/suggest       {"text": "..."}  ->  {"suggestions": [{"section", "value", "from"}]}
 ```
+
+**The profile's shapes.** Every key is always present in an answer: `""`, `[]` or `false` when empty.
+
+```
+about        {"name", "email", "phone", "city": text, "links": [text]}
+education    [{"name", "degree", "location", "start", "end": text, "expected": true|false,
+               "awards": [text], "courses": [text]}]
+experience   [{"name", "title", "location", "start", "end": text, "current": true|false,
+               "kind": "" | "internship" | "co-op" | "job" | "volunteer", "bullets": [text]}]
+projects     [{"name", "start", "end", "link": text, "tools": [text], "bullets": [text]}]
+skills       {"languages", "frameworks", "tools", "other", "certificates", "spoken": [text]}
+preferences  {"places": [text], "remote": "any" | "remote" | "on_site", "show_words": [text],
+              "hide_words": [text], "sign_off": text, "theme": "light" | "dark" | "system"}
+```
+
+- `{section}` is one of these six names. A refused value answers 422 `invalid`, with `fields` keyed by
+  path: `about.email`, `education.0.name`, `skills.languages`. `ready[].missing[].field` uses the same
+  paths without the section: `email`, `0.degree`. An empty list is missing as `""`.
+- The order of a list is the order on the resume. `current` true means `end` is empty.
+- Tools saved before groups existed load as `other`.
+- `version` is one whole number for everything in the answer, and any save raises it.
 
 `GET` and `PUT /api/facts` stay until E15-10, so the current page keeps working meanwhile.
