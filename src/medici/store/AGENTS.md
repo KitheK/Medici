@@ -22,8 +22,8 @@ Persist contacts with retention built in. SQLite first, Postgres at E8-1.
 - `postgres.py`: `connect()` opens Postgres from the `MEDICI_DATABASE_URL` secret, and refuses a
   server off this computer without `sslmode=verify-full`. The driver is the optional extra
   `medici[postgres]`; nothing else in the app may need it.
-- E8-1: Postgres migration in `migrations/`, secrets from a vault, encryption on. What is built,
-  and what waits for hosting, is in `docs/security-review.md`.
+- E8-1: Postgres migrations in `migrations/`, and an encrypted, verified connection. The vault and
+  encryption at rest belong to E13-2 (hosting). See `docs/security-review.md`.
 
 ## Rules for this area
 

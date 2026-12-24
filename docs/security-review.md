@@ -177,8 +177,9 @@ The owner asked for these five to be used as working choices, to confirm when re
    `postgres.connect`. At rest, the managed database's own encryption. No column encryption.
 5. **Porting the callers.** The nine `sqlite3` modules outside the store move in E14-7, not here.
 
-What waits for hosting (E13-2): the store that holds the secrets, the managed database whose
-encryption at rest is relied on, and setting `MEDICI_DATABASE_URL` there. Until E14-7 the
+The owner moved two requirements to hosting (E13-2) on 2026-12-24: keeping every secret in a vault,
+and encrypting the database at rest. E13-2 also sets `MEDICI_DATABASE_URL`. The launch check (E8-3)
+depends on E13-2, so all of it comes before launch. Until E14-7 the
 running app still uses SQLite; `postgres.connect` and the Postgres migrations are ready for it.
 
 ## What this unblocks

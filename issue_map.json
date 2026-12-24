@@ -1158,8 +1158,8 @@
         "Migration passes on SQLite and on Postgres",
         "A connection to a database on another computer is refused unless it is encrypted and the server is verified; the opt-out key and the database address come from a variable or a mounted file, with no default"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Secrets in a vault and encryption at rest moved to E13-2 (owner decision, 2026-12-24): both need hosting, and E13-2 depends on this issue."
     },
     {
