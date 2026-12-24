@@ -70,6 +70,17 @@ def test_errors_never_show_the_address_or_its_password():
     assert PASSWORD not in str(caught.value) and "db.example.test" not in str(caught.value)
 
 
+def test_a_failed_connection_does_not_show_what_the_driver_said():
+    class RefusingDriver:
+        def connect(self, url):
+            raise OSError(f"could not connect to {url}")  # a driver can repeat the address
+
+    with pytest.raises(postgres.DatabaseUnavailableError, match="OSError") as caught:
+        postgres.connect(REMOTE + "?sslmode=verify-full", driver=RefusingDriver())
+    assert PASSWORD not in str(caught.value) and "db.example.test" not in str(caught.value)
+    assert caught.value.__cause__ is None and caught.value.__context__ is None
+
+
 def test_an_insecure_address_is_never_opened():
     driver = FakeDriver()
     with pytest.raises(postgres.InsecureDatabaseError):

@@ -25,6 +25,10 @@ class InsecureDatabaseError(ValueError):
     """The address would reach a remote server without a verified, encrypted connection."""
 
 
+class DatabaseUnavailableError(RuntimeError):
+    """The connection failed. The message never holds the address or what the driver said."""
+
+
 def check_url(url: str) -> None:
     """Raise unless ``url`` is a Postgres URL that is local or asks for ``verify-full``.
 
@@ -51,7 +55,12 @@ def connect(url: str | None = None, *, driver: Any = None) -> Any:
     address = url if url is not None else read_secret(DATABASE_URL_ENV).decode("utf-8")
     check_url(address)
     module = driver if driver is not None else _driver()
-    return module.connect(address)
+    try:
+        return module.connect(address)
+    except Exception as error:  # the driver's message can repeat the address and its password
+        kind = type(error).__name__
+    # Raised out here, so the driver's error is not attached to this one either.
+    raise DatabaseUnavailableError(f"could not connect to the database ({kind})")
 
 
 def _driver() -> Any:

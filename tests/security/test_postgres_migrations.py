@@ -43,7 +43,7 @@ def pg():
         _unavailable(f"{URL_ENV} is not set")
     try:
         conn = postgres.connect(url, driver=psycopg)
-    except psycopg.OperationalError:
+    except postgres.DatabaseUnavailableError:
         _unavailable("the Postgres server cannot be reached")
     schema = "medici_test_" + secrets.token_hex(4)
     with conn.cursor() as cur:

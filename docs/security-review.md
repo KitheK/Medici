@@ -117,13 +117,15 @@ Connections to Postgres (`src/medici/store/postgres.py`):
   which means an encrypted connection and a certificate checked against the host name.
   `require`, `verify-ca`, a later `sslmode` that weakens an earlier one, an extra remote host,
   `host=` or `hostaddr=` pointing elsewhere, an empty host (which would fall back to `PGHOST`) and
-  `service=` are all refused before anything is opened. Errors never show the address. The driver,
+  `service=` are all refused before anything is opened. Errors never show the address: when a connection fails, the
+  driver's own message is dropped and only the kind of error is named. The driver,
   psycopg 3, is the optional extra `medici[postgres]`: the local app still has no dependencies.
   - `tests/security/test_postgres_connection.py::test_local_or_verified_addresses_are_accepted`
   - `tests/security/test_postgres_connection.py::test_a_remote_server_needs_verify_full`
   - `tests/security/test_postgres_connection.py::test_a_service_entry_is_refused`
   - `tests/security/test_postgres_connection.py::test_only_postgres_addresses_are_accepted`
   - `tests/security/test_postgres_connection.py::test_errors_never_show_the_address_or_its_password`
+  - `tests/security/test_postgres_connection.py::test_a_failed_connection_does_not_show_what_the_driver_said`
   - `tests/security/test_postgres_connection.py::test_an_insecure_address_is_never_opened`
   - `tests/security/test_postgres_connection.py::test_the_address_comes_from_the_secret`
   - `tests/security/test_postgres_connection.py::test_there_is_no_default_address`
@@ -182,7 +184,7 @@ running app still uses SQLite; `postgres.connect` and the Postgres migrations ar
 ## What this unblocks
 
 - **E13-1 (accounts).** `owner_id` is already on every contact, and the migrations give a place
-  to add a `users` table: write `0002_accounts.*.sql`. Password hashing can use the standard
+  to add a `users` table: write `0003_accounts.*.sql`. Password hashing can use the standard
   library's `hashlib.scrypt`.
 - **E13-2 (hosting).** Secrets come from `NAME` or `NAME_FILE`, so any host's secret store works.
   The database address is the secret `MEDICI_DATABASE_URL`, with `sslmode=verify-full`. A fresh
