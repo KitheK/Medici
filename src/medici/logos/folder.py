@@ -84,3 +84,14 @@ class Folder:
         for path in self._directory.iterdir():
             if _OURS.fullmatch(path.name) and path.name not in names:
                 path.unlink(missing_ok=True)
+
+    def clear(self) -> int:
+        """Delete every logo, and anything half written. Returns how many could not be deleted."""
+        left = 0
+        for path in self._directory.iterdir() if self.exists() else ():
+            if _OURS.fullmatch(path.name):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:  # one file in use must not keep the others
+                    left += 1
+        return left

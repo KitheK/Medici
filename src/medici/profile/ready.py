@@ -21,17 +21,27 @@ def ready(facts: UserFacts | None, keys: Mapping[str, str]) -> list[dict[str, An
     facts = facts or UserFacts((), (), ())
     contact = facts.contact or ContactFact(name="")
     anthropic, opt_outs = _key("anthropic", keys), _key("opt_outs", keys)
-    name = [] if contact.name else [_need("about", "name", "Enter your name")]
+    email = [*anthropic, *_name(contact), *_background(facts), *_work(facts)]
+    return [
+        {"for": "people", "missing": [*anthropic, *opt_outs]},
+        {"for": "emails", "missing": email},
+        {"for": "resume", "missing": resume_needs(facts)},
+    ]
+
+
+def resume_needs(facts: UserFacts | None) -> list[Need]:
+    facts = facts or UserFacts((), (), ())
+    contact = facts.contact or ContactFact(name="")
     reach = (
         []
         if contact.email or contact.phone
         else [_need("about", "email", "Enter an email or a phone number")]
     )
-    return [
-        {"for": "people", "missing": [*anthropic, *opt_outs]},
-        {"for": "emails", "missing": [*anthropic, *name, *_background(facts), *_work(facts)]},
-        {"for": "resume", "missing": [*name, *reach, *_school(facts), *_points(facts)]},
-    ]
+    return [*_name(contact), *reach, *_school(facts), *_points(facts)]
+
+
+def _name(contact: ContactFact) -> list[Need]:
+    return [] if contact.name else [_need("about", "name", "Enter your name")]
 
 
 def _need(section: str, field: str, message: str) -> Need:

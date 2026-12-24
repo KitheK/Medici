@@ -79,6 +79,28 @@ test("the download warns first that it holds other people's details", async () =
   assert.match(text(root), /keep it somewhere private/);
 });
 
+test("it says that deleting facts keeps preferences", async () => {
+  await open();
+  assert.match(text(root), /Your preferences, drafts, saved people and keys stay/);
+});
+
+test("a key set in the terminal is said not to be counted, or deleted here", async () => {
+  await open();
+  assert.match(text(root), /set in the terminal is not counted/);
+  assert.match(text(root), /set in the terminal is not Medici's to delete/);
+});
+
+test("when only part could be deleted it says what is left and counts again", async () => {
+  const left = new Problem("Medici could not delete the Anthropic key.", { code: "partly_deleted" });
+  const { calls } = await open({ deleteData: left });
+  await type(field(root, "Type DELETE"), "DELETE");
+  await click(root, "Delete everything");
+  assert.match(text(root), /could not delete the Anthropic key\. The marks in this browser are still here/);
+  assert.deepEqual(calls.at(-1), ["dataSummary"]);
+  assert.equal(local.held.size, 5);
+  assert.equal(reloads, 0);
+});
+
 test("deleting facts asks first and leaves this browser's marks", async () => {
   const { calls } = await open({ deleteData: { deleted: true } });
   await click(root, "Delete my facts");

@@ -56,6 +56,14 @@ def stored(name: str) -> str | None:
     return _store().read(name)
 
 
+def is_kept(name: str) -> bool:
+    """Whether a file here holds this key, whatever the terminal says."""
+    try:
+        return _store().has(name)
+    except KeyStoreError:
+        return False
+
+
 def in_terminal(name: str) -> bool:
     return any(os.environ.get(variable, "").strip() for variable in _VARIABLES[name])
 
