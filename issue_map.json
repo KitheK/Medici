@@ -2548,8 +2548,8 @@
         "The preview PDF is built from the user's facts with no model call",
         "Delete everything also empties the logo folder; Delete my facts leaves preferences alone, and the page says so (tested)"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
     {
@@ -2589,8 +2589,8 @@
         "A suggestion with words that are not in the pasted text is refused",
         "Nothing is saved until the user ticks it"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Text only: reading a PDF needs a new dependency. Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
     {
@@ -2638,8 +2638,8 @@
         "Use my preferences filters the role list, and one click shows all roles again; the saved theme applies when Medici opens",
         "The demo has a working profile and never reads or changes real keys (tested, privacy)"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     }
   ]
