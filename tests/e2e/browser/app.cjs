@@ -130,8 +130,9 @@ async function keyThenResearch(browser) {
   await page.evaluate(() => (window.sameVisit = true));
   await page.locator(".jobs li a").first().click();
   await page.getByRole("button", { name: "Find contacts" }).click();
-  await page.locator(".notice.problem").waitFor();
-  seen.withoutKeys = await page.locator(".notice.problem").first().innerText();
+  const refused = page.locator(".notice.problem").filter({ hasText: "Anthropic key" });
+  await refused.waitFor();
+  seen.withoutKeys = await refused.innerText();
   // The browser notes the refusal itself. Anything else noted so far is a problem.
   seen.problems = seen.problems.filter((text) => !/status of 503/.test(text));
   await page.getByRole("link", { name: "Open Keys" }).click();

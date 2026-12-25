@@ -104,6 +104,8 @@ def app(tmp_path, monkeypatch):
         return ANSWER
 
     monkeypatch.setattr("medici.discovery.search.default_post_json", anthropic)
+    # The resume's PDF is made up too, so the test is the same with and without LaTeX.
+    monkeypatch.setattr("medici.resume.edit.edit.compile_pdf", lambda _tex: b"%PDF-1.4 invented")
     stages = replace(load_stages(tmp_path / "medici.db"), refresh=None)
     now = datetime.now(UTC)
     rows = [
