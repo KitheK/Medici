@@ -208,7 +208,7 @@ def choose_people(
     ``contacts`` come from the company's own site and ``search_contacts`` from web search. Someone
     whose only match comes from search is never "high" confidence. A match on the company's site
     is used in preference to a search result for the same person. ``doubted`` are the search
-    contacts who may no longer work there: their confidence is always "low".
+    contacts the model was unsure still work there: their confidence is always "low".
     """
     suppressed = {_fold(c.name) for c in (*contacts, *search_contacts) if is_suppressed(c)}
 

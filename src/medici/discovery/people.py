@@ -17,7 +17,7 @@ from medici.discovery.departure import (
     title_names_another_employer,
 )
 from medici.discovery.evidence import Company, clean, is_usable
-from medici.discovery.search import Citation, SearchClient
+from medici.discovery.search import Citation, SearchAnswer, SearchClient
 from medici.posting.models import Posting
 
 logger = logging.getLogger(__name__)
@@ -243,17 +243,20 @@ def _person(
     )
 
 
-def _titles(results: Iterable[tuple[str, str]], names: Iterable[str]) -> list[Citation]:
-    """The pages found that are about one of these people by their title: "Name - Role - Company".
+def _titles(answer: SearchAnswer, names: set[str]) -> list[Citation]:
+    """Pages found but not quoted, about one of these people by title: "Name - Role - Company".
 
     The model often quotes another page, or none. The title is the search engine's text, not the
-    model's, so it is held to the same checks as a quote.
+    model's, so it is held to the same checks as a quote. A quoted page is judged by its quote.
     """
+    quoted = {citation.url for citation in answer.citations}
     return [
         citation
-        for url, title in results
+        for url, title in answer.results
+        if url not in quoted
         for name in names
         if title.strip().startswith(name) and _ONE_PERSON.match(title.strip(), len(name))
+        if not any(_find(other, title) for other in names - {name})
         if is_usable(citation := Citation(url, title, title.strip()))
     ]
 
@@ -267,7 +270,7 @@ def find_people(posting: Posting, client: SearchClient) -> list[FoundPerson]:
     citations = [c for c in answer.citations if is_usable(c)]
     lines = list(_lines(answer.text))
     names = {name for name, _, _ in lines if _is_full_name(name, company)}
-    citations += _titles(answer.results, names)
+    citations += _titles(answer, names)
     found: dict[str, FoundPerson] = {}
     counts: Counter[str] = Counter()
     for name, role, status in lines:

@@ -131,3 +131,26 @@ def test_the_model_is_told_what_unsure_means():
     client = FakeSearchClient(answer("NOBODY"))
     find_people(POSTING, client)
     assert "UNSURE only when" in client.calls[0][0]
+
+
+def test_a_page_that_was_quoted_keeps_its_quote():
+    title = "Mara Quill - Recruiter - Larkspur Imaging | Profiles"
+    page = (URL, title, "Recruiter at Larkspur Imaging. Vancouver")
+    reply = replace(answer(line(), page), results=((URL, title),))
+    (person,) = find_people(POSTING, FakeSearchClient(reply))
+    assert person.contact.excerpt == f"{title}\n{page[2]}"
+
+
+def test_a_quoted_page_about_someone_else_is_not_saved_by_its_title():
+    title = "Mara Quill - Recruiter - Larkspur Imaging | Profiles"
+    text = f"{line()}\n{line(name='Oren Tansley')}"
+    page = (URL, title, "Oren Tansley, Recruiter at Larkspur Imaging")
+    reply = replace(answer(text, page), results=((URL, title),))
+    found = find_people(POSTING, FakeSearchClient(reply))
+    assert [p.contact.name for p in found] == ["Oren Tansley"]
+
+
+def test_a_title_that_also_names_someone_else_proposed_is_not_used():
+    text = f"{line()}\n{line(name='Oren Tansley', role='Developer')}"
+    title = "Mara Quill - Recruiter - Larkspur Imaging - with Oren Tansley"
+    assert with_titles(text, title) == []
