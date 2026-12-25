@@ -2904,7 +2904,7 @@
         "A role card says how many days are left in words",
         "The hover on a role card can be seen in dark"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Workstream L, frontend polish (docs/workstreams.md). Covers #216, #218, #219, #227, #228, #234, #235."
     }

@@ -371,6 +371,7 @@ main {
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 0.6rem;
 }
 
@@ -1512,7 +1513,8 @@ blockquote::after {
   gap: clamp(0.75rem, 1.5vw, 1rem);
   align-items: start;
 }
-.board.board-columns {
+/* The shell is the container: a query cannot style its own element. */
+.board-shell {
   container-type: inline-size;
   container-name: board;
 }

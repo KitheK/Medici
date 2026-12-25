@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
 import { createMarks } from "../../src/app/marks.js";
-import { mountListings } from "../../src/listings/listings.js";
+import { mountListings, spotlightListingCard } from "../../src/listings/listings.js";
 import { mountPaste } from "../../src/listings/paste.js";
 import { fakeApi, listing, NOW, Problem, refresh } from "../support/data.js";
 import { all, button, click, field, fire, installDom, settle, text, type } from "../support/dom.js";
@@ -449,7 +449,7 @@ test("the number of contacts on a row can change without loading the list again"
   const link = button(root, "Data engineering intern");
   handle.setContacts(1, 2);
   assert.match(rows()[0], /2 contacts/);
-  assert.equal(button(root, "Data engineering intern"), link, "the row stays, with its focus");
+  assert.ok(button(root, "Data engineering intern") === link, "the row stays, with its focus");
   handle.setContacts(1, 0);
   assert.doesNotMatch(rows()[0], /contact/);
 });
@@ -463,4 +463,28 @@ test("the page hears when the marks of roles that have gone are forgotten", asyn
   mount(api, { marks, onForgotten: () => heard.push(marks.onBoard()) });
   await settle();
   assert.deepEqual(heard, [1]);
+});
+
+test("a job that was added opens without a question; a half-filled form still asks", async () => {
+  const { api } = fakeApi({ addListing: { listing: listing({ id: 7 }) } });
+  const asked = [];
+  const screen = mountPaste(root, { api, go: (hash) => asked.push([hash, screen.unsaved()]) });
+  type(field(root, "Company"), "Oakmoss Labs");
+  assert.equal(screen.unsaved(), true);
+  await click(root, "Add this job");
+  assert.deepEqual(asked, [["#/listing/7", false]]);
+});
+
+test("a job that could not be added keeps the form, which still asks", async () => {
+  const { api } = fakeApi({ addListing: new Problem("Enter a link.", { fields: { url: "Enter a link" } }) });
+  const screen = mountPaste(root, { api, go: () => assert.fail("nothing was added") });
+  type(field(root, "Company"), "Oakmoss Labs");
+  await click(root, "Add this job");
+  assert.equal(screen.unsaved(), true);
+});
+
+test("a card on the home page says how long the role stays, once to a screen reader", () => {
+  const card = spotlightListingCard(listing(), NOW, { marks: createMarks(null), onMark() {} });
+  assert.match(text(card), /13 days left/);
+  assert.equal(all(card, (el) => /13 days left/.test(el.getAttribute?.("aria-label") ?? "")).length, 0);
 });

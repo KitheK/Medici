@@ -214,6 +214,10 @@ def _about(check: _Check, value: Any, facts: UserFacts) -> UserFacts:
     )
     links = [check.link(link, "links") for link in check.items(data["links"], "links")]
     links = [link for link in links if link]
+    # One saved before this rule may stay, or nothing else here could be changed.
+    kept = facts.contact.links if facts.contact else ()
+    if any(not link.lower().startswith("https://") and link not in kept for link in links):
+        check.refuse("links", "Each link must start with https://")
     if len(links) > MAX_CONTACT_LINKS:
         check.refuse("links", f"Up to {MAX_CONTACT_LINKS} links")
     if not name and (email or phone or links):

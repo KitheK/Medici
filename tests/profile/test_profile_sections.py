@@ -100,3 +100,7 @@ def test_a_city_alone_needs_no_name():
     assert (facts.contact.name, facts.contact.city) == ("", "Marrowgate")
     facts, _ = with_section("about", {**blank, "city": ""}, None, {})
     assert facts.contact is None
+
+def test_a_new_link_in_about_you_must_be_https():
+    fields = refused("about", edited("about", links=["http://example.test/wren"]))
+    assert fields == {"about.links": "Each link must start with https://"}

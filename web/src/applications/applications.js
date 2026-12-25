@@ -46,7 +46,9 @@ function untrack(id, marks) {
   marks.setStage(id, null);
 }
 
-function card(listing, marks, redraw) {
+const NAMES = { "": "Saved", ...Object.fromEntries(STAGES) };
+
+function card(listing, marks, moved, selects) {
   const urgent = listing.days_left <= 3;
   const select = h(
     "select",
@@ -56,9 +58,13 @@ function card(listing, marks, redraw) {
   );
   select.value = marks.stageOf(listing.id) ?? "";
   select.addEventListener("change", () => {
-    marks.setStage(listing.id, select.value || null);
-    redraw();
+    const stage = select.value;
+    marks.setStage(listing.id, stage || null);
+    // With no stage and no Save mark the role is on the board no more.
+    const gone = !stage && !marks.has("saved", listing.id);
+    moved(listing.id, gone ? `${listing.title} is off the board.` : `${listing.title} is now in ${NAMES[stage]}.`);
   });
+  selects.set(listing.id, select);
   const daysRow = h(
     "p",
     {
@@ -100,7 +106,7 @@ function card(listing, marks, redraw) {
           class: "quiet small with-icon",
           onclick: () => {
             untrack(listing.id, marks);
-            redraw();
+            moved(listing.id, `${listing.title} is off the board.`);
           },
         },
         icon("remove"),
@@ -130,7 +136,9 @@ export function mountApplications(element, { api, marks = createMarks(), onChang
   let alive = true;
   let listings = [];
   let filter = "all";
+  let selects = new Map(); // each role's stage picker, as drawn now
   const board = h("div", { class: "board board-columns" });
+  const said = h("p", { class: "status", role: "status" });
   const summary = h("p", { class: "lead" });
   const entries = [["all", "All stages"], ...COLUMNS.map(([key, name]) => [key, name])];
   const filterSelect = h(
@@ -187,6 +195,7 @@ export function mountApplications(element, { api, marks = createMarks(), onChang
       return;
     }
 
+    selects = new Map();
     board.replaceChildren(
       ...visible.map(([key, name]) => {
         const ids = groups[key];
@@ -202,15 +211,18 @@ export function mountApplications(element, { api, marks = createMarks(), onChang
             h("span", { class: tagClass }, icon("info"), `${count} ${count === 1 ? "role" : "roles"}`),
           ),
           count
-            ? h("ul", { class: "app-cards" }, ...ids.map((id) => card(live.get(id), marks, redraw)))
+            ? h("ul", { class: "app-cards" }, ...ids.map((id) => card(live.get(id), marks, moved, selects)))
             : emptyColumn(key),
         );
       }),
     );
   }
 
-  function redraw() {
+  /** The board is drawn again, so the focus goes to the same role's picker, or to the filter. */
+  function moved(id, message) {
     draw();
+    said.textContent = message;
+    (selects.get(id) ?? filterSelect).focus();
     onChange?.();
   }
 
@@ -221,6 +233,7 @@ export function mountApplications(element, { api, marks = createMarks(), onChang
       if (!alive) return;
       listings = data.listings;
       marks.keepOnly(listings.map((listing) => listing.id));
+      onChange?.();
     } catch (error) {
       if (alive) element.replaceChildren(failed(error.message, load));
       return;
@@ -238,7 +251,8 @@ export function mountApplications(element, { api, marks = createMarks(), onChang
         ),
       ),
       filtersEl,
-      board,
+      said,
+      h("div", { class: "board-shell" }, board),
       h(
         "p",
         { class: "hint with-icon" },

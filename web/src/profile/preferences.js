@@ -141,6 +141,8 @@ export function mount(
     const value = Object.fromEntries(
       Object.entries(fields).map(([name, { input, read }]) => [name, read(input.value)]),
     );
+    // What the button at the top chose is for this browser. It is not saved with the rest.
+    if (!themeChosen) value.theme = savedTheme;
     const profile = await api.saveProfile("preferences", version, value);
     if (theme) useTheme(theme, "preferences");
     if (!open) return;
@@ -229,7 +231,10 @@ export function mount(
     }
   }
 
-  const stopWatching = followTheme(showTheme);
+  const stopWatching = followTheme(() => {
+    themeChosen = false; // The button was pressed last, so it wins.
+    showTheme();
+  });
   load();
   return {
     unsaved,
