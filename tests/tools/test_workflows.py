@@ -42,6 +42,10 @@ def test_ci_has_every_test_layer_and_one_required_aggregate():
     ci = load("ci.yml")
     assert {"lint-unit", "web", "integration", "e2e", "scope", "ci"} <= set(ci["jobs"])
     assert set(ci["jobs"]["ci"]["needs"]) == {"lint-unit", "web", "integration", "e2e", "scope"}
+    # The browser test must run there, not skip: a skip looks like a pass.
+    e2e = yaml.safe_dump(ci["jobs"]["e2e"])
+    assert "make install-browser" in e2e
+    assert ci["jobs"]["e2e"]["env"]["MEDICI_REQUIRE_BROWSER"] == "1"
     text = (WF / "ci.yml").read_text()
     for target in ("test-unit", "test-integration", "test-e2e", "test-web", "privacy"):
         assert f"make {target}" in text
