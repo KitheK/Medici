@@ -273,12 +273,23 @@ def _people(listing: Listing) -> list[Person]:
     if listing.raw.company == "Mosswood Learning":
         return []  # so the demo also shows a search that finds nobody
     domain = listing.raw.company_domain or "company.example.test"
+    team_idx = (listing.id - 1) % len(_TEAMS)
     out = []
-    for place, (name, role) in enumerate(_TEAMS[listing.id % len(_TEAMS)]):
+    for place, (name, role) in enumerate(_TEAMS[team_idx]):
         first, last = name.lower().split(" ", 1)
         on_site = place != 2
         source = f"https://{domain}/team" if on_site else "https://directory.example.test/people"
-        excerpt = f"{name}, {role}, {listing.raw.company}"
+        if on_site:
+            excerpt = (
+                f'"{name}, {role} at {listing.raw.company}. '
+                'Contact for internships and co-op hiring."'
+            )
+        else:
+            excerpt = (
+                f'"{name} — {role}" listed for {listing.raw.company} in a public talent directory. '
+                "Medici could not confirm this on the company site."
+            )
+        excerpt = excerpt[:150]
         person = Person(
             id=None,
             name=name,

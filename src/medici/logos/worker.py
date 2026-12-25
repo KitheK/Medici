@@ -135,6 +135,8 @@ class Logos:
         company = self._company_of(listing_id)
         if not key or company is None or file_name(company) != name or not self._may_ask(name, key):
             return
+        if self._folder.read(name) is not None:  # saved while the page was asking: paid for once
+            return
         try:
             image = self._source.find(
                 clean_name(company),

@@ -948,8 +948,19 @@ summary {
 .evidence {
   display: grid;
   gap: 0.6rem;
-  margin-top: 0.9rem;
+  margin-top: 0.75rem;
   font-size: 0.9375rem;
+}
+.evidence .proof-label {
+  margin: 0;
+}
+.people-intro {
+  max-width: 42rem;
+  margin: 0.15rem 0 0;
+  font-size: 0.9375rem;
+}
+.caution-line {
+  max-width: 68ch;
 }
 .evidence p {
   max-width: 68ch;

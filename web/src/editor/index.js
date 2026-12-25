@@ -23,6 +23,7 @@ export function mountEditor(
     listingId,
     personId,
     api,
+    contactsSearched = () => false,
     delay = 700,
     copy = (text) => navigator.clipboard.writeText(text),
     createUrl = (blob) => URL.createObjectURL(blob),
@@ -53,6 +54,7 @@ export function mountEditor(
       people: data.people,
       draft: data.drafts.email,
       copy,
+      contactsSearched: contactsSearched(),
     });
     const resume = resumeEditor({ ...common, draft: data.drafts.resume, createUrl, revokeUrl });
     parts = [email, resume];

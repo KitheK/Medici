@@ -101,14 +101,21 @@
   align-items: start;
   grid-template-columns: minmax(0, 1fr);
 }
-.lanes.role-layout {
+/* The shell is the container; a query cannot target its own element. */
+.role-layout-shell {
   container-type: inline-size;
   container-name: role;
+  min-width: 0;
 }
 @container role (min-width: 52rem) {
   .lanes.role-layout {
     grid-template-columns: minmax(16rem, 0.95fr) minmax(0, 1.25fr);
     gap: clamp(1.25rem, 2vw, 1.85rem);
+  }
+  .lane-people {
+    position: sticky;
+    top: calc(var(--top) + 0.75rem);
+    align-self: start;
   }
 }
 @container role (min-width: 85rem) {
@@ -127,9 +134,7 @@
   min-width: 0;
 }
 .lane-people {
-  position: sticky;
-  top: calc(var(--top) + 0.75rem);
-  align-self: start;
+  min-width: 0;
 }
 .cards {
   display: grid;
@@ -244,6 +249,10 @@
   border-radius: var(--card-radius);
   background: var(--surface);
   box-shadow: var(--shadow);
+}
+.stage-bar > div:first-child {
+  display: grid;
+  gap: 0.35rem;
 }
 .stage-bar .muted {
   font-size: 0.8125rem;

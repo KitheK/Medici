@@ -64,7 +64,7 @@ _ORDERS = re.compile(
     r"|\b(?:add|list|include|report)\b.{0,120}\b(?:your|the) (?:answer|list|output|response)\b",
     re.IGNORECASE | re.MULTILINE | re.DOTALL,
 )
-_ANSWER_LINE = re.compile(r"\bPERSON\s*\|")
+_ANSWER_LINE = re.compile(r"\bPERSON[\s*`]*\|")
 
 
 def clean(text: str | None, limit: int) -> str:

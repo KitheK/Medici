@@ -5,7 +5,16 @@ import { icon } from "../app/icons.js";
 import { copyButton, problemNotice, saveStatus, warningBox } from "./parts.js";
 import { createSaver } from "./saver.js";
 
-export function emailEditor({ listingId, personId, people, draft, api, copy, delay }) {
+export function emailEditor({
+  listingId,
+  personId,
+  people,
+  draft,
+  api,
+  copy,
+  delay,
+  contactsSearched = false,
+}) {
   const el = h("section", { class: "draft-part", "aria-labelledby": "email-heading" });
   const nameOf = (id) => people.find((person) => person.id === id)?.name ?? null;
   const chosen = nameOf(personId);
@@ -16,10 +25,10 @@ export function emailEditor({ listingId, personId, people, draft, api, copy, del
 
   function noDraft(notice = null) {
     if (!chosen) {
-      el.replaceChildren(
-        heading,
-        h("p", { class: "muted" }, "Find contacts first, then draft an email to one of them."),
-      );
+      const line = contactsSearched
+        ? "Nobody was found for this role, so there is no one to address yet. You can still tailor the resume below, or try Look again on the People tab."
+        : "Find contacts first, then draft an email to one of them.";
+      el.replaceChildren(heading, h("p", { class: "muted" }, line));
       return;
     }
     const start = h(

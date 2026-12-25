@@ -243,7 +243,8 @@ test("the editor is mounted for the recruiter, or for the person chosen", async 
   const { api } = fakeApi({ listing: detail({ people: [person(), team] }) });
   mount(api);
   await settle();
-  assert.deepEqual(editors.at(-1), { listingId: 1, personId: 11, api });
+  assert.equal(editors.at(-1).listingId, 1);
+  assert.equal(editors.at(-1).personId, 11);
   await click(root, "Write to Ines Okonjo-Hale");
   assert.equal(editors.at(-1).personId, 12);
 });
@@ -411,7 +412,7 @@ test("on a phone a role has People and Resume tabs, one open at a time", async (
   await settle();
   assert.equal(all(root, (el) => el.getAttribute("role") === "tablist").length, 1);
   const [people, resume] = tabs();
-  assert.deepEqual([text(people), text(resume)], ["People", "Resume"]);
+  assert.deepEqual([text(people), text(resume)], ["People", "Fit & drafts"]);
   assert.equal(panels().length, 1);
   assert.equal(panels()[0].getAttribute("id"), people.getAttribute("aria-controls"));
   assert.equal(panels()[0].getAttribute("aria-labelledby"), people.getAttribute("id"));

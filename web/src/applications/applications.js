@@ -19,7 +19,7 @@ const MARKS = {
 const EMPTY = {
   saved: {
     line: "No saved roles in this column yet.",
-    hint: "Save a role from Open roles, then set its stage when you are ready.",
+    hint: "Save a role from Roles, then set its stage when you are ready.",
   },
   applied: {
     line: "Nothing marked Applied yet.",
@@ -39,8 +39,7 @@ const EMPTY = {
   },
 };
 
-const OPEN_ROLES = () =>
-  h("a", { href: "#/", class: "quiet small with-icon" }, icon("roles"), "Open roles");
+const OPEN_ROLES = () => h("a", { href: "#/", class: "quiet small with-icon" }, icon("roles"), "Roles");
 
 function untrack(id, marks) {
   if (marks.has("saved", id)) marks.toggle("saved", id);
@@ -166,8 +165,7 @@ export function mountApplications(element, { api, marks = createMarks(), onChang
     const tracked = totalTracked(groups);
 
     if (!tracked) {
-      summary.textContent =
-        "Nothing tracked yet. Save roles from Open roles, then set a stage on each role page.";
+      summary.textContent = "";
     } else if (!applied) {
       summary.textContent = `${plural(groups.saved.length, "saved role")} to look at. Nothing applied yet.`;
     } else {
@@ -180,9 +178,9 @@ export function mountApplications(element, { api, marks = createMarks(), onChang
       board.replaceChildren(
         h(
           "div",
-          { class: "empty" },
-          h("p", { class: "lead with-icon" }, icon("board"), "Your application board is empty."),
-          h("p", { class: "muted" }, "Save roles you care about, then track each stage here."),
+          { class: "empty empty-card" },
+          h("p", { class: "lead with-icon" }, icon("board"), "Nothing tracked yet."),
+          h("p", { class: "muted" }, "Save a role from the list, open it, and pick a stage when you apply."),
           OPEN_ROLES(),
         ),
       );
