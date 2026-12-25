@@ -2849,7 +2849,7 @@
       "acceptance": [
         "$ npm test --prefix web",
         "$ pytest tests/api -q",
-        "An address the user marked as working says so and no longer says unverified; one marked wrong or not marked still says unverified (tested)",
+        "An address the user marked as working says that first, then \"unverified by Medici\"; every guess keeps the word unverified, as AGENTS.md asks (tested)",
         "Finding people updates the number in the role list at once",
         "Nothing in the map of who is who runs past its card at 375 px",
         "On a phone the stage picker is one tap from the top of a role",
