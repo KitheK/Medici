@@ -2775,6 +2775,137 @@
       "status": "done",
       "passes": true,
       "notes": "Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
+    },
+    {
+      "id": "E16-1",
+      "title": "Frame: addresses, theme, top bar and phone tap sizes",
+      "epic": "E16",
+      "depends_on": [
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M",
+        "stream:frontend-polish"
+      ],
+      "files_allowed": [
+        "web/src/app/**",
+        "web/src/profile/**",
+        "web/src/listings/**",
+        "web/styles/**",
+        "web/tests/**",
+        "web/index.html",
+        "web/DESIGN.md",
+        "src/medici/api/**",
+        "tests/api/**",
+        "tests/e2e/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/api -q",
+        "An unknown address goes to Roles and #/facts becomes #/profile, in the address bar too, with no extra step in the browser's history",
+        "The theme button and Preferences always show the same choice",
+        "The number beside Applications counts the roles on that page",
+        "Saved locally shows from 768 px up, and nothing scrolls sideways at 1440, 1024, 768 or 375 px",
+        "Every link and button in the frame and the role list is at least 24 px high on a phone, and the main ones 40 px"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Workstream L, frontend polish (docs/workstreams.md). Covers #222, #232, #229, #223, #230, #231."
+    },
+    {
+      "id": "E16-2",
+      "title": "Role page: contacts, quotes, map and the way to the stages",
+      "epic": "E16",
+      "depends_on": [
+        "E16-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M",
+        "stream:frontend-polish"
+      ],
+      "files_allowed": [
+        "web/src/app/**",
+        "web/src/review/**",
+        "web/src/listings/**",
+        "web/styles/**",
+        "web/tests/**",
+        "web/index.html",
+        "web/DESIGN.md",
+        "src/medici/api/**",
+        "tests/api/**",
+        "tests/e2e/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/api -q",
+        "An address the user marked as working says that first, then \"unverified by Medici\"; every guess keeps the word unverified, as AGENTS.md asks (tested)",
+        "Finding people updates the number in the role list at once",
+        "Nothing in the map of who is who runs past its card at 375 px",
+        "On a phone the stage picker is one tap from the top of a role",
+        "A quote is shown exactly as stored, in one pair of quotation marks",
+        "The demo's excerpts are whole sentences of at most 150 characters"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Workstream L, frontend polish (docs/workstreams.md). Covers #217, #220, #221, #224, #225, #226."
+    },
+    {
+      "id": "E16-3",
+      "title": "Forms, lists and boards",
+      "epic": "E16",
+      "depends_on": [
+        "E16-2",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M",
+        "stream:frontend-polish"
+      ],
+      "files_allowed": [
+        "web/src/app/**",
+        "web/src/listings/**",
+        "web/src/applications/**",
+        "web/src/saved/**",
+        "web/src/profile/**",
+        "web/styles/**",
+        "web/tests/**",
+        "web/index.html",
+        "web/DESIGN.md",
+        "src/medici/profile/**",
+        "src/medici/api/**",
+        "tests/profile/**",
+        "tests/api/**",
+        "tests/e2e/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/api -q",
+        "Adding a job opens it without asking about unsaved changes; leaving a half-filled form still asks",
+        "The applications board uses more than one column when it is wide enough",
+        "After a stage change the keyboard stays on that role's stage picker and the change is read out",
+        "A link that does not start with https:// is refused by the page and the API, and a profile saved with an older http:// link still opens and saves its other fields",
+        "A role card says how many days are left in words",
+        "The hover on a role card can be seen in dark"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Workstream L, frontend polish (docs/workstreams.md). Covers #216, #218, #219, #227, #228, #234, #235."
     }
   ]
 }

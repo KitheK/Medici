@@ -1,6 +1,6 @@
 # web/src/saved: the saved list
 
-Issues: E14-2. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md` and `web/AGENTS.md`.
+Issues: E14-2, E16-3. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md` and `web/AGENTS.md`.
 
 ## Produce here
 - The screen listing the people the user saved, with export, delete one and delete all.

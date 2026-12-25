@@ -1,6 +1,6 @@
 # Profile screens
 
-Issues: E15-1, E15-6, E15-7, E15-9. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md` and `web/AGENTS.md`.
+Issues: E15-1, E15-6, E15-7, E15-9, E16-1, E16-3. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md` and `web/AGENTS.md`.
 
 ## Purpose
 
