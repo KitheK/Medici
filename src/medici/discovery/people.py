@@ -57,6 +57,7 @@ _NAME_AND_VERB = re.compile(
     rf"(?<![\w'’-])(?=({_NAME_LIKE})\s+(?!(?:as|its|plus|across)\b)[a-z]+(?:s|ed)\b)"
 )
 # Why a proposed person is not suggested, in the order they are logged. Counted, never named.
+# "model_unsure" people are suggested, with low confidence.
 _REASONS = (
     "may_have_left",
     "model_unsure",
@@ -71,7 +72,8 @@ _REASONS = (
 @dataclass(frozen=True, slots=True)
 class FoundPerson:
     # The excerpt is a citation's cited_text, unchanged. When only the page's title names the
-    # person, the title comes first, on a line of its own.
+    # person, the title comes first, on a line of its own. For a page that nothing quotes, it is
+    # the title alone.
     contact: Contact
     may_have_left: bool
     # Why: "clear" when a source says so, "unclear" when it is only a hint. "none" means no sign
@@ -83,6 +85,11 @@ class FoundPerson:
 def suggestable(found: Iterable[FoundPerson]) -> list[Contact]:
     """The contacts to suggest: nobody who may have left."""
     return [person.contact for person in found if not person.may_have_left]
+
+
+def doubted(found: Iterable[FoundPerson]) -> list[Contact]:
+    """Of those, the ones the model was unsure about. Show them with low confidence."""
+    return [p.contact for p in found if p.only_the_model_doubts and not p.may_have_left]
 
 
 def _prompt(posting: Posting) -> str:
@@ -112,6 +119,8 @@ Team: {words(posting.team_text, 400)}
 First write one sentence for each person, with a citation, that gives their full name, their role
 and the company. Then write one line for each person in exactly this form:
 PERSON | full name | role, copied exactly from the result | CURRENT, LEFT or UNSURE
+Write CURRENT when a result shows them in this role and nothing says that they left. Write
+UNSURE only when results disagree, or the result is clearly old.
 Give no email addresses or phone numbers. If you find nobody, write NOBODY."""
 
 
@@ -217,9 +226,10 @@ def _person(
     if any(title_names_another_employer(c.title, name, role_text, c.url, company) for c in naming):
         signals.append("unclear")
     signal = max(signals, key=RANK.__getitem__)
-    # The model's opinion can add doubt. It cannot remove any.
+    # The model's opinion can add doubt. It cannot remove any. "LEFT" is believed. "UNSURE" is not a
+    # sign: a search result can rarely show that someone still works there.
     only_the_model = signal == "none" and status != "CURRENT"
-    if only_the_model:
+    if only_the_model and status == "LEFT":
         signal = "unclear"
     excerpt = citation.cited_text
     if citation in theirs:
@@ -233,6 +243,21 @@ def _person(
     )
 
 
+def _titles(results: Iterable[tuple[str, str]], names: Iterable[str]) -> list[Citation]:
+    """The pages found that are about one of these people by their title: "Name - Role - Company".
+
+    The model often quotes another page, or none. The title is the search engine's text, not the
+    model's, so it is held to the same checks as a quote.
+    """
+    return [
+        citation
+        for url, title in results
+        for name in names
+        if title.strip().startswith(name) and _ONE_PERSON.match(title.strip(), len(name))
+        if is_usable(citation := Citation(url, title, title.strip()))
+    ]
+
+
 def find_people(posting: Posting, client: SearchClient) -> list[FoundPerson]:
     """Return people with a citation that names them, their role and this company."""
     if not posting.company or not posting.company.strip():
@@ -242,6 +267,7 @@ def find_people(posting: Posting, client: SearchClient) -> list[FoundPerson]:
     citations = [c for c in answer.citations if is_usable(c)]
     lines = list(_lines(answer.text))
     names = {name for name, _, _ in lines if _is_full_name(name, company)}
+    citations += _titles(answer.results, names)
     found: dict[str, FoundPerson] = {}
     counts: Counter[str] = Counter()
     for name, role, status in lines:
@@ -258,7 +284,9 @@ def find_people(posting: Posting, client: SearchClient) -> list[FoundPerson]:
             continue
         found[name.casefold()] = person
         if person.may_have_left:
-            counts["model_unsure" if person.only_the_model_doubts else "may_have_left"] += 1
+            counts["may_have_left"] += 1
+        elif person.only_the_model_doubts:
+            counts["model_unsure"] += 1
     logger.info(
         "people search citations=%d proposed=%d suggestable=%d "
         + " ".join(f"{reason}=%d" for reason in _REASONS),

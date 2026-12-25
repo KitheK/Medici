@@ -17,7 +17,7 @@ from http.client import HTTPException
 from medici.contacts import Contact, extract_contacts
 from medici.crawl.crawler import crawl
 from medici.discovery.formats import find_formats
-from medici.discovery.people import find_people, suggestable
+from medici.discovery.people import doubted, find_people, suggestable
 from medici.discovery.search import SearchClient
 from medici.email.infer import NoGuess
 from medici.email.label import EmailGuess
@@ -117,7 +117,11 @@ def research_listing(
     on_site = [contact for page in pages for contact in extract_contacts(page, tools.client)]
     found = find_people(posting, tools.search) if tools.search is not None else []
     chosen = choose_people(
-        posting, on_site, is_suppressed=suppressed, search_contacts=suggestable(found)
+        posting,
+        on_site,
+        is_suppressed=suppressed,
+        search_contacts=suggestable(found),
+        doubted=doubted(found),
     )
     reports = _Reports(posting, tools.search)
     people = [_person(scored, posting, pages, on_site, reports, tools) for scored in chosen]

@@ -59,6 +59,7 @@ class SearchAnswer:
     text: str  # the model's own words: never evidence
     citations: tuple[Citation, ...]
     searches: int
+    results: tuple[tuple[str, str], ...] = ()  # address and title of each page found, quoted or not
 
 
 class SearchClient(Protocol):
@@ -80,6 +81,7 @@ class _Turn:
     def __init__(self) -> None:
         self._text: list[str] = []
         self._citations: list[Citation] = []
+        self._results: dict[tuple[str, str], None] = {}
         self._searches: set[str] = set()
         self._billed = 0
         self._succeeded = False
@@ -113,6 +115,11 @@ class _Turn:
         content = block.get("content")
         if isinstance(content, list):
             self._succeeded = True
+            for item in content:
+                if isinstance(item, dict) and item.get("type") == "web_search_result":
+                    url, title = item.get("url"), item.get("title")
+                    if isinstance(url, str) and isinstance(title, str):
+                        self._results[url, title] = None
             return
         code = content.get("error_code") if isinstance(content, dict) else None
         if code == "max_uses_exceeded":
@@ -131,7 +138,9 @@ class _Turn:
         if self._error and not self._succeeded:
             # An empty answer would look like "nobody was found".
             raise ModelError(f"web search failed: {self._error}")
-        return SearchAnswer("".join(self._text), tuple(self._citations), self.searches)
+        return SearchAnswer(
+            "".join(self._text), tuple(self._citations), self.searches, tuple(self._results)
+        )
 
 
 class AnthropicSearchClient:

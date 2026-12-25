@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from medici.contacts.models import Contact
@@ -197,6 +197,7 @@ def choose_people(
     *,
     is_suppressed: Callable[[Contact], bool],
     search_contacts: Sequence[Contact] = (),
+    doubted: Sequence[Contact] = (),
 ) -> list[ScoredContact]:
     """Return at most one suspected recruiter and two suspected team members, best first.
 
@@ -206,7 +207,8 @@ def choose_people(
 
     ``contacts`` come from the company's own site and ``search_contacts`` from web search. Someone
     whose only match comes from search is never "high" confidence. A match on the company's site
-    is used in preference to a search result for the same person.
+    is used in preference to a search result for the same person. ``doubted`` are the search
+    contacts who may no longer work there: their confidence is always "low".
     """
     suppressed = {_fold(c.name) for c in (*contacts, *search_contacts) if is_suppressed(c)}
 
@@ -218,6 +220,10 @@ def choose_people(
             if person in suppressed or person in confirmed:
                 continue
             scored = _score(contact, posting, on_company_site=on_company_site)
+            if scored and not on_company_site and contact in doubted:
+                rank, choice = scored
+                low = _CONFIDENCE_RANK["low"]
+                scored = (*rank[:2], low, *rank[3:]), replace(choice, confidence="low")
             if scored and (person not in best or scored[0] > best[person][0]):
                 best[person] = scored
 

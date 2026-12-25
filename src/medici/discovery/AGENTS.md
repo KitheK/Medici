@@ -20,12 +20,16 @@ Find a recruiter and team members by web search when the company site does not n
 - The excerpt is the `cited_text` of a citation, unchanged. The model never supplies it. When only
   the page's title names the person, the excerpt is that title, then the `cited_text`, on two lines.
   The title must be about that one person, and the quote must not mention anyone else proposed.
+  For a page that was found but not quoted, the excerpt is its title alone, which must then name the
+  person, the role and the company. A title is the search engine's text, never the model's.
 - Keep `Company` strict: another company's person is worse than a missed one. A new way to write a
   name needs a test for the similar name it must still refuse.
 - Search results only. Never fetch LinkedIn or a page that refuses robots.
 - The model only proposes a name and a role. Both must be in the source, or the person is dropped.
 - `may_have_left` people are returned but never suggested. `left_signal` says why: `clear`, `unclear`
   or `none`. `none` means no sign was found, not that the person was confirmed.
+- When only the model is unsure, and no source gives a sign, the person is suggested with low
+  confidence (`doubted`). When the model says they left, it is believed.
 - `find_people` logs counts of why people were dropped. Counts only, never a name or a company.
 - A search that fails raises `ModelError`. An empty list means the search ran and nobody qualified.
 - Never keep an email address that a directory shows.
