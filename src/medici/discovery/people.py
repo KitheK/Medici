@@ -225,10 +225,11 @@ def _person(
     if any(title_names_another_employer(c.title, name, role_text, c.url, company) for c in naming):
         signals.append("unclear")
     signal = max(signals, key=RANK.__getitem__)
-    # The model's opinion can add doubt. It cannot remove any. "LEFT" is believed. "UNSURE" is not a
-    # sign: a search result can rarely show that someone still works there.
-    only_the_model = signal == "none" and status != "CURRENT"
-    if only_the_model and status.upper().startswith("LEFT"):
+    # The model's opinion can add doubt. It cannot remove any. "UNSURE" is not a sign: a search
+    # result can rarely show that someone still works there. Anything else counts as having left.
+    word = (re.findall(r"[A-Z]+", status.upper()) or [""])[0]
+    only_the_model = signal == "none" and word != "CURRENT"
+    if only_the_model and word != "UNSURE":
         signal = "unclear"
     excerpt = citation.cited_text
     if citation in theirs:

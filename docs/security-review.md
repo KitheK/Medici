@@ -134,7 +134,8 @@ Connections to Postgres (`src/medici/store/postgres.py`):
   `host=` or `hostaddr=` pointing elsewhere and an empty host (which would fall back to `PGHOST`)
   are refused without it, and `service=` always, before anything is opened. Errors never show the address: when a connection fails, the
   driver's own message is dropped and only the kind of error is named. The driver,
-  psycopg 3, is the optional extra `medici[postgres]`: the local app still has no dependencies.
+  psycopg 3, is the optional extra `medici[postgres]`: the local app needs only pypdf, which reads an uploaded PDF
+  in a process of its own.
   - `tests/security/test_postgres_connection.py::test_local_or_verified_addresses_are_accepted`
   - `tests/security/test_postgres_connection.py::test_a_remote_server_needs_verify_full`
   - `tests/security/test_postgres_connection.py::test_a_service_entry_is_refused`
@@ -182,7 +183,7 @@ no real contacts in fixtures (`tests/privacy/test_no_real_contacts.py`), owner s
 The owner asked for these five to be used as working choices, to confirm when reviewing the PR:
 
 1. **Driver.** psycopg 3, as the optional extra `medici[postgres]` (`make install-postgres`). The
-   local app keeps no runtime dependencies.
+   local app needs only pypdf.
 2. **Postgres in CI.** A `postgres:16` service in the integration job, which runs
    `tests/security/test_postgres_migrations.py` against it. Its password is a throwaway for that
    service only.
