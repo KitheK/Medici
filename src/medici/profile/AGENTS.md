@@ -1,6 +1,6 @@
 # Profile data
 
-Issues: E15-5, E15-8, E15-9. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E15-5, E15-8, E15-9, E5-9. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 

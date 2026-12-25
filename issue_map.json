@@ -940,6 +940,140 @@
       "notes": "Files widened 2026-12-23: the heading needs the user's contact details from Your facts, so the facts form (web/src/app), the facts API and store, and the PDF route had to pass them through. Contact details are left out of UserFacts.to_dict() unless asked for, so prompts never send them to a model."
     },
     {
+      "id": "E5-7",
+      "title": "Resume PDF closer to Jake's: grouped skills, title first, real links",
+      "epic": "E5",
+      "depends_on": [
+        "E15-8",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "templates/**",
+        "src/medici/resume/render/**",
+        "src/medici/resume/edit/**",
+        "src/medici/resume/compile/**",
+        "src/medici/api/service.py",
+        "src/medici/api/stages.py",
+        "src/medici/api/profile.py",
+        "src/medici/api/demo*.py",
+        "tests/resume/**",
+        "tests/api/test_resume_*.py"
+      ],
+      "acceptance": [
+        "$ pytest tests/resume tests/api -q",
+        "Skills print as Languages, Frameworks, Developer Tools and Other from the user's own groups; a skill in no group is never lost",
+        "A job prints its title in bold with the dates, then the employer in italics with the place, as in Jake's",
+        "Email and https links are underlined and clickable; an address with any unusual character prints as plain text, and nothing the user typed is read as a LaTeX command (tested)",
+        "The text copied out of a real PDF reads in order, with each word whole",
+        "A real one-page PDF of a full invented student resume was looked at beside Jake's"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Plan and agreed API answers: docs/resume-plan.md (owner, 2026-12-25)."
+    },
+    {
+      "id": "E5-8",
+      "title": "Show what in the user's profile fits a role",
+      "epic": "E5",
+      "depends_on": [
+        "E15-9",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/resume/relevance/**",
+        "src/medici/resume/prompt/**",
+        "src/medici/api/fit.py",
+        "src/medici/api/service.py",
+        "src/medici/api/demo*.py",
+        "web/src/editor/**",
+        "web/src/app/skills.js",
+        "web/src/app/api.js",
+        "web/src/review/**",
+        "web/styles/**",
+        "web/DESIGN.md",
+        "tests/resume/**",
+        "tests/api/test_fit.py",
+        "tests/api/test_contract.py",
+        "web/tests/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/resume tests/api -q",
+        "Each job, project, point, course and skill is marked strong, some or none, with the posting's words that matched; no model is asked",
+        "The same words in a different case, plural or common short form match (JS and JavaScript), and everyday words do not",
+        "A posting with no description says that only its title was compared",
+        "Skills the posting names that the profile lacks are listed, and are never added to a resume",
+        "The tailored resume is told which facts fit best, and its checks on facts are unchanged",
+        "Name, contact details and preferences never enter the comparison or the prompt (tested, privacy)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Plan and agreed API answers: docs/resume-plan.md (owner, 2026-12-25)."
+    },
+    {
+      "id": "E5-9",
+      "title": "Upload a resume file to fill the profile",
+      "epic": "E5",
+      "depends_on": [
+        "E15-9",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/profile/**",
+        "src/medici/api/app.py",
+        "src/medici/api/upload.py",
+        "src/medici/api/service.py",
+        "src/medici/api/demo*.py",
+        "web/src/profile/import.js",
+        "web/src/app/api.js",
+        "web/styles/import.css",
+        "tests/profile/**",
+        "tests/api/test_upload.py",
+        "tests/api/test_contract.py",
+        "web/tests/profile/import/**",
+        "web/tests/app/api.test.js",
+        "docs/privacy-notice.md",
+        "web/src/legal/privacy.js",
+        "web/tests/legal/**",
+        "pyproject.toml"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/profile tests/api -q",
+        "A Word, PDF, LaTeX or text file fills the same box as pasting, and the same steps follow: details taken out, the exact text shown, nothing saved until ticked",
+        "The file is read on this computer, never written to disk, stored or logged (tested, privacy)",
+        "A file that is too big, locked, damaged, a scan with no text, or built to use up memory or time gets a plain message and never stops the app (tested)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Plan and agreed API answers: docs/resume-plan.md (owner, 2026-12-25)."
+    },
+    {
       "id": "E6-1",
       "title": "Saved contacts: save, delete, export",
       "epic": "E6",
