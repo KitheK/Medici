@@ -201,7 +201,7 @@ _TEAMS = (
 _ABOUT = (
     "You will join a small team, ship real work in your first month and have a mentor for the whole"
     " term.\n\nWe look for curiosity, clear writing and some experience with Python or a similar"
-    " language."
+    " language. Knowing databases, SQL or Docker helps."
 )
 _FACTS = {
     "contact": {
@@ -264,7 +264,8 @@ def _raw(job: tuple[Any, ...], now: datetime) -> RawListing:
         locations=places,
         posted_at=now - timedelta(days=posted, hours=2),
         company_domain=f"{slug}.example.test",
-        description=f"{company} is hiring: {title}.\n\n{_ABOUT}",
+        # One has none, as most roles from the job lists do.
+        description=None if slug == "quillstone" else f"{company} is hiring: {title}.\n\n{_ABOUT}",
     )
 
 

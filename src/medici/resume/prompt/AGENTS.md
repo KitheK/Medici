@@ -15,11 +15,13 @@ System prompt and call that tailor wording of the user's facts to one posting.
 
 - The model may reword and reorder; it may not add facts.
 - An injected posting must leave the output unchanged (tested).
+- The prompt lists the facts that share most words with the posting (`fits_best`). It holds only
+  the user's own facts and the shared words, never a skill the user lacks. It changes no check.
 - 10 sample fact sets pass.
 
 ## Neighbours
 
-- Uses: model, resume/schema
+- Uses: model, resume/schema, resume/relevance
 - Used by: api, web resume screen
 
 ## Tests

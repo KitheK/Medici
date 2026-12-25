@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from medici.api import data, keys, logos, profile, schemas
+from medici.api import data, fit, keys, logos, profile, schemas
 from medici.api.refresher import Refresher
 from medici.api.schemas import ApiError, not_available
 from medici.api.stages import DraftRejected, SavedStage, Stages
@@ -57,7 +57,7 @@ def _pattern(address: str) -> re.Pattern[str]:
 # name in the address if there is one, and the body.
 _COMPILED = [
     (method, _pattern(address), name, part)
-    for part in (None, logos, keys, profile, data)
+    for part in (None, logos, keys, profile, data, fit)
     for method, address, name in (ROUTES if part is None else part.ROUTES)
 ]
 
@@ -434,7 +434,7 @@ class Service:
 
     def _resume_pdf(self, listing_id: int, _body: Any) -> Answer:
         with self._stages.connect() as conn:
-            self._live(conn, listing_id)
+            listing = self._live(conn, listing_id)
             content = self._store.get_draft(conn, listing_id, "resume")
             facts = self._store.get_facts(conn)
         if content is None:
@@ -450,7 +450,8 @@ class Service:
             # The heading is the user's own name and details, from their facts only.
             return Answer(200, pdf=resume.edited_pdf(doc, facts.contact if facts else None))
         except resume.page_limit_error as error:
-            raise ApiError(422, "too_long", _sentence(error)) from None
+            least = fit.could_leave_out(listing, doc)
+            raise ApiError(422, "too_long", _sentence(error), problems=least) from None
         except resume.pdf_error as error:
             # Written for the user, about their own resume text.
             raise ApiError(422, "pdf_failed", _sentence(error)) from None
