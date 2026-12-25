@@ -20,8 +20,6 @@ Find a recruiter and team members by web search when the company site does not n
 - The excerpt is the `cited_text` of a citation, unchanged. The model never supplies it. When only
   the page's title names the person, the excerpt is that title, then the `cited_text`, on two lines.
   The title must be about that one person, and the quote must not mention anyone else proposed.
-  For a page that was found but not quoted, the excerpt is its title alone, which must then name the
-  person, the role and the company. A title is the search engine's text, never the model's.
 - Keep `Company` strict: another company's person is worse than a missed one. A new way to write a
   name needs a test for the similar name it must still refuse.
 - Search results only. Never fetch LinkedIn or a page that refuses robots.

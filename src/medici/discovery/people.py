@@ -17,7 +17,7 @@ from medici.discovery.departure import (
     title_names_another_employer,
 )
 from medici.discovery.evidence import Company, clean, is_usable
-from medici.discovery.search import Citation, SearchAnswer, SearchClient
+from medici.discovery.search import Citation, SearchClient
 from medici.posting.models import Posting
 
 logger = logging.getLogger(__name__)
@@ -56,8 +56,8 @@ _NAME_AFTER_HERE = re.compile(rf"{_HERE}(?:['’]s|\s*:)\s*({_NAME_LIKE})")
 _NAME_AND_VERB = re.compile(
     rf"(?<![\w'’-])(?=({_NAME_LIKE})\s+(?!(?:as|its|plus|across)\b)[a-z]+(?:s|ed)\b)"
 )
-# Why a proposed person is not suggested, in the order they are logged. Counted, never named.
-# "model_unsure" people are suggested, with low confidence.
+# What is logged about the people proposed, in this order: why each was dropped, and "model_unsure"
+# for those suggested with low confidence. Counted, never named.
 _REASONS = (
     "may_have_left",
     "model_unsure",
@@ -72,8 +72,7 @@ _REASONS = (
 @dataclass(frozen=True, slots=True)
 class FoundPerson:
     # The excerpt is a citation's cited_text, unchanged. When only the page's title names the
-    # person, the title comes first, on a line of its own. For a page that nothing quotes, it is
-    # the title alone.
+    # person, the title comes first, on a line of its own.
     contact: Contact
     may_have_left: bool
     # Why: "clear" when a source says so, "unclear" when it is only a hint. "none" means no sign
@@ -229,7 +228,7 @@ def _person(
     # The model's opinion can add doubt. It cannot remove any. "LEFT" is believed. "UNSURE" is not a
     # sign: a search result can rarely show that someone still works there.
     only_the_model = signal == "none" and status != "CURRENT"
-    if only_the_model and status == "LEFT":
+    if only_the_model and status.upper().startswith("LEFT"):
         signal = "unclear"
     excerpt = citation.cited_text
     if citation in theirs:
@@ -243,24 +242,6 @@ def _person(
     )
 
 
-def _titles(answer: SearchAnswer, names: set[str]) -> list[Citation]:
-    """Pages found but not quoted, about one of these people by title: "Name - Role - Company".
-
-    The model often quotes another page, or none. The title is the search engine's text, not the
-    model's, so it is held to the same checks as a quote. A quoted page is judged by its quote.
-    """
-    quoted = {citation.url for citation in answer.citations}
-    return [
-        citation
-        for url, title in answer.results
-        if url not in quoted
-        for name in names
-        if title.strip().startswith(name) and _ONE_PERSON.match(title.strip(), len(name))
-        if not any(_find(other, title) for other in names - {name})
-        if is_usable(citation := Citation(url, title, title.strip()))
-    ]
-
-
 def find_people(posting: Posting, client: SearchClient) -> list[FoundPerson]:
     """Return people with a citation that names them, their role and this company."""
     if not posting.company or not posting.company.strip():
@@ -270,7 +251,6 @@ def find_people(posting: Posting, client: SearchClient) -> list[FoundPerson]:
     citations = [c for c in answer.citations if is_usable(c)]
     lines = list(_lines(answer.text))
     names = {name for name, _, _ in lines if _is_full_name(name, company)}
-    citations += _titles(answer, names)
     found: dict[str, FoundPerson] = {}
     counts: Counter[str] = Counter()
     for name, role, status in lines:

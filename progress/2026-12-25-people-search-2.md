@@ -9,8 +9,10 @@ the quote, 1 left, 1 not a full name. For 4 postings nobody was proposed. So the
 
 - "UNSURE" from the model alone no longer rules a person out. They are suggested with low confidence. A sign
   in a source, or a model that says "LEFT", still does.
-- The titles of pages found but not quoted now count, under the same checks.
 - The prompt says when to write CURRENT and UNSURE.
+
+**Not done.** The titles of pages found but not quoted could name more people (10 of the 29 were not named in
+their quote). The root rules ask for quoted text, so this waits for the owner's decision, with a count.
 
 **Not measured.** The raw answers of both runs were not kept, so how many of the 29 this brings back is
 unknown. The next run records them on the owner's computer, to measure later changes at no cost.
