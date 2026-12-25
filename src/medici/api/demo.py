@@ -281,7 +281,8 @@ def _people(listing: Listing) -> list[Person]:
         source = f"https://{domain}/team" if on_site else "https://directory.example.test/people"
         if on_site:
             excerpt = (
-                f'"{name}, {role} at {listing.raw.company}. Contact for internships and co-op hiring."'
+                f'"{name}, {role} at {listing.raw.company}. '
+                'Contact for internships and co-op hiring."'
             )
         else:
             excerpt = (
