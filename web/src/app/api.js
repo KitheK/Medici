@@ -48,6 +48,7 @@ export function createApi(request = (path, options) => fetch(path, options)) {
   return {
     listings: () => get("/api/listings"),
     listing: (id) => get(`/api/listings/${id}`),
+    fit: (id) => get(`/api/listings/${id}/fit`),
     addListing: (job) => post("/api/listings", job),
     research: (id) => post(`/api/listings/${id}/research`),
     markGuess: (personId, status) => post(`/api/people/${personId}/guess`, { status }),

@@ -156,8 +156,36 @@ export function resumeEditor({ listingId, draft, api, delay, createUrl, revokeUr
     } catch (problem) {
       if (!alive) return;
       frame.hidden = true;
-      previewNote.replaceChildren(h("p", { class: "notice problem" }, problem.message));
+      previewNote.replaceChildren(
+        h("div", { class: "notice problem" }, h("p", {}, problem.message), couldLeaveOut(problem)),
+      );
     }
+  }
+
+  /**
+   * For a resume over one page: the bullets that share least with the posting. Each is a button
+   * that goes to its bullet; whether to remove it is up to the user.
+   */
+  function couldLeaveOut({ code, problems }) {
+    if (code !== "too_long" || !problems?.length) return null;
+    return h(
+      "div",
+      { class: "leave-out" },
+      h("p", {}, "These bullets share least with the posting. You could leave one out:"),
+      h(
+        "ul",
+        {},
+        problems.map((text) => {
+          const place = text.slice(0, text.indexOf(":"));
+          return h(
+            "li",
+            {},
+            h("p", {}, text),
+            smallButton("Go to it", `Go to ${place}`, () => findByName(form, place)?.focus()),
+          );
+        }),
+      ),
+    );
   }
 
   function previewSoon() {

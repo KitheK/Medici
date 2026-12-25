@@ -120,6 +120,12 @@ test("keys, the profile and your data use the agreed addresses", async () => {
   );
 });
 
+test("what fits a role is read from the role's own address", async () => {
+  const { api, calls } = recorder(reply(200, {}));
+  await api.fit(7);
+  assert.deepEqual([calls[0].method, calls[0].path], ["GET", "/api/listings/7/fit"]);
+});
+
 test("a resume file is sent as bytes, without its name", async () => {
   const { api, calls } = recorder(reply(200, { text: "a" }));
   const bytes = new ArrayBuffer(3);

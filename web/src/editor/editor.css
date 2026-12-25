@@ -190,6 +190,17 @@
 .preview-note:empty {
   display: none;
 }
+.leave-out,
+.leave-out ul {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.leave-out li p {
+  overflow-wrap: anywhere;
+}
 
 @container (max-width: 46rem) {
   .resume-layout {

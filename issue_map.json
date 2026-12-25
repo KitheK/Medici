@@ -1015,14 +1015,14 @@
       "acceptance": [
         "$ npm test --prefix web",
         "$ pytest tests/resume tests/api -q",
-        "Each job, project, point, course and skill is marked strong, some or none, with the posting's words that matched; no model is asked",
+        "Each job, project, point and course is marked strong, some or none, with the posting's words that matched, and each skill the posting names is marked as in the profile or not; no model is asked",
         "The same words in a different case, plural or common short form match (JS and JavaScript), and everyday words do not",
         "A posting with no description says that only its title was compared",
         "Skills the posting names that the profile lacks are listed, and are never added to a resume",
         "The tailored resume is told which facts fit best, and its checks on facts are unchanged",
         "Name, contact details and preferences never enter the comparison or the prompt (tested, privacy)"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Plan and agreed API answers: docs/resume-plan.md (owner, 2026-12-25)."
     },
