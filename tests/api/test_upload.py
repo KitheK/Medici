@@ -9,6 +9,7 @@ import threading
 import pytest
 
 from medici.api import upload
+from tests.profile import resume_files as made
 
 pytestmark = pytest.mark.integration
 
@@ -90,16 +91,23 @@ def test_the_file_is_never_written_stored_or_logged(client, monkeypatch, capfd):
     opened = []
     real = builtins.open
     monkeypatch.setattr(builtins, "open", lambda *a, **k: opened.append((a, k)) or real(*a, **k))
+
     def kept():
         everything = client.get("/api/data/export").json
         return {key: value for key, value in everything.items() if key != "exported_at"}
 
     before = kept()
     marked = MARKER.encode()
-    for data in (marked, b"\\section{" + marked, b"%PDF-1.4 " + marked, b"PK\x03\x04" + marked):
+    for data in (
+        marked,
+        b"\\section{" + marked + b"}",
+        made.word(made.para(MARKER)),
+        made.pdf(made.page(MARKER)),
+    ):
+        assert send(client, data).json["text"] == MARKER
+    for data in (b"\x00" + marked, b"%PDF-1.4 " + marked, b"PK\x03\x04" + marked):
         reply = send(client, data)
-        if reply.status != 200:
-            assert MARKER not in reply.body.decode()
+        assert reply.status == 422 and MARKER not in reply.body.decode()
     monkeypatch.setattr(upload, "read_file", lambda data: 1 / 0 if data else None)
     broken = send(client, marked)
     assert broken.status == 500 and MARKER not in broken.body.decode()

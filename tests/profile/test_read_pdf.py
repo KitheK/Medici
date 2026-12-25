@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import subprocess
+import sys
 import time
 import tomllib
 from pathlib import Path
@@ -109,6 +110,25 @@ def test_the_process_gets_no_keys_no_file_and_its_complaints_go_nowhere(monkeypa
     assert capfd.readouterr() == ("", "")
 
 
+@pytest.mark.privacy
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no limit on writing files")
+def test_the_process_cannot_write_to_a_file(tmp_path):
+    target = tmp_path / "left-behind"
+    code = (
+        "import sys; sys.path.insert(0, sys.argv[1]); import pdf_process\n"
+        "pdf_process.limit(512 * 1024 * 1024, 16)\n"
+        "with open(sys.argv[2], 'w') as file: file.write('a')"
+    )
+    folder = Path(read_pdf.__file__).parent
+    done = subprocess.run(
+        [sys.executable, "-B", "-c", code, str(folder), str(target)],
+        stderr=subprocess.PIPE,
+        timeout=60,
+    )
+    assert done.returncode != 0 and b"File too large" in done.stderr
+    assert target.read_bytes() == b""
+
+
 @pytest.mark.parametrize("have", [None, "6.9.2", "7.4.1", "8.0.0"])
 def test_without_the_library_the_command_to_install_it_is_named(monkeypatch, have):
     if have is None:
@@ -131,4 +151,4 @@ def test_the_app_starts_without_the_library():
         "import medici.api.app, medici.profile.read_file, medici.profile.read_pdf\n"
         "assert not any(name.startswith('pypdf.') for name in sys.modules)"
     )
-    subprocess.run([read_pdf.sys.executable, "-c", code], check=True, timeout=60)
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=60)
