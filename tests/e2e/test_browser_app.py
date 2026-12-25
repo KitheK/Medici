@@ -157,11 +157,13 @@ def test_the_app_works_in_a_browser(app):
     assert frame["tracked"] == "Applications (1)"
     assert frame["themes"] == ["dark", "dark"]
     assert not frame["small"], f"too small to tap on a phone: {frame['small']}"
+    assert not frame["thin"], f"links too thin to tap on a phone: {frame['thin']}"
     assert frame["chip"] == {
         "375": [False, True],
         "768": [True, True],
         "1024": [True, True],
         "1280": [True, True],
+        "1440": [True, True],
     }
     assert seen["section"] == {"title": "Profile · Medici", "tab": "Profile"}
 

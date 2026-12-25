@@ -193,11 +193,11 @@ async function frame(browser) {
   await page.locator("#theme").click();
   const themes = [await theme.inputValue(), await page.evaluate(() => document.documentElement.dataset.theme)];
   const chip = {};
-  for (const width of [375, 768, 1024, 1280]) {
+  for (const width of [375, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     chip[width] = [
       await page.locator(".local-chip").isVisible(),
-      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      (await sideways(page)).length === 0,
     ];
   }
   await page.setViewportSize({ width: 375, height: 800 });
@@ -208,7 +208,12 @@ async function frame(browser) {
       .filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 40)
       .map((el) => `${el.tagName}.${el.className} ${el.textContent.trim()}`),
   );
-  seen.frame = { wrong, back, tracked, themes, chip, small };
+  const thin = await page.evaluate(() =>
+    [...document.querySelectorAll(".rail a")]
+      .filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 24)
+      .map((el) => el.textContent.trim()),
+  );
+  seen.frame = { wrong, back, tracked, themes, chip, small, thin };
   await page.close();
 }
 

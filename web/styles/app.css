@@ -1137,6 +1137,11 @@ blockquote::after {
   .rail select {
     min-height: 40px;
   }
+  /* The whole card opens the role. Its link is made tall enough by itself too. */
+  .rail a:not(.button) {
+    display: inline-block;
+    min-height: 24px;
+  }
   .theme {
     margin-inline-start: auto;
   }
