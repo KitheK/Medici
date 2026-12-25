@@ -155,6 +155,22 @@ def test_a_pause_ends_and_the_company_that_caused_it_waits_longer(world):
     assert [company for company, _key in world.source.asked] == ["Brightloom", "Oakmoss"]
 
 
+def test_a_logo_saved_while_the_page_was_asking_is_not_paid_for_again(world):
+    kept, read = [], world.folder.read
+
+    def slow_read(name):
+        image = read(name)
+        if not kept:  # the page looks just before the worker saves it, and queues it just after
+            kept.append(name)
+            world.folder.write(name, PNG)
+        return image
+
+    world.folder.read = slow_read
+    assert world.ask() is None
+    world.work()
+    assert world.source.asked == []
+
+
 def test_without_a_key_nothing_is_asked_or_shown(world):
     world.ask()
     world.key = ""

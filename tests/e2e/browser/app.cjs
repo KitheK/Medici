@@ -67,7 +67,7 @@ const SCREENS = [
 async function resumeOnAPhone(browser) {
   const page = await open(browser, 375, 760);
   await page.goto(`${origin}/#/listing/1`);
-  await page.getByRole("tab", { name: "Resume" }).click();
+  await page.getByRole("tab", { name: "Fit & drafts" }).click();
   await page.locator(".resume-form").waitFor();
   const wide = await sideways(page);
   if (wide.length) seen.problems.push(`Resume on a phone is too wide: ${wide}`);

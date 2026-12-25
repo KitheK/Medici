@@ -77,7 +77,7 @@ function evidence(person) {
           "p",
           { class: "muted caution-line with-icon" },
           icon("caution"),
-          "Found in a public directory. Medici is less sure this person still works at the company.",
+          "Found by web search, not on the company's own site. Check that they still work there.",
         )
       : null,
     h("p", { class: "eyebrow proof-label" }, "Quoted proof"),
