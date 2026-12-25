@@ -50,12 +50,15 @@ api.profile().then(
 const applicationsLink = document.getElementById("applications-link");
 let refreshHome = null;
 let rail;
-function marked() {
+function countApplications() {
   applicationsLink.replaceChildren(icon("board"), `Applications (${marks.onBoard()})`);
+}
+function marked() {
+  countApplications();
   rail?.redraw();
   refreshHome?.();
 }
-rail = mountListings(document.getElementById("rail"), { api, filters, marks, onMark: marked });
+rail = mountListings(document.getElementById("rail"), { api, filters, marks, onMark: marked, onForgotten: countApplications });
 marked();
 
 function statAction(name, tone, count, label, { live = false, onclick }) {

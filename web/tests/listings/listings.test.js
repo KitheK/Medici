@@ -453,3 +453,14 @@ test("the number of contacts on a row can change without loading the list again"
   handle.setContacts(1, 0);
   assert.doesNotMatch(rows()[0], /contact/);
 });
+
+test("the page hears when the marks of roles that have gone are forgotten", async () => {
+  const { api } = fakeApi({ listings: { listings: [listing()], refresh: refresh() } });
+  const marks = createMarks(null);
+  marks.toggle("saved", 1);
+  marks.toggle("saved", 99);
+  const heard = [];
+  mount(api, { marks, onForgotten: () => heard.push(marks.onBoard()) });
+  await settle();
+  assert.deepEqual(heard, [1]);
+});

@@ -155,6 +155,7 @@ export function mountListings(
     marks = createMarks(),
     selected = null,
     onMark,
+    onForgotten,
   },
 ) {
   let alive = true;
@@ -539,6 +540,7 @@ export function mountListings(
     rows = new Map();
     headPaste.hidden = listings.length === 0;
     marks.keepOnly(listings.map((listing) => listing.id));
+    onForgotten?.();
     showRefresh(data.refresh);
     if (listings.length === 0) {
       heading.textContent = "No roles yet";
