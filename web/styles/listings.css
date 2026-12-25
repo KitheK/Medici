@@ -191,6 +191,20 @@
   transform: translateY(-2px);
   box-shadow: 0 12px 28px rgb(18 21 32 / 0.07);
 }
+[data-theme="dark"] .spotlight-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.45);
+}
+.days-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.days-left.urgent {
+  color: var(--warn);
+}
 .spotlight-open {
   display: grid;
   gap: 0.35rem;

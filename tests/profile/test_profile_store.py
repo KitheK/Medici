@@ -10,7 +10,7 @@ import pytest
 from medici.listings.store import get_facts, init_listings, save_facts
 from medici.profile.sections import DEFAULT_PREFERENCES, NAMES, SectionRefused, shown
 from medici.profile.store import ChangedElsewhere, load, save_section
-from medici.resume.schema.facts import UserFacts
+from medici.resume.schema.facts import ContactFact, UserFacts
 from medici.store.db import connect
 from tests.profile.profile_samples import SECTIONS, section
 
@@ -206,3 +206,12 @@ def test_two_jobs_at_one_place_keep_their_own_kind(conn):
     save_facts(conn, from_first_form(conn, employers=jobs))
     found = answer(conn)["experience"][0]
     assert (found["kind"], found["current"]) == ("co-op", False)
+
+def test_an_older_http_link_still_loads_and_does_not_block_other_changes(conn):
+    old = "http://example.test/wren"
+    contact = ContactFact("Wren Talbot-Ashe", "wren@example.test", links=(old,))
+    save_facts(conn, UserFacts(employers=(), schools=(), tools=(), contact=contact))
+    about = shown(load(conn).facts, load(conn).preferences)["about"]
+    assert about["links"] == [old]
+    saved = save_section(conn, "about", about | {"city": "Halifax, NS"}, version=load(conn).version)
+    assert (saved.facts.contact.city, saved.facts.contact.links) == ("Halifax, NS", (old,))

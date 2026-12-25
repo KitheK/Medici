@@ -31,6 +31,8 @@ test("roles sit in the column of their stage, and move when the stage changes", 
   let changes = 0;
   mountApplications(root, { api, marks, onChange: () => (changes += 1) });
   await settle();
+  assert.equal(changes, 1, "the mark on role 9, which has gone, was forgotten");
+  changes = 0;
   assert.match(text(column("Saved")), /Data engineering intern/);
   assert.match(text(column("Applied")), /Web co-op/);
   assert.match(text(column("Offer")), /No offers tracked/);
@@ -95,4 +97,32 @@ test("last three days show a take-care signal beside the count", async () => {
   await settle();
   assert.match(text(root), /Take care/);
   assert.match(text(root), /2 days left/);
+});
+
+const stageOf = (title) => all(root, (el) => el.getAttribute?.("aria-label") === `Stage for ${title}`)[0];
+
+test("after a stage change the focus stays on that role, and the change is read out", async () => {
+  const { api } = fakeApi({ listings: { listings: [listing({ id: 2, title: "Web co-op" })], refresh: refresh() } });
+  const marks = memoryMarks({ "medici-stages": '{"2":"applied"}' });
+  mountApplications(root, { api, marks });
+  await settle();
+  const status = all(root, (el) => el.getAttribute?.("role") === "status")[0];
+  const select = stageOf("Web co-op");
+  select.value = "offer";
+  await fire(select, "change");
+  assert.ok(document.activeElement === stageOf("Web co-op"));
+  assert.equal(text(status), "Web co-op is now in Offer.");
+});
+
+test("a role that leaves the stage being shown hands the focus to the stage filter", async () => {
+  const { api } = fakeApi({ listings: { listings: [listing({ id: 2, title: "Web co-op" })], refresh: refresh() } });
+  mountApplications(root, { api, marks: memoryMarks({ "medici-stages": '{"2":"applied"}' }) });
+  await settle();
+  const filter = all(root, (el) => el.getAttribute?.("aria-label") === "Show stage")[0];
+  filter.value = "applied";
+  await fire(filter, "change");
+  const select = stageOf("Web co-op");
+  select.value = "offer";
+  await fire(select, "change");
+  assert.ok(document.activeElement === filter);
 });

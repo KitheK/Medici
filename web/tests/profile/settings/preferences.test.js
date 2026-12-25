@@ -205,3 +205,18 @@ test("pressing the button at the top shows here at once, and is not an unsaved c
   screen.destroy();
   assert.equal(top.watched(), false);
 });
+
+test("saving something else does not store the theme that was chosen for this browser only", async () => {
+  const { calls } = await openWith(topButton("dark"), { saveProfile: profile({}, 8) });
+  choose("How emails end", "Thanks,");
+  await click(root, "Save preferences");
+  assert.equal(calls.at(-1)[3].theme, "system");
+});
+
+test("the button at the top also wins over a theme picked here and not saved", async () => {
+  const top = topButton();
+  await openWith(top);
+  await choose("Theme", "light");
+  top.press("dark");
+  assert.equal(field(root, "Theme").value, "dark");
+});

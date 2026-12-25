@@ -239,6 +239,36 @@ async function frame(browser) {
   await page.close();
 }
 
+/** Add a job, then follow it on the board. */
+async function board(browser) {
+  const page = await open(browser, 1440, 900);
+  const asked = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    dialog.dismiss();
+  });
+  await page.goto(`${origin}/#/add`);
+  await page.getByLabel("Link to the posting").fill("https://jobs.example.test/added");
+  await page.getByLabel("Company").fill("Oakmoss Labs");
+  await page.getByLabel("Job title").fill("Added co-op");
+  await page.getByRole("button", { name: "Add this job" }).click();
+  await page.getByRole("heading", { name: "Added co-op" }).first().waitFor();
+  await page.getByRole("radio", { name: "Applied", exact: true }).click();
+  await page.goto(`${origin}/#/applications`);
+  const picker = page.getByLabel("Stage for Added co-op");
+  await picker.selectOption("interviewing");
+  const focus = await page.evaluate(() => document.activeElement.getAttribute("aria-label"));
+  const columns = {};
+  for (const width of [1440, 1024, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    columns[width] = await page.evaluate(
+      () => getComputedStyle(document.querySelector(".board")).gridTemplateColumns.split(" ").length,
+    );
+  }
+  seen.board = { asked, focus, columns };
+  await page.close();
+}
+
 async function oldLink(browser) {
   const page = await open(browser, 1440, 900);
   await page.goto(`${origin}/#/facts`);
@@ -256,6 +286,7 @@ async function oldLink(browser) {
   try {
     await keyThenResearch(browser);
     await frame(browser);
+    await board(browser);
     await oldLink(browser);
     for (const [width, height] of [[1440, 900], [1024, 768], [375, 760]]) {
       await scrolling(browser, width, height);

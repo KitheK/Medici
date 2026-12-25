@@ -155,6 +155,10 @@ def test_the_app_works_in_a_browser(app):
     assert not seen["problems"], "\n".join(seen["problems"])
     assert seen["screens"] == 17 * 4  # every screen, at 1440 and 375 px, light and dark
     assert seen["oldLink"] == {"title": "Profile · Medici", "tab": "Profile", "at": "#/profile"}
+    board = seen["board"]
+    assert (board["asked"], board["focus"]) == ([], "Stage for Added co-op")
+    assert board["columns"]["1440"] >= 2 and board["columns"]["1024"] >= 2
+    assert board["columns"]["375"] == 1
     frame = seen["frame"]
     assert (frame["wrong"], frame["back"]) == ("#/", "#/saved")
     assert frame["tracked"] == "Applications (1)"

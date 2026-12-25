@@ -14,6 +14,7 @@ export function mountPaste(element, { api, go }) {
       hint: "Optional. The whole posting gives better contacts and drafts.",
     }),
   };
+  let added = false;
   const status = h("p", { class: "status", role: "status" });
   const add = h("button", { type: "submit", class: "main", onclick: submit }, "Add this job");
   const read = (name) => fields[name].input.value.trim();
@@ -31,6 +32,7 @@ export function mountPaste(element, { api, go }) {
         locations: read("locations") ? [read("locations")] : [],
         text: read("text"),
       });
+      added = true; // What was typed is saved, so leaving loses nothing.
       go(`#/listing/${listing.id}`);
     } catch (problem) {
       status.textContent = problem.message;
@@ -53,7 +55,7 @@ export function mountPaste(element, { api, go }) {
     ),
   );
   return {
-    unsaved: () => Object.keys(fields).some((name) => read(name)) && element.isConnected,
+    unsaved: () => !added && Object.keys(fields).some((name) => read(name)) && element.isConnected,
     destroy() {},
   };
 }

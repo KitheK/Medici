@@ -63,11 +63,17 @@ export function spotlightListingCard(listing, now, { marks, onMark }) {
         "div",
         { class: "spotlight-top" },
         companyMonogram(company, { id }),
-        ring(left, LIFETIME, {
-        text: String(left),
-        label: daysLeft(left),
-        tone: left <= 3 ? "warn" : "accent",
-        }),
+        h(
+          "span",
+          { class: left <= 3 ? "days-left urgent" : "days-left" },
+          daysLeft(left),
+          // The words say it; the ring is only a picture of it.
+          h(
+            "span",
+            { "aria-hidden": "true" },
+            ring(left, LIFETIME, { text: "", label: "", tone: left <= 3 ? "warn" : "accent" }),
+          ),
+        ),
       ),
       h("p", { class: "company" }, company),
       h("h3", {}, title),
