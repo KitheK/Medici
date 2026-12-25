@@ -119,3 +119,17 @@ test("keys, the profile and your data use the agreed addresses", async () => {
     ],
   );
 });
+
+test("a resume file is sent as bytes, without its name", async () => {
+  const { api, calls } = recorder(reply(200, { text: "a" }));
+  const bytes = new ArrayBuffer(3);
+  assert.deepEqual(await api.readResume(bytes), { text: "a" });
+  assert.deepEqual(calls, [
+    {
+      path: "/api/profile/read-file",
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: bytes,
+    },
+  ]);
+});
