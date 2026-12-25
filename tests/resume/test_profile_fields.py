@@ -139,12 +139,14 @@ def test_a_project_never_gets_the_link_of_another_with_the_same_name():
 
 def test_the_new_fields_are_printed_and_escaped():
     facts = replace(FACTS, certificates=(r"50% \input{evil} & more",))
-    tex = render_resume(facts_to_resume_document(facts), contact=facts.contact)
+    doc = facts_to_resume_document(facts)
+    tex = render_resume(doc, contact=facts.contact, groups=facts.tool_groups)
     body = tex.partition(r"\begin{document}")[2]
-    assert "Marrowgate $|$ +1 555 0100" in body
+    assert body.index("+1 555 0100") < body.index(r"{people.example.test/wren}} $|$ Marrowgate")
+    assert r"\textbf{Languages}{: Python}" in body and r"\textbf{Other}{: Flask}" in body
     assert r"\resumeItem{Awards: Larkspur Scholarship 2025}" in body
     assert r"\resumeItem{Relevant courses: Operating Systems, Compilers}" in body
-    assert r"\resumeItem{code.example.test/tidepool}" in body
+    assert rf"{{\href{{{LINK}}}{{\underline{{code.example.test/tidepool}}}}}}" in body
     assert r"\textbf{Spoken languages}{: English, Welsh}" in body
     assert r"\input{evil}" not in body and r"50\% \textbackslash{}input" in body
 

@@ -15,6 +15,11 @@ Fill Jake's resume template from validated JSON.
 ## Rules for this area
 
 - Escape every user-supplied string. Tested with hostile input.
+- Only an address that fully matches the short list of safe characters in `render.py` goes in `\href`
+  (https or a plain email). Any other is escaped text. Never widen the list to a character that means
+  something to LaTeX.
+- Skills are one flat list in the JSON. The user's groups (`UserFacts.tool_groups`) are given when
+  the PDF is made; a skill in no group prints under "Other", and with no groups there is one line.
 - No raw `\input`, `\write18` or other commands can come from data.
 
 ## Neighbours

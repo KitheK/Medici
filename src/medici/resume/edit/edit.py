@@ -14,13 +14,14 @@ from typing import Any
 from medici.resume.compile import CompileError, PageLimitError, compile_pdf
 from medici.resume.edit.text import clean, places, unprintable
 from medici.resume.render import escape_latex, render_resume
-from medici.resume.render.render import shown_link
+from medici.resume.render.render import email_tex, link_tex, shown_link
 from medici.resume.schema.facts import (
     ContactFact,
     EducationEntry,
     ExperienceEntry,
     ProjectEntry,
     ResumeDocument,
+    ToolGroups,
 )
 
 _MAX_CHARS = 100_000
@@ -140,14 +141,19 @@ def _texts(value: Any, here: str, item: str) -> tuple[str, ...]:
 # --- to a PDF ----------------------------------------------------------------
 
 
-def edited_pdf(doc: ResumeDocument, contact: ContactFact | None = None) -> bytes:
+def edited_pdf(
+    doc: ResumeDocument,
+    contact: ContactFact | None = None,
+    groups: ToolGroups | None = None,
+) -> bytes:
     """Return the one-page PDF, or raise `CompileError` with a message fit to show the user.
 
-    `contact` is the user's own name and details from their facts, for the heading.
+    `contact` is the user's own name and details from their facts, for the heading,
+    and `groups` their own groups of tools, for the skills.
     `PageLimitError` means it is longer than one page. Text is never cut or shrunk to fit.
     """
-    tex = render_resume(_tidy(doc), contact=contact)
-    lines = _wide_lines(doc)
+    tex = render_resume(_tidy(doc), contact=contact, groups=groups)
+    lines = _wide_lines(doc) + _wide_contact(contact)
     problem = _try(_refuse_wide_lines(tex, lines))
     if isinstance(problem, bytes):
         return problem
@@ -258,8 +264,8 @@ def _wide_lines(doc: ResumeDocument) -> list[tuple[str, int, str, str]]:
         row(f"Education {n}", school.school, school.location or "", heading)
         row(f"Education {n}", school.degree, school.dates, subheading)
     for n, job in enumerate(doc.experience, 1):
-        row(f"Experience {n}", job.employer, job.dates, heading)
-        row(f"Experience {n}", job.title, job.location or "", subheading)
+        row(f"Experience {n}", job.title, job.dates, heading)
+        row(f"Experience {n}", job.employer, job.location or "", subheading)
     for n, project in enumerate(doc.projects, 1):
         name, dates = clean(project.name), clean(project.dates)
         tools = ", ".join(tool for tool in map(clean, project.tools) if tool)
@@ -273,6 +279,20 @@ def _wide_lines(doc: ResumeDocument) -> list[tuple[str, int, str, str]]:
                 if len(word) >= _LONG_WORD:
                     lines.append((place, len(word), rf"\small {escape_latex(word)}", _BODY))
     return lines
+
+
+def _wide_contact(contact: ContactFact | None) -> list[tuple[str, int, str, str]]:
+    """The heading's addresses, which never wrap."""
+    if contact is None or not contact.name:
+        return []
+    shown = [(shown_link(link), link_tex(link)) for link in contact.links]
+    if contact.email:
+        shown.append((contact.email, email_tex(contact.email)))
+    return [
+        ("your contact details", len(text), rf"\small {tex}", r"\textwidth")
+        for text, tex in shown
+        if len(text) >= _LONG_WORD
+    ]
 
 
 def _refuse_wide_lines(tex: str, lines: list[tuple[str, int, str, str]]) -> str:
