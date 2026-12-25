@@ -7,7 +7,7 @@ export const ready = true;
 
 const FIELDS = [
   { key: "name", label: "Project" },
-  { key: "link", label: "Link", type: "url", hint: "Shown on your resume only." },
+  { key: "link", label: "Link", type: "url", hint: "Starting with https://. Shown on your resume only." },
   { key: "start", label: "Start", placeholder: "Jan 2026" },
   { key: "end", label: "End", placeholder: "Mar 2026" },
   { key: "tools", label: "Tools used", ...byComma },

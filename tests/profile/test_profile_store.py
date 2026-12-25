@@ -10,7 +10,7 @@ import pytest
 from medici.listings.store import get_facts, init_listings, save_facts
 from medici.profile.sections import DEFAULT_PREFERENCES, NAMES, SectionRefused, shown
 from medici.profile.store import ChangedElsewhere, load, save_section
-from medici.resume.schema.facts import ContactFact, UserFacts
+from medici.resume.schema.facts import ContactFact, ProjectFact, UserFacts
 from medici.store.db import connect
 from tests.profile.profile_samples import SECTIONS, section
 
@@ -215,3 +215,12 @@ def test_an_older_http_link_still_loads_and_does_not_block_other_changes(conn):
     assert about["links"] == [old]
     saved = save_section(conn, "about", about | {"city": "Halifax, NS"}, version=load(conn).version)
     assert (saved.facts.contact.city, saved.facts.contact.links) == ("Halifax, NS", (old,))
+
+
+def test_an_older_http_project_link_does_not_block_other_changes(conn):
+    old = "http://example.test/tide"
+    save_facts(conn, UserFacts((), (), (), projects=(ProjectFact("Tide Table", link=old),)))
+    projects = shown(load(conn).facts, load(conn).preferences)["projects"]
+    projects[0]["start"] = "Jan 2026"
+    saved = save_section(conn, "projects", projects, version=load(conn).version)
+    assert (saved.facts.projects[0].start, saved.facts.projects[0].link) == ("Jan 2026", old)

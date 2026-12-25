@@ -2900,7 +2900,7 @@
         "Adding a job opens it without asking about unsaved changes; leaving a half-filled form still asks",
         "The applications board uses more than one column when it is wide enough",
         "After a stage change the keyboard stays on that role's stage picker and the change is read out",
-        "In About you, a new link that does not start with https:// is refused by the API, and the page says so under Links, and a profile saved with an older http:// link still opens and saves its other fields",
+        "A link that does not start with https:// is refused by the page and the API, and a profile saved with an older http:// link still opens and saves its other fields",
         "A role card says how many days are left in words",
         "The hover on a role card can be seen in dark"
       ],

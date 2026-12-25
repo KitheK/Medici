@@ -7,7 +7,7 @@ what is saved: a missing one is refused, so a screen that forgets a field cannot
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -41,7 +41,7 @@ _MAX_TEXT = 20_000  # as in the first facts form, so whatever it saved can be sa
 _MAX_SHORT = 200
 _MAX_LINK = 2_000
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_LINK_HELP = "Each link must start with https:// or http://"
+_LINK_HELP = "Each link must start with https://"
 
 
 class SectionRefused(ValueError):
@@ -194,14 +194,19 @@ class _Check:
             return ""
         return value
 
-    def link(self, value: Any, path: str) -> str | None:
+    def link(self, value: Any, path: str, kept: Collection[str | None]) -> str | None:
+        """An https link. One in `kept`, saved before this rule, may stay as it is: otherwise
+        nothing else in its section could be changed."""
         text = self.text(value, path, _MAX_LINK)
         if not text:
             return None
         try:
             if _CONTROL.search(text):
                 raise ValueError
-            return web_link(text)
+            link = web_link(text)
+            if not link.lower().startswith("https://") and link not in kept:
+                raise ValueError
+            return link
         except ValueError:
             self.refuse(path, _LINK_HELP)
             return None
@@ -212,12 +217,9 @@ def _about(check: _Check, value: Any, facts: UserFacts) -> UserFacts:
     name, email, phone, city = (
         check.text(data[key], key, _MAX_SHORT) for key in ("name", "email", "phone", "city")
     )
-    links = [check.link(link, "links") for link in check.items(data["links"], "links")]
-    links = [link for link in links if link]
-    # One saved before this rule may stay, or nothing else here could be changed.
     kept = facts.contact.links if facts.contact else ()
-    if any(not link.lower().startswith("https://") and link not in kept for link in links):
-        check.refuse("links", "Each link must start with https://")
+    links = [check.link(link, "links", kept) for link in check.items(data["links"], "links")]
+    links = [link for link in links if link]
     if len(links) > MAX_CONTACT_LINKS:
         check.refuse("links", f"Up to {MAX_CONTACT_LINKS} links")
     if not name and (email or phone or links):
@@ -282,12 +284,13 @@ def _experience(check: _Check, value: Any, facts: UserFacts) -> UserFacts:
 
 
 def _projects(check: _Check, value: Any, facts: UserFacts) -> UserFacts:
+    kept = {project.link for project in facts.projects}
     projects = tuple(
         ProjectFact(
             **texts,
             tools=check.texts(data["tools"], f"{n}.tools"),
             bullets=check.texts(data["bullets"], f"{n}.bullets"),
-            link=check.link(data["link"], f"{n}.link"),
+            link=check.link(data["link"], f"{n}.link", kept),
         )
         for n, data, texts in _entries(check, value, ("start", "end"), ("link", "tools", "bullets"))
     )

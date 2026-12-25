@@ -104,3 +104,8 @@ def test_a_city_alone_needs_no_name():
 def test_a_new_link_in_about_you_must_be_https():
     fields = refused("about", edited("about", links=["http://example.test/wren"]))
     assert fields == {"about.links": "Each link must start with https://"}
+
+
+def test_a_new_project_link_must_be_https():
+    fields = refused("projects", edited("projects", link="http://example.test/tide"))
+    assert fields == {"projects.0.link": "Each link must start with https://"}
