@@ -339,4 +339,5 @@ def test_the_log_counts_why_people_are_dropped_and_names_nobody(caplog):
     assert record.getMessage() == (
         "people search citations=5 proposed=7 suggestable=2 may_have_left=1 model_unsure=1"
         " not_a_full_name=1 not_named=1 address_in_quote=0 other_company=1 role_not_found=1"
+        " unreadable_answer=0"
     )

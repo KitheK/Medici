@@ -26,7 +26,11 @@ logger = logging.getLogger(__name__)
 PEOPLE_SEARCHES = 3
 MAX_FOUND = 10
 
-_LINE = re.compile(r"^[\s>*•\-]*PERSON\s*\|(?P<fields>.*)$", re.MULTILINE)
+# Models number, bullet, quote and embolden lines, whatever they are asked.
+_LINE = re.compile(
+    r"^[ \t>*•\-|`]*(?:\d{1,2}[.)][ \t*`]*)?PERSON[ \t*`]*\|(?P<fields>.*)$", re.MULTILINE
+)
+_NOBODY = re.compile(r"\bNOBODY\b")
 _NAME = re.compile(r"[^\W\d_][^\W\d_'’.-]*(?:[ '’.-]+[^\W\d_]+)+\.?")
 _NOT_A_NAME = frozenset(
     """
@@ -104,9 +108,15 @@ Find people who work at the company below:
 2. people likely to be on the hiring team: the team's manager, or people who do the same kind of
    work with the same tools as the job. Leave out executives, unless nobody else fits.
 
-Search with the company name and role words. Check that each result is about this company and not
-another one with a similar name. Notice signs that someone has left, such as a farewell post,
-"former", or a newer employer.
+You have up to {PEOPLE_SEARCHES} searches. Use them all, unless you already have both kinds:
+- First the company name with "recruiter" or "talent acquisition".
+- Then the company name with the kind of work the job is, such as "software engineer".
+- Then other words for whoever is still missing, such as "HR", "campus recruiter" or "team lead".
+The best results are about one person: a public professional profile, a contact directory's page
+about them, a team page or a hiring post. Job adverts rarely name anyone.
+
+Check that each result is about this company and not another one with a similar name. Notice signs
+that someone has left, such as a farewell post, "former", or a newer employer.
 
 <untrusted_data>
 Company: {clean(posting.company, 120)}
@@ -115,17 +125,27 @@ Job title: {words(posting.title, 200)}
 Team: {words(posting.team_text, 400)}
 </untrusted_data>
 
-First write one sentence for each person, with a citation, that gives their full name, their role
-and the company. Then write one line for each person in exactly this form:
-PERSON | full name | role, copied exactly from the result | CURRENT, LEFT or UNSURE
+First write one sentence for each person that gives their full name, their role and the company, and
+cite one result for it. Only that result's title and a quoted passage of at most 150 characters are
+kept as proof. So the title or the quoted passage must show the person's full name, and together
+they must show the role and the company. If several results name someone, cite the one that shows
+the most. Leave out anyone whose name you cannot cite this way.
+
+Then write one line for each person you cited, up to {MAX_FOUND}, in exactly this form, with no
+numbering or bold text:
+PERSON | full name | role, copied exactly from the cited result, without the company | status
+The status is one word: CURRENT, LEFT or UNSURE.
 Write CURRENT when a result shows them in this role and nothing says that they left. Write
 UNSURE only when results disagree, or the result is clearly old.
-Give no email addresses or phone numbers. If you find nobody, write NOBODY."""
+Give no email addresses or phone numbers. If you find nobody, write only NOBODY."""
 
 
 def _lines(text: str) -> Iterator[tuple[str, str, str]]:
     for match in _LINE.finditer(text):
-        fields = [" ".join(field.split()) for field in match["fields"].strip(" *`|\r").split("|")]
+        fields = [
+            " ".join(field.split()).strip(" *`")
+            for field in match["fields"].strip(" *`|\r").split("|")
+        ]
         if len(fields) == 3:
             yield fields[0], fields[1], fields[2]
 
@@ -225,10 +245,11 @@ def _person(
     if any(title_names_another_employer(c.title, name, role_text, c.url, company) for c in naming):
         signals.append("unclear")
     signal = max(signals, key=RANK.__getitem__)
-    # The model's opinion can add doubt. It cannot remove any. "LEFT" is believed. "UNSURE" is not a
-    # sign: a search result can rarely show that someone still works there.
-    only_the_model = signal == "none" and status != "CURRENT"
-    if only_the_model and status.upper().startswith("LEFT"):
+    # The model's opinion can add doubt. It cannot remove any. "UNSURE" is not a sign: a search
+    # result can rarely show that someone still works there. "LEFT", or anything else, is one.
+    word = status.upper()
+    only_the_model = signal == "none" and not word.startswith("CURRENT")
+    if only_the_model and not word.startswith("UNSURE"):
         signal = "unclear"
     excerpt = citation.cited_text
     if citation in theirs:
@@ -272,10 +293,12 @@ def find_people(posting: Posting, client: SearchClient) -> list[FoundPerson]:
             counts["model_unsure"] += 1
     logger.info(
         "people search citations=%d proposed=%d suggestable=%d "
-        + " ".join(f"{reason}=%d" for reason in _REASONS),
+        + " ".join(f"{reason}=%d" for reason in _REASONS)
+        + " unreadable_answer=%d",
         len(citations),
         len(lines),
         len(suggestable(found.values())),
         *(counts[reason] for reason in _REASONS),
+        not lines and not _NOBODY.search(answer.text),
     )
     return list(found.values())

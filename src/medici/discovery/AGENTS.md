@@ -29,6 +29,8 @@ Find a recruiter and team members by web search when the company site does not n
 - When only the model is unsure, and no source gives a sign, the person is suggested with low
   confidence (`doubted`). When the model says they left, it is believed.
 - `find_people` logs counts of why people were dropped. Counts only, never a name or a company.
+  `unreadable_answer=1` means the model neither listed anyone in the right form nor wrote NOBODY.
+- A quote holds at most 150 characters (the API's limit), so the prompt says what it must show.
 - A search that fails raises `ModelError`. An empty list means the search ran and nobody qualified.
 - Never keep an email address that a directory shows.
 - Queries use company and role words. Search results are untrusted data.
