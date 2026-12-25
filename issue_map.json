@@ -2813,8 +2813,8 @@
         "Saved locally shows from 768 px up, and nothing scrolls sideways at 1440, 1024, 768 or 375 px",
         "Every link and button in the frame and the role list is at least 24 px high on a phone, and the main ones 40 px"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Workstream L, frontend polish (docs/workstreams.md). Covers #222, #232, #229, #223, #230, #231."
     },
     {
@@ -2857,8 +2857,8 @@
         "A quote is shown exactly as stored, in one pair of quotation marks",
         "The demo's excerpts are whole sentences of at most 150 characters"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Workstream L, frontend polish (docs/workstreams.md). Covers #217, #220, #221, #224, #225, #226."
     },
     {
@@ -2904,8 +2904,8 @@
         "A role card says how many days are left in words",
         "The hover on a role card can be seen in dark"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Workstream L, frontend polish (docs/workstreams.md). Covers #216, #218, #219, #227, #228, #234, #235."
     }
   ]
