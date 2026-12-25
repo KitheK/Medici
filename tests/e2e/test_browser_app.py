@@ -1,12 +1,13 @@
 """The whole app in a real browser: the real server and database, and a made-up Anthropic answer.
 
-It needs node and Playwright with its Chromium, which this repository does not install. CI has
-neither, so there it is skipped; run it on a machine that has them before changing the frame.
+It needs node and Playwright with its Chromium: `make install-browser`. Without them it is skipped,
+unless MEDICI_REQUIRE_BROWSER is set, as it is in CI: then it fails.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import threading
@@ -64,17 +65,23 @@ RESUME = {
 }
 
 
+def _missing(what: str) -> None:
+    if os.environ.get("MEDICI_REQUIRE_BROWSER"):
+        pytest.fail(f"{what}. Run `make install-browser`.")
+    pytest.skip(f"{what}, so the app was not checked in a browser")
+
+
 @pytest.fixture(scope="module", autouse=True)
 def browser() -> None:
     if shutil.which("node") is None:
-        pytest.skip("node is not installed, so the app was not checked in a browser")
+        _missing("node is not installed")
     check = (
         "const { existsSync } = require('node:fs');"
         "process.exit(existsSync(require('playwright').chromium.executablePath()) ? 0 : 1)"
     )
     found = subprocess.run(["node", "-e", check], capture_output=True, cwd=SCRIPT.parent)
     if found.returncode != 0:
-        pytest.skip("Playwright or its Chromium is not installed: the app was not checked in one")
+        _missing("Playwright or its Chromium is not installed")
 
 
 @pytest.fixture
@@ -97,6 +104,8 @@ def app(tmp_path, monkeypatch):
         return ANSWER
 
     monkeypatch.setattr("medici.discovery.search.default_post_json", anthropic)
+    # The resume's PDF is made up too, so the test is the same with and without LaTeX.
+    monkeypatch.setattr("medici.resume.edit.edit.compile_pdf", lambda _tex: b"%PDF-1.4 invented")
     stages = replace(load_stages(tmp_path / "medici.db"), refresh=None)
     now = datetime.now(UTC)
     rows = [

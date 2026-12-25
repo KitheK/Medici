@@ -114,5 +114,5 @@ Reusable patterns keep screens feeling like one product:
 - Then `python3 -m medici.api --demo` in the browser:
   - desktop at 1440 px, light and dark;
   - phone at 375 px, with no sideways scrolling.
-- `tests/e2e/test_browser_app.py` drives the app in Chromium. CI skips it, because Playwright is not
-  installed there: run it yourself after changing the frame, scrolling, keys or research.
+- `tests/e2e/test_browser_app.py` drives the app in Chromium, on every PR. To run it yourself:
+  `make install-browser` once, then `make test-e2e`. Without the first it is skipped.

@@ -64,13 +64,17 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      MEDICI_REQUIRE_BROWSER: "1"  # fail, never skip, when Playwright or its Chromium is missing
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
       - run: make install
+      - run: make install-browser
       - run: make test-e2e
-      # Playwright joins here when web/package.json exists (first web issue).
 
   scope:
     if: github.event_name == 'pull_request'
