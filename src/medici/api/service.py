@@ -448,7 +448,8 @@ class Service:
             raise ApiError(422, "resume_unfinished", _sentence(error)) from None
         try:
             # The heading is the user's own name and details, from their facts only.
-            return Answer(200, pdf=resume.edited_pdf(doc, facts.contact if facts else None))
+            own = (facts.contact, facts.tool_groups) if facts else ()
+            return Answer(200, pdf=resume.edited_pdf(doc, *own))
         except resume.page_limit_error as error:
             raise ApiError(422, "too_long", _sentence(error)) from None
         except resume.pdf_error as error:

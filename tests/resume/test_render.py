@@ -123,13 +123,13 @@ def test_skill_text_like_macro_does_not_break_render():
     assert r"\section{Education}" not in tex  # no education, so no section
 
 
-def test_experience_subheading_employer_bold_before_title():
+def test_experience_subheading_title_bold_before_employer():
     tex = render_resume(_SAMPLE, template_path=_TEMPLATE)
     employer = escape_latex("Loominary Labs")
     title = escape_latex("Platform Engineer")
     dates = escape_latex("Jun 2019 -- Present")
     location = escape_latex("Ficton, EX")
-    chunk = f"{{{employer}}}{{{dates}}}\n {{{title}}}{{{location}}}"
+    chunk = f"{{{title}}}{{{dates}}}\n {{{employer}}}{{{location}}}"
     assert chunk in tex
 
 
@@ -164,7 +164,9 @@ def test_the_heading_is_the_users_name_and_contact_details_from_their_facts():
     heading = body.partition(r"\section")[0]
     assert r"\scshape Wren Talbot-Ashe" in heading
     assert (
-        "+1 555 0100 $|$ wren@example.test $|$ example.test/wren $|$ code.example.test/wren"
+        r"+1 555 0100 $|$ \href{mailto:wren@example.test}{\underline{wren@example.test}}"
+        r" $|$ \href{https://www.example.test/wren/}{\underline{example.test/wren}}"
+        r" $|$ \href{https://code.example.test/wren}{\underline{code.example.test/wren}}"
         in heading
     )
 
