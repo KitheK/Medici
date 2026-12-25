@@ -148,6 +148,9 @@ def test_the_app_works_in_a_browser(app):
     assert (seen["found"], seen["sameVisit"], seen["keyLeftInPage"]) == (True, True, False)
     assert "1 contact" in seen["row"]  # the list was not loaded again
     assert seen["role"]["stage"] == ["radio", True]
+    before, quote, after = seen["role"]["quote"]
+    assert (before, after) == ('"\u201c"', '"\u201d"')  # one pair, around the stored words
+    assert quote == ANSWER["content"][2]["citations"][0]["cited_text"]
     assert not seen["role"]["outside"], "the map runs past its card on a phone"
     assert asked and {key for _url, key in asked} == {KEY}
 
@@ -155,6 +158,8 @@ def test_the_app_works_in_a_browser(app):
     assert not seen["problems"], "\n".join(seen["problems"])
     assert seen["screens"] == 17 * 4  # every screen, at 1440 and 375 px, light and dark
     assert seen["oldLink"] == {"title": "Profile · Medici", "tab": "Profile", "at": "#/profile"}
+    hover = seen["hover"]
+    assert hover["after"] == hover["accent"] != hover["before"]
     board = seen["board"]
     assert (board["asked"], board["focus"]) == ([], "Stage for Added co-op")
     assert board["columns"]["1440"] >= 2 and board["columns"]["1024"] >= 2

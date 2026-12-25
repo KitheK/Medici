@@ -169,7 +169,12 @@ async function roleOnAPhone(browser) {
       .filter((el) => el.getBoundingClientRect().right > edge)
       .map((el) => `${el.tagName}.${el.getAttribute("class")}`);
   });
-  seen.role = { stage, outside };
+  const quote = await page.locator(".cards blockquote").first().evaluate((el) => [
+    getComputedStyle(el, "::before").content,
+    el.textContent,
+    getComputedStyle(el, "::after").content,
+  ]);
+  seen.role = { stage, outside, quote };
   await page.close();
 }
 
@@ -239,6 +244,29 @@ async function frame(browser) {
   await page.close();
 }
 
+/** In dark, the edge of a role card before and under the pointer. */
+async function darkHover(browser) {
+  const page = await open(browser, 1440, 900, "dark");
+  await page.goto(`${origin}/#/`);
+  const card = page.locator(".spotlight-card").first();
+  await card.waitFor();
+  const edge = () => card.evaluate((el) => getComputedStyle(el).borderTopColor);
+  await page.mouse.move(2, 2);
+  const before = await edge();
+  await card.hover();
+  await page.waitForTimeout(400);
+  const accent = await card.evaluate((el) => {
+    const probe = document.createElement("i");
+    probe.className = "tag accent";
+    el.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  seen.hover = { before, after: await edge(), accent };
+  await page.close();
+}
+
 /** Add a job, then follow it on the board. */
 async function board(browser) {
   const page = await open(browser, 1440, 900);
@@ -286,6 +314,7 @@ async function oldLink(browser) {
   try {
     await keyThenResearch(browser);
     await frame(browser);
+    await darkHover(browser);
     await board(browser);
     await oldLink(browser);
     for (const [width, height] of [[1440, 900], [1024, 768], [375, 760]]) {

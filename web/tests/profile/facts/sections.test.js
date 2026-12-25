@@ -172,10 +172,12 @@ test("a refused save shows each problem beside its field and keeps the text", as
 });
 
 test("a problem with the links as a whole shows under them", async () => {
-  const problem = new Problem("Fix the links.", { fields: { "about.links": "At most three links" } });
+  const said = "Each link must start with https://";
+  const problem = new Problem("Fix the links.", { fields: { "about.links": said } });
   await open(about, server(profile(), { saveProfile: problem }));
   await click(root, "Save about you");
-  assert.match(text(all(root, (el) => el.getAttribute("aria-label") === "Links")[0]), /At most three links/);
+  assert.ok(text(all(root, (el) => el.getAttribute("aria-label") === "Links")[0]).includes(said));
+  assert.match(text(root), /Not saved/);
 });
 
 test("when another tab saved first, the page says so and what was typed can still be saved", async () => {
