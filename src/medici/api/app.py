@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from medici.api import upload
 from medici.api.schemas import ApiError
 from medici.api.service import Answer, Service, find_route
 from medici.api.stages import Stages
@@ -100,17 +101,26 @@ class Handler(BaseHTTPRequestHandler):
         ):
             raise ApiError(403, "forbidden", "Another website may not use Medici.")
 
-    def _read_json(self) -> Any:
+    def _read_body(self, most: int, kind: str, too_big: ApiError, wrong_kind: ApiError) -> bytes:
         length = self.headers.get("Content-Length", "")
         if self.headers.get("Transfer-Encoding") or not (length.isascii() and length.isdigit()):
             raise ApiError(411, "length_required", "The request must state its length.")
-        if len(length) > 12 or int(length) > MAX_BODY:
-            raise ApiError(413, "too_large", "That is too much text to save at once.")
-        kind = self.headers.get("Content-Type", "").partition(";")[0].strip().lower()
-        if kind != "application/json":
-            raise ApiError(415, "json_required", "The request must be JSON.")
+        if len(length) > 12 or int(length) > most:
+            raise too_big
+        if self.headers.get("Content-Type", "").partition(";")[0].strip().lower() != kind:
+            raise wrong_kind
         raw = self.rfile.read(int(length))
         self._unread_body = False
+        return raw
+
+    def _read_file(self, most: int) -> bytes:
+        wrong_kind = ApiError(415, "file_required", "The request must be a file.")
+        return self._read_body(most, "application/octet-stream", upload.too_big(), wrong_kind)
+
+    def _read_json(self) -> Any:
+        too_big = ApiError(413, "too_large", "That is too much text to save at once.")
+        wrong_kind = ApiError(415, "json_required", "The request must be JSON.")
+        raw = self._read_body(MAX_BODY, "application/json", too_big, wrong_kind)
         try:
             return json.loads(raw.decode("utf-8"), parse_constant=_refuse_constant)
         except (ValueError, RecursionError):
@@ -125,7 +135,10 @@ class Handler(BaseHTTPRequestHandler):
             path = urlsplit(self.path).path
             if path.startswith("/api/"):
                 route = find_route(self.command, path)
-                body = self._read_json() if self.command in _WRITES else None
+                if route.part is upload:
+                    body = self._read_file(upload.FILES[route.name])
+                else:
+                    body = self._read_json() if self.command in _WRITES else None
                 self._write(self.server.service.handle(route, body))
             elif self.command == "GET":
                 self._write_page(path)

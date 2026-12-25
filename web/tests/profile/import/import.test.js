@@ -192,3 +192,94 @@ test("the same item or skill is never added twice", () => {
   const twice = withAdded("skills", { ...EMPTY, languages: ["Rust"], other: ["rust"] }, saved.skills);
   assert.deepEqual([twice.languages.at(-1), twice.other], ["Rust", []]);
 });
+
+// --- a file instead of pasting (E5-9) ---
+
+const FILE_TEXT = "Wren Talbot-Ashe\nOakmoss Labs, Intern";
+const READ = { text: FILE_TEXT, kind: "pdf", shortened: false };
+const BOX = "The text of your resume";
+const file = (size = 9) => ({ size, arrayBuffer: async () => `bytes of ${size}` });
+const readCalls = (calls) => calls.filter(([name]) => name === "readResume");
+async function choose(...files) {
+  const picker = all(root, (el) => el.getAttribute("type") === "file")[0];
+  picker.files = files;
+  await fire(picker, "change");
+}
+
+test("a chosen file fills the same box, and the same steps follow", async () => {
+  const { calls, asked, saves } = start({ readResume: () => READ });
+  await settle();
+  assert.ok(button(root, "Choose a file: PDF, Word, LaTeX or text"));
+  assert.match(text(root), /reads it on this computer and does not keep it/);
+  await choose(file());
+  assert.deepEqual(readCalls(calls), [["readResume", "bytes of 9"]]);
+  assert.equal(field(root, BOX).value, FILE_TEXT);
+  assert.equal(document.activeElement, field(root, BOX));
+  assert.deepEqual(asked(), []);
+  await click(root, "Take out my details");
+  assert.deepEqual(asked(), [["suggestProfile", FILE_TEXT, "Wren Talbot-Ashe"]]);
+  assert.equal(all(root, "pre")[0].textContent, CLEAN);
+  assert.deepEqual(saves(), []);
+});
+
+test("text already typed is replaced only after asking", async () => {
+  const { calls } = start({ readResume: () => ({ ...READ, shortened: true }) });
+  await settle();
+  await type(field(root, BOX), PASTED);
+  await choose(file());
+  assert.deepEqual(readCalls(calls), []);
+  await click(root, "Keep my text");
+  assert.equal(field(root, BOX).value, PASTED);
+  assert.doesNotMatch(text(root), /already text in the box/);
+  await choose(file());
+  await click(root, "Replace my text");
+  assert.equal(field(root, BOX).value, FILE_TEXT);
+  assert.match(text(root), /the end is left out/);
+});
+
+test("a file that is too big, or more than one, is never sent", async () => {
+  const { calls } = start({ readResume: () => READ });
+  await settle();
+  await choose(file(5 * 1024 * 1024 + 1));
+  assert.match(text(root), /too big/);
+  await choose(file(), file());
+  assert.match(text(root), /one file at a time/);
+  assert.deepEqual(readCalls(calls), []);
+});
+
+test("a file that cannot be read says why and leaves the box as it was", async () => {
+  start({ readResume: () => new Problem("This PDF is locked.", { code: "unreadable" }) });
+  await settle();
+  await choose(file());
+  assert.match(text(root), /This PDF is locked\./);
+  assert.equal(field(root, BOX).value, "");
+  assert.equal(field(root, BOX).readOnly, false);
+  await choose({ size: 9, arrayBuffer: async () => Promise.reject(new Error("gone")) });
+  assert.match(text(root), /could not be opened/);
+});
+
+test("a dropped file is read, and other things dropped are left to the browser", async () => {
+  const { calls } = start({ readResume: () => READ });
+  await settle();
+  const area = all(root, (el) => el.className === "import-step")[0];
+  let stopped = 0;
+  const preventDefault = () => (stopped += 1);
+  await fire(area, "drop", { preventDefault, dataTransfer: { types: ["text/plain"], files: [] } });
+  assert.equal(stopped, 0);
+  await fire(area, "dragover", { preventDefault, dataTransfer: { types: ["Files"], files: [] } });
+  await fire(area, "drop", { preventDefault, dataTransfer: { types: ["Files"], files: [file()] } });
+  assert.equal(stopped, 2);
+  assert.equal(readCalls(calls).length, 1);
+  assert.equal(field(root, BOX).value, FILE_TEXT);
+});
+
+test("leaving while a file is read changes nothing", async () => {
+  let answer;
+  const { screen } = start({ readResume: () => new Promise((resolve) => (answer = resolve)) });
+  await settle();
+  await choose(file());
+  screen.destroy();
+  answer(READ);
+  await settle();
+  assert.equal(field(root, BOX).value, "");
+});

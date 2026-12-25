@@ -3,7 +3,8 @@ name = "medici"
 version = "0.0.1"
 description = "Turn one job posting into a sourced outreach plan."
 requires-python = ">=3.11"
-dependencies = []
+# pypdf reads an uploaded PDF. 7.4.2 is the first with every known limit on memory and time.
+dependencies = ["pypdf>=7.4.2,<8"]
 
 [project.optional-dependencies]
 dev = ["pytest>=9.2.0", "ruff>=0.17.6", "pyyaml>=6"]

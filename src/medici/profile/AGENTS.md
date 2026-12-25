@@ -6,6 +6,16 @@ Issues: E15-5, E15-8, E15-9, E5-9. Read the issue's `acceptance` list in `issue_
 
 The user's own profile: facts, preferences, what is missing, the download and deletion.
 
+## Reading an uploaded resume
+
+`read_file.py` tells what a file is from its bytes and hands it to `read_word.py`, `read_latex.py` or
+`read_pdf.py`. `pdf_process.py` runs alone in a process of its own and may import only the standard
+library and pypdf.
+
+- An uploaded file is hostile input. Limit sizes while reading, and add nothing that can go back over
+  what it read. Never run or open anything a file names.
+- The file and its text are never written to disk, logged or put in an error.
+
 ## Rules for this area
 
 - Name, email, phone, city, links and preferences never reach a model.
