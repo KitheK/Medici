@@ -257,7 +257,16 @@
 .stage-bar .muted {
   font-size: 0.8125rem;
 }
+@media (min-width: 56.01rem) {
+  .stage-jump {
+    display: none;
+  }
+}
 @media (max-width: 56rem) {
+  .stage-jump,
+  .stage-seg {
+    min-height: 40px;
+  }
   .stage-bar {
     position: static;
   }

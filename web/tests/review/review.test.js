@@ -474,3 +474,53 @@ test("on a computer both parts show and there are no tabs, also after the window
   screen.destroy();
   assert.equal(phone.listeners, 0);
 });
+
+test("a confirmed address says so first, then that Medici has not verified it", async () => {
+  const { api } = fakeApi({
+    listing: detail({ people: [person({ guess_status: "confirmed" }), { ...team, email: "a.b@example.test" }] }),
+  });
+  mount(api);
+  await settle();
+  const [worked, guessed] = cards().map((card) =>
+    all(card, (el) => el.getAttribute?.("class") === "address-note").map(text)[0],
+  );
+  assert.match(worked, /^You marked this address as working\s*unverified by Medici$/);
+  assert.match(guessed, /^unverified$/);
+});
+
+test("the role list hears how many people there are after a search and a removal", async () => {
+  const { api } = fakeApi({
+    listing: detail(),
+    research: detail({ people: [person(), team] }),
+    optOut: {},
+  });
+  const heard = [];
+  mount(api, { onPeople: (id, count) => heard.push([id, count]) });
+  await settle();
+  await click(root, "Find contacts");
+  assert.deepEqual(heard.at(-1), [1, 2]);
+  await click(cards()[0], "Remove this person");
+  await click(cards()[0], "Yes, remove");
+  assert.deepEqual(heard.at(-1), [1, 1]);
+});
+
+test("a button under the title says the stage and goes to its picker", async () => {
+  const { api } = fakeApi({ listing: detail() });
+  const marks = createMarks(null);
+  mount(api, { marks });
+  await settle();
+  assert.ok(button(root, "Stage: Not applied"));
+  await click(root, "Interviewing");
+  await click(root, "Stage: Interviewing");
+  assert.equal(document.activeElement.getAttribute("role"), "radio");
+  assert.equal(text(document.activeElement), "Interviewing");
+});
+
+test("a quote is shown exactly as it is stored", async () => {
+  const excerpt = 'She said "hello,  world" and left it un';
+  const { api } = fakeApi({ listing: detail({ people: [person({ excerpt })] }) });
+  mount(api);
+  await settle();
+  const quotes = all(root, "blockquote").map((el) => el.textContent);
+  assert.deepEqual([...new Set(quotes)], [excerpt]);
+});

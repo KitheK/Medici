@@ -40,7 +40,8 @@ const OVERLAP_ICON = { strong: "have", good: "yes", warn: "caution" };
 
 /**
  * A Save button. The page has two (in the header and beside the stage), so every button for the
- * listing is kept in `savers` by where it sits, and a click redraws them all.
+ * listing is kept in `savers` by where it sits, and a click redraws them all. The button that names
+ * the stage is kept there too.
  */
 function saveToggle(listing, marks, onMark, savers, where) {
   const control = h("button", { type: "button", class: "quiet small bookmark-btn" });
@@ -113,7 +114,19 @@ function tally(listing, people, match) {
   );
 }
 
-function listingHead(listing, now, { marks, onMark, people, match, savers }) {
+const stageName = (listing, marks) =>
+  STAGE_SEGMENTS.find(([key]) => key === (marks.stageOf?.(listing.id) ?? ""))[1];
+
+/** On a phone the stage picker is at the end of a long page: this goes there. */
+function stageJump(listing, marks, savers, toStage) {
+  const control = h("button", { type: "button", class: "quiet small stage-jump", onclick: toStage });
+  const draw = () => control.replaceChildren(icon("board"), `Stage: ${stageName(listing, marks)}`);
+  savers.set("jump", draw);
+  draw();
+  return control;
+}
+
+function listingHead(listing, now, { marks, onMark, people, match, savers, toStage }) {
   return h(
     "header",
     { class: "listing-head" },
@@ -139,7 +152,12 @@ function listingHead(listing, now, { marks, onMark, people, match, savers }) {
           ),
           link(listing.url, ["Original posting", icon("external")]),
         ),
-        h("div", { class: "actions" }, saveToggle(listing, marks, onMark, savers, "head")),
+        h(
+          "div",
+          { class: "actions" },
+          saveToggle(listing, marks, onMark, savers, "head"),
+          stageJump(listing, marks, savers, toStage),
+        ),
       ),
     ),
     tally(listing, people, match),
@@ -162,6 +180,7 @@ function stageBar(listing, marks, onMark, savers) {
     onMark?.("stage", listing.id);
     said.textContent = value ? "Saved on this computer." : "";
     draw();
+    for (const redraw of savers.values()) redraw();
     if (focus) picker.childNodes[STAGE_SEGMENTS.findIndex(([key]) => key === value)]?.focus();
   }
 
@@ -204,7 +223,7 @@ function stageBar(listing, marks, onMark, savers) {
 
   draw();
 
-  return h(
+  const el = h(
     "div",
     { class: "stage-bar" },
     h(
@@ -227,6 +246,8 @@ function stageBar(listing, marks, onMark, savers) {
       said,
     ),
   );
+  const chosen = () => STAGE_SEGMENTS.findIndex(([key]) => key === (marks.stageOf?.(listing.id) ?? ""));
+  return { el, focus: () => picker.childNodes[chosen()].focus({ preventScroll: true }) };
 }
 
 function descriptionPanel(listing) {
@@ -326,6 +347,7 @@ export function mountListing(
     loadEditor = importEditor,
     marks = createMarks(),
     onMark,
+    onPeople,
     loadProfile = async () => null,
     phone = onePhoneColumn(),
   },
@@ -342,10 +364,16 @@ export function mountListing(
   const head = h("div", { class: "head-slot" });
   const savers = new Map();
   const map = h("details", { class: "map", hidden: true });
+  let bar = null;
+
+  function toStage() {
+    bar?.el.scrollIntoView({ block: "center" });
+    bar?.focus();
+  }
 
   function drawHead() {
     if (!listing) return;
-    head.replaceChildren(listingHead(listing, now(), { marks, onMark, people, match, savers }));
+    head.replaceChildren(listingHead(listing, now(), { marks, onMark, people, match, savers, toStage }));
   }
   const news = h("div", { role: "status" });
   const cards = h("div", { class: "cards" });
@@ -407,6 +435,8 @@ export function mountListing(
         await api.optOut(person.id);
         people = people.filter((other) => other.id !== person.id);
         drawPeople();
+        drawPeopleIntro();
+        onPeople?.(id, people.length);
         findButton();
         news.replaceChildren(h("p", { class: "notice" }, "Removed."));
         find.focus();
@@ -464,6 +494,7 @@ export function mountListing(
     findButton({ searched: true });
     drawPeopleIntro();
     drawPeople();
+    onPeople?.(id, people.length);
     await openEditor(people[0]?.id ?? null);
   }
 
@@ -556,12 +587,13 @@ export function mountListing(
       ["Fit & drafts", "draft", resumePart],
     ];
     tabs = roleTabs(parts, id, phone);
+    bar = stageBar(listing, marks, onMark, savers);
     element.replaceChildren(
       back,
       head,
       tabs.el,
       h("div", { class: "role-layout-shell" }, h("div", { class: "lanes role-layout" }, peoplePart, resumePart)),
-      stageBar(listing, marks, onMark, savers),
+      bar.el,
       legalFooter(),
     );
     drawPeople();

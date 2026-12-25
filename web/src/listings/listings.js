@@ -92,10 +92,11 @@ function placeText(locations) {
  * a role never takes away the element that has the focus. `el` is the row, `open` its link.
  */
 function listingRow(listing, now, { marks, onMark }) {
-  const { id, title, company, locations, contact_count: contacts, days_left: left } = listing;
+  const { id, title, company, locations, days_left: left } = listing;
   const open = h("a", { href: `#/listing/${id}` }, title);
   const save = h("button", { type: "button", class: "bookmark-btn", onclick: () => onMark("saved", id) });
   const newTag = isNew(listing, now) ? h("span", { class: "tag accent" }, "New") : null;
+  const contactTag = h("span", { class: "tag good" });
   const stageTag = h("span", { class: "tag stage" });
   const el = h(
     "li",
@@ -113,7 +114,7 @@ function listingRow(listing, now, { marks, onMark }) {
       { class: "job-tags" },
       h("span", { class: left <= 3 ? "urgent" : "" }, daysLeft(left)),
       newTag,
-      contacts ? h("span", { class: "tag good" }, plural(contacts, "contact")) : null,
+      contactTag,
       stageTag,
     ),
   );
@@ -122,7 +123,8 @@ function listingRow(listing, now, { marks, onMark }) {
   function update(selected) {
     const saved = marks.has("saved", id);
     const stage = marks.stageOf?.(id) ?? (marks.has("applied", id) ? "applied" : null);
-    const state = `${selected} ${saved} ${stage}`;
+    const contacts = listing.contact_count;
+    const state = `${selected} ${saved} ${stage} ${contacts}`;
     if (state === drawn) return;
     drawn = state;
     el.classList.toggle("is-selected", selected);
@@ -132,6 +134,8 @@ function listingRow(listing, now, { marks, onMark }) {
     save.setAttribute("aria-pressed", saved ? "true" : "false");
     save.setAttribute("aria-label", saved ? `Saved — ${title}` : `Save ${title}`);
     save.replaceChildren(icon("saved", { filled: saved }), saved ? "Saved" : "Save");
+    contactTag.hidden = !contacts;
+    contactTag.replaceChildren(...(contacts ? [plural(contacts, "contact")] : []));
     stageTag.hidden = !stage;
     stageTag.replaceChildren(...(stage ? [STAGE_NAMES[stage]] : []));
     // Once you have applied, "New" says little, and the tags must fit one line.
@@ -635,6 +639,13 @@ export function mountListings(
       chosen = id;
       if (listings.length === 0) return;
       reach();
+      draw();
+    },
+    /** A search on the listing's own page found this many people, or one was removed there. */
+    setContacts(id, contacts) {
+      const listing = listings.find((one) => one.id === id);
+      if (!listing) return;
+      listing.contact_count = contacts;
       draw();
     },
     /** Redraw after a mark changed elsewhere, for example on the listing itself. */

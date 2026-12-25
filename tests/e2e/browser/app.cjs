@@ -147,7 +147,29 @@ async function keyThenResearch(browser) {
   await page.getByRole("button", { name: "Find contacts" }).click();
   await page.getByRole("heading", { name: person }).first().waitFor();
   seen.found = true;
+  seen.row = await page.locator(".jobs li").first().innerText();
   seen.sameVisit = await page.evaluate(() => window.sameVisit === true);
+  await page.close();
+}
+
+/** The role page on a phone: the way to the stages, and the map inside its card. */
+async function roleOnAPhone(browser) {
+  const page = await open(browser, 375, 760);
+  await page.goto(`${origin}/#/listing/1`);
+  await page.getByRole("heading", { name: person }).first().waitFor();
+  await page.getByRole("button", { name: "Stage: Not applied" }).click();
+  const stage = await page.evaluate(() => {
+    const box = document.activeElement.getBoundingClientRect();
+    return [document.activeElement.getAttribute("role"), box.top >= 0 && box.bottom <= innerHeight];
+  });
+  await page.locator("details.map summary").click();
+  const outside = await page.evaluate(() => {
+    const edge = document.querySelector("details.map").getBoundingClientRect().right;
+    return [...document.querySelectorAll(".mind-map *")]
+      .filter((el) => el.getBoundingClientRect().right > edge)
+      .map((el) => `${el.tagName}.${el.getAttribute("class")}`);
+  });
+  seen.role = { stage, outside };
   await page.close();
 }
 
@@ -238,6 +260,7 @@ async function oldLink(browser) {
     for (const [width, height] of [[1440, 900], [1024, 768], [375, 760]]) {
       await scrolling(browser, width, height);
     }
+    await roleOnAPhone(browser);
     await backOnAPhone(browser);
     await resumeOnAPhone(browser);
     for (const theme of ["light", "dark"]) {
