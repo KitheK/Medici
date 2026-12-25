@@ -1,4 +1,5 @@
-// Fill the profile from a pasted resume: paste, see what will go to the model, tick, add (E15-9).
+// Fill the profile from a resume: paste it (E15-9) or choose a file (E5-9), see what will go to the
+// model, tick, add.
 //
 // The pasted text and the suggestions live in this page only. Never put them in the browser's storage.
 
@@ -19,6 +20,10 @@ const GROUPS = {
 const KINDS = { internship: "Internship", "co-op": "Co-op", job: "Job", volunteer: "Volunteer" };
 // The four kinds of tool share one list on the resume, so a tool is there once in any of them.
 const TOOLS = ["languages", "frameworks", "tools", "other"];
+
+const MAX_FILE = 5 * 1024 * 1024;
+// Only a hint for the file window: Medici tells what a file is from its content.
+const FILE_TYPES = ".pdf,.docx,.tex,.txt,.md";
 
 const plain = (text) => (text ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 /** Two items are the same when nothing they both say differs. */
@@ -147,7 +152,7 @@ export function mount(element, { api, sections = [] }) {
       label: "The text of your resume",
       rows: 14,
       value: pasted,
-      hint: "Copy it from your resume and paste it here. Up to 10,000 characters, about three pages.",
+      hint: "Copy it from your resume and paste it here, or choose a file above. Up to 10,000 characters, about three pages.",
       autocomplete: "off",
       spellcheck: "false", // some browsers check spelling on a server
       oninput: () => (pasted = text.input.value),
@@ -188,16 +193,18 @@ export function mount(element, { api, sections = [] }) {
       );
     };
 
-    const heading = h("h2", { tabindex: "-1" }, "Paste your resume");
+    const heading = h("h2", { tabindex: "-1" }, "Paste or upload a resume");
+    const upload = fileBox(text);
     body.replaceChildren(
       h(
         "section",
-        { class: "import-step" },
+        { class: "import-step", ...upload.drop },
         heading,
         h(
           "form",
           { class: "profile-form", novalidate: true, onsubmit: (event) => event.preventDefault() },
           who?.row,
+          upload.box,
           text.row,
           notes,
           h(
@@ -210,6 +217,101 @@ export function mount(element, { api, sections = [] }) {
       ),
     );
     if (focus) heading.focus();
+  }
+
+  /** Choose or drop a file. Its text lands in `text`, where it can be read and put right. */
+  function fileBox(text) {
+    const note = status();
+    const notes = h("div", { class: "notes" });
+    const refuse = (message) => notes.replaceChildren(trouble({ message }));
+
+    const read = (file) =>
+      run(
+        note,
+        "Reading the file…",
+        async () => {
+          text.input.readOnly = true; // so that nothing typed meanwhile is lost
+          try {
+            const bytes = await file.arrayBuffer().catch(() => {
+              throw new Error("This file could not be opened. Choose it again.");
+            });
+            const answer = await api.readResume(bytes);
+            if (!alive) return;
+            pasted = text.input.value = answer.text;
+            text.setError(null);
+            const rest = answer.shortened ? " The file was longer than fits, so the end is left out." : "";
+            note.textContent = `The text of your file is below. Read it through and fix what came out wrong.${rest}`;
+            text.input.focus();
+            text.input.setSelectionRange?.(0, 0); // start reading at the top
+            text.input.scrollTop = 0;
+          } finally {
+            text.input.readOnly = false;
+          }
+        },
+        (error) => refuse(error.message),
+      );
+
+    const take = (files) => {
+      if (busy || !files.length) return;
+      note.textContent = "";
+      notes.replaceChildren();
+      const [file] = files;
+      if (files.length > 1) return refuse("Choose one file at a time.");
+      if (file.size > MAX_FILE) return refuse("This file is too big. Medici reads files up to 5 MB.");
+      if (!pasted.trim()) return read(file);
+      const answered = (then) => () => {
+        if (busy) return;
+        notes.replaceChildren();
+        then();
+      };
+      const replace = button("Replace my text", answered(() => read(file)), { class: "main small" });
+      const keep = button("Keep my text", answered(() => text.input.focus()), { class: "quiet small" });
+      notes.replaceChildren(
+        h(
+          "div",
+          { class: "notice", role: "alert" },
+          h("p", {}, "There is already text in the box. Replace it with the text of this file?"),
+          h("div", { class: "actions" }, replace, keep),
+        ),
+      );
+      replace.focus();
+    };
+
+    const picker = h("input", {
+      type: "file",
+      class: "import-picker",
+      accept: FILE_TYPES,
+      "aria-label": "Resume file",
+      onchange: () => {
+        const files = [...picker.files];
+        picker.value = ""; // so that the same file can be chosen again
+        take(files);
+      },
+    });
+    const box = h(
+      "div",
+      { class: "import-file" },
+      button([icon("resume"), "Choose a file: PDF, Word, LaTeX or text"], () => picker.click(), {
+        class: "quiet with-icon",
+      }),
+      picker,
+      h("p", { class: "hint" }, "Or drop it here. Up to 5 MB. Medici reads it on this computer and does not keep it."),
+      note,
+      notes,
+    );
+    // Text dragged into the box below still works as usual: only files are taken.
+    const over = (on) => (event) => {
+      if (![...(event.dataTransfer?.types ?? [])].includes("Files")) return false;
+      event.preventDefault(); // or the browser would open the file and leave Medici
+      box.classList.toggle("over", on);
+      return true;
+    };
+    const drop = {
+      ondragover: over(true),
+      ondragleave: over(false),
+      ondrop: (event) => over(false)(event) && take([...event.dataTransfer.files]),
+    };
+    return { box, drop };
   }
 
   const askedName = () => profile.about.name || name.trim();
@@ -432,7 +534,7 @@ export function mount(element, { api, sections = [] }) {
 
   element.replaceChildren(
     h("h1", { tabindex: "-1" }, "Fill from a resume"),
-    h("p", { class: "lead" }, "Paste a resume you already have, and tick what goes in your profile."),
+    h("p", { class: "lead" }, "Paste or upload a resume you already have, and tick what goes in your profile."),
     body,
   );
   load();

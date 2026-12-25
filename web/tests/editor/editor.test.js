@@ -441,3 +441,15 @@ test("a missing key leads to Keys in the profile", async () => {
   await click(root, "Draft an email to Marisol Fennimore");
   assert.equal(button(root, "Open Keys").getAttribute("href"), "#/profile/keys");
 });
+
+test("a resume over one page names bullets to leave out, leads to them and removes nothing", async () => {
+  const problem = new Problem("The resume is longer than one page.", { code: "too_long" });
+  problem.problems = ["Experience 1, Bullet 2: “Fixed bugs” shares no words with the posting."];
+  const { api, calls } = server({ answers: { resumePdf: problem } });
+  mount(api);
+  await settle();
+  assert.match(text(root), /longer than one page.*You could leave one out.*“Fixed bugs” shares no words/);
+  await click(root, "Go to Experience 1, Bullet 2");
+  assert.equal(document.activeElement.value, "Fixed bugs");
+  assert.equal(saves(calls, "resume").length, 0);
+});

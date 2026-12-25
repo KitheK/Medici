@@ -21,7 +21,7 @@ unverified, no third-party fetches) override anything here.
   button counts for this browser. A theme saved in Preferences applies when the app opens.
 - The role page (`src/review/review.js`) has:
   - a header band (`.listing-head`) with the counts on the right (`.tally`);
-  - two `.lanes`: people on one side; skills, drafts and the description on the other;
+  - two `.lanes`: people on one side; what fits, drafts and the description on the other;
   - `.stage-bar` at the bottom.
 
 ## Colours: three signals, one meaning each
@@ -39,10 +39,18 @@ Tokens are in `styles/app.css` under `[data-theme="light"]` and `[data-theme="da
 ## Numbers
 - Every number shown is a count: skills named in both the posting and the profile, people found,
   days left.
-- No percentages, scores or predictions of anyone's chances (see `src/app/skills.js` and
+- No percentages, scores or predictions of anyone's chances (see `src/review/fit.js` and
   `overlap()` in `src/review/review.js`).
 - Rings and bars come from `src/app/ring.js`. The page's security policy blocks inline styles,
   so the fill is set by a `data-step` (0 to 20) class.
+
+## What fits a role
+- `src/review/fit.js` shows the server's comparison (`/api/listings/{id}/fit`). The count of skills in
+  the header comes from the same answer. No words are compared in the browser.
+- Levels are "Strong match" (`strong`), "Some match" (`good`) and "No shared words" (a plain tag, not
+  `warn`: it is not a fault). The page says once that this is a match of words, not a prediction.
+- Every part of the profile is listed, in its own order. Points fold away under their part, and a
+  profile of more than four parts starts folded. Nothing is left out because it did not match.
 
 ## Icons
 - `src/app/icons.js` holds the product icon set: crisp Lucide-style strokes on a 24×24 grid (`1.75px`,

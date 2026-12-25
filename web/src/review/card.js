@@ -61,6 +61,7 @@ export function confirmedTag(person) {
 }
 
 function evidence(person) {
+  const searchOnly = !person.company_confirmed && person.confidence === "low";
   return h(
     "div",
     { class: "evidence" },
@@ -71,6 +72,15 @@ function evidence(person) {
       " ",
       confidenceTag(person),
     ),
+    searchOnly
+      ? h(
+          "p",
+          { class: "muted caution-line with-icon" },
+          icon("caution"),
+          "Found in a public directory. Medici is less sure this person still works at the company.",
+        )
+      : null,
+    h("p", { class: "eyebrow proof-label" }, "Quoted proof"),
     h("blockquote", {}, person.excerpt),
     h(
       "p",
@@ -213,9 +223,9 @@ export function personCard(person, actions, { note = "" } = {}) {
     ),
     h("h3", {}, person.name),
     h("p", { class: "role" }, person.role_text),
+    evidence(person),
     guess(),
     status,
-    evidence(person),
     h(
       "div",
       { class: "card-foot" },

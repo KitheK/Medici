@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from medici.model.client import SYSTEM_PROMPT
+from medici.resume.relevance import compare
 from medici.resume.schema.facts import UserFacts
 
 RESUME_SYSTEM_PROMPT = (
@@ -93,6 +94,35 @@ def format_dates(start: str | None, end: str | None) -> str:
     return ""
 
 
+_MOST_FITTING = 8
+_POINT_SHOWN = 300  # characters: enough to tell which point is meant
+
+
+def fits_best(facts: UserFacts, posting: str) -> list[dict[str, Any]]:
+    """The points, courses and projects that share most with a posting, best first.
+
+    Built from the user's own facts and the shared words only. What the posting asks for and the
+    user lacks is never in it, and neither are contact details, which `compare` never reads.
+    """
+    title, _, rest = posting.strip().partition("\n")
+    texts = {
+        "education": [one.courses for one in facts.schools],
+        "experience": [one.bullets for one in facts.employers],
+        "projects": [one.bullets for one in facts.projects],
+    }
+    found: list[tuple[int, dict[str, Any]]] = []
+    for item in compare(facts, title=title, description=rest).items:
+        fitting = [point for point in item.points if point.weight]
+        for point in fitting:
+            text = texts[item.section][item.index][point.index][:_POINT_SHOWN]
+            entry = {"from": item.name, "point": text, "shares": list(point.matched)}
+            found.append((point.weight, entry))
+        if item.section == "projects" and item.matched and not fitting:  # its tools fit
+            found.append((len(item.matched), {"from": item.name, "shares": list(item.matched)}))
+    found.sort(key=lambda one: -one[0])  # equal ones keep the user's own order
+    return [entry for _, entry in found[:_MOST_FITTING]]
+
+
 def build_resume_prompt(
     facts: UserFacts | Mapping[str, object],
     posting: str | None = None,
@@ -106,6 +136,16 @@ def build_resume_prompt(
         json.dumps(user.to_dict(), indent=2),
     ]
     if posting is not None and posting.strip():
+        best = fits_best(user, posting)
+        if best:
+            parts.extend(
+                [
+                    "",
+                    "Facts that share most words with the posting, best first. Use this only to "
+                    "choose what to lead with; it adds no facts:",
+                    json.dumps(best, indent=2),
+                ]
+            )
         safe = escape_untrusted_posting(posting.strip())
         wrapped = f"{_UNTRUSTED_OPEN}\n{safe}\n{_UNTRUSTED_CLOSE}"
         parts.extend(

@@ -135,7 +135,8 @@ and its state: not set, set here, set in the terminal, or refused at the last te
 Paste your resume's text and Medici sorts it into the sections. Before anything goes to the model it
 removes your name, emails, phone numbers and links and shows you the exact text it will send. Every suggestion
 starts unticked beside the line it came from; nothing is saved until you tick it. Medici refuses any
-suggestion whose words are not in what you pasted. Text only: reading a PDF needs a new dependency.
+suggestion whose words are not in what you pasted. A PDF, Word, LaTeX or
+text file can be used instead of pasting (`docs/resume-plan.md`).
 
 ### How it is stored
 

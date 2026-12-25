@@ -6,11 +6,11 @@ import { createMarks, STAGES } from "../app/marks.js";
 import { companyMonogram } from "../app/monogram.js";
 import { icon } from "../app/icons.js";
 import { ring } from "../app/ring.js";
-import { matchSkills, skillsOf } from "../app/skills.js";
 import { legalFooter } from "../legal/links.js";
 import { mountMindMap } from "../map/index.js";
 import { toProfile } from "../profile/link.js";
 import { personCard } from "./card.js";
+import { countSkills, fitPanel, fitProblem, nothingToCompare } from "./fit.js";
 
 const importEditor = async () => (await import("../editor/index.js")).mountEditor;
 
@@ -78,8 +78,8 @@ export function overlap(have, named) {
 
 /** Counted facts about this role. Each says what it counts; none is a prediction. */
 function tally(listing, people, match) {
-  const known = match && match.named > 0;
-  const level = known ? overlap(match.have.length, match.named) : null;
+  const known = match.named > 0;
+  const level = known ? overlap(match.have, match.named) : null;
   return h(
     "div",
     { class: "tally" },
@@ -87,9 +87,9 @@ function tally(listing, people, match) {
       ? h(
           "div",
           { class: `verdict tone-${level.tone}` },
-          ring(match.have.length, match.named, {
-            text: `${match.have.length}/${match.named}`,
-            label: `${match.have.length} of ${match.named} skills in the posting are in your profile`,
+          ring(match.have, match.named, {
+            text: `${match.have}/${match.named}`,
+            label: `${match.have} of ${match.named} skills in the posting are in your profile`,
             size: "lg",
             tone: level.tone,
           }),
@@ -101,7 +101,7 @@ function tally(listing, people, match) {
       "div",
       { class: "bars" },
       known
-        ? metricBar("Skills you have", "have", match.have.length, match.named, { tone: level.tone })
+        ? metricBar("Skills you have", "have", match.have, match.named, { tone: level.tone })
         : null,
       metricBar("People found", "people", Math.min(people.length, MOST_PEOPLE), MOST_PEOPLE, {
         tone: people.length >= MOST_PEOPLE ? "strong" : people.length ? "good" : "warn",
@@ -143,70 +143,6 @@ function listingHead(listing, now, { marks, onMark, people, match, savers }) {
       ),
     ),
     tally(listing, people, match),
-  );
-}
-
-/** Skills named in the posting: the ones in your profile, then the ones that are not. */
-const PROFILE_FAILED = Symbol("the profile could not be read");
-
-function skillsPanel(match, profile) {
-  if (profile === PROFILE_FAILED) {
-    return h(
-      "section",
-      { class: "panel skills", "aria-label": "Skills" },
-      h("h2", { class: "with-icon" }, icon("have"), "Skills in this posting"),
-      h(
-        "p",
-        { class: "muted with-icon", role: "status" },
-        icon("caution"),
-        "Medici could not read your profile, so it cannot compare skills. Open this role again to retry.",
-      ),
-    );
-  }
-  if (!skillsOf(profile).length) {
-    return h(
-      "section",
-      { class: "panel skills", "aria-label": "Skills" },
-      h("h2", { class: "with-icon" }, icon("have"), "Skills in this posting"),
-      h(
-        "p",
-        { class: "muted with-icon" },
-        icon("info"),
-        "Add your skills to your profile to see which ones this posting names.",
-      ),
-      h("a", { href: "#/profile/skills", class: "with-icon" }, icon("facts"), "Your skills"),
-    );
-  }
-  if (match.named === 0) return null;
-  const chips = (skills, tone, mark) =>
-    h(
-      "ul",
-      { class: "chips" },
-      ...skills.map((skill) => h("li", { class: `tag ${tone}` }, icon(mark), skill)),
-    );
-  return h(
-    "section",
-    { class: "panel skills", "aria-label": "Skills" },
-    h("h2", { class: "with-icon" }, icon("have"), "Skills in this posting"),
-    h(
-      "p",
-      { class: "muted with-icon" },
-      icon("info"),
-      `${match.have.length} of ${match.named} skills named in the posting are in your profile.`,
-    ),
-    match.have.length ? h("h3", { class: "with-icon" }, icon("have"), "Matched in your profile") : null,
-    match.have.length ? chips(match.have, "good", "have") : null,
-    match.missing.length ? h("h3", { class: "with-icon" }, icon("lack"), "Missing from your profile") : null,
-    match.missing.length ? chips(match.missing, "warn", "lack") : null,
-    h(
-      "p",
-      { class: "hint" },
-      match.missing.length
-        ? "If you have used one of these, add it on "
-        : "Keep your profile up to date on ",
-      h("a", { href: "#/profile/skills", class: "with-icon" }, icon("facts"), "Your skills"),
-      match.missing.length ? ". Medici only uses what you enter." : ".",
-    ),
   );
 }
 
@@ -377,7 +313,7 @@ function roleTabs(parts, id, phone) {
   return { el, open, destroy: () => phone?.removeEventListener("change", draw) };
 }
 
-const RESUME_TAB = 1; // the second of the two parts given to roleTabs
+const DRAFTS_TAB = 1; // the second of the two parts given to roleTabs (fit, drafts, description)
 
 export function mountListing(
   element,
@@ -402,8 +338,7 @@ export function mountListing(
 
   const back = h("p", { class: "back" }, h("a", { href: "#/" }, icon("back"), "All listings"));
   let listing = null;
-  let profile = null;
-  let match = { have: [], missing: [], named: 0 };
+  let match = countSkills(null);
   const head = h("div", { class: "head-slot" });
   const savers = new Map();
   const map = h("details", { class: "map", hidden: true });
@@ -414,8 +349,10 @@ export function mountListing(
   }
   const news = h("div", { role: "status" });
   const cards = h("div", { class: "cards" });
+  const peopleIntro = h("p", { class: "muted people-intro" });
   const find = h("button", { type: "button", onclick: research });
   const drafts = h("section", { class: "drafts", "aria-label": "Drafts", tabindex: "-1" });
+  let contactsSearched = false;
 
   function findButton({ busy = false, searched = people.length > 0 } = {}) {
     find.disabled = busy;
@@ -477,7 +414,7 @@ export function mountListing(
       },
       write: async () => {
         await openEditor(person.id);
-        tabs?.open(RESUME_TAB);
+        tabs?.open(DRAFTS_TAB);
         drafts.scrollIntoView({ block: "start" });
         drafts.focus({ preventScroll: true });
       },
@@ -489,7 +426,12 @@ export function mountListing(
     if (!alive || !mountEditor) return;
     editor?.destroy();
     drafts.replaceChildren();
-    editor = mountEditor(drafts, { listingId: id, personId, api });
+    editor = mountEditor(drafts, {
+      listingId: id,
+      personId,
+      api,
+      contactsSearched: () => contactsSearched,
+    });
   }
 
   function searching() {
@@ -499,14 +441,28 @@ export function mountListing(
     );
   }
 
+  function drawPeopleIntro() {
+    if (people.length) {
+      peopleIntro.replaceChildren();
+      return;
+    }
+    if (!contactsSearched) {
+      peopleIntro.replaceChildren(
+        "Medici looks for one recruiter and two team members on public pages, keeps a short quoted proof, and labels every email guess unverified.",
+      );
+      return;
+    }
+    peopleIntro.replaceChildren(
+      "Nobody found. The company may not name people publicly, or the search could not read an answer. Try Look again, or check the original posting for a contact.",
+    );
+  }
+
   async function show(data) {
     people = data.people;
+    contactsSearched = true;
     news.replaceChildren();
     findButton({ searched: true });
-    if (people.length === 0) {
-      const text = "Nobody found. This company may not name its people in public.";
-      news.replaceChildren(h("p", { class: "notice" }, text));
-    }
+    drawPeopleIntro();
     drawPeople();
     await openEditor(people[0]?.id ?? null);
   }
@@ -556,11 +512,16 @@ export function mountListing(
       return;
     }
     mountEditor ??= await loadEditor().catch(() => null);
-    profile = await loadProfile().catch(() => PROFILE_FAILED);
+    // Without the profile the panel still shows each level; only the words of your points are missing.
+    const profile = await loadProfile().catch(() => null);
+    const fit = nothingToCompare(profile)
+      ? { problem: { code: "facts_needed" } }
+      : await api.fit(id).catch((problem) => ({ problem }));
     if (!alive) return;
     people = data.people;
+    contactsSearched = people.length > 0;
     listing = data.listing;
-    match = matchSkills(listing.description, profile === PROFILE_FAILED ? null : profile);
+    match = countSkills(fit);
     findButton();
     drawHead();
     const peoplePart = h(
@@ -572,8 +533,9 @@ export function mountListing(
         h(
           "div",
           { class: "section-titles" },
-          h("p", { class: "eyebrow with-icon" }, icon("recruiter"), "People to reach"),
-          h("h2", { class: "with-icon" }, icon("people"), "People to contact"),
+          h("p", { class: "eyebrow with-icon" }, icon("people"), "Step 1"),
+          h("h2", { class: "with-icon" }, icon("recruiter"), "People to contact"),
+          peopleIntro,
         ),
         find,
       ),
@@ -581,23 +543,24 @@ export function mountListing(
       cards,
       map,
     );
+    drawPeopleIntro();
     const resumePart = h(
       "div",
       { class: "lane" },
-      skillsPanel(match, profile),
+      fit.problem ? fitProblem(fit.problem) : fitPanel(fit, { profile, listing }),
       drafts,
       descriptionPanel(listing),
     );
     const parts = [
       ["People", "people", peoplePart],
-      ["Resume", "resume", resumePart],
+      ["Fit & drafts", "draft", resumePart],
     ];
     tabs = roleTabs(parts, id, phone);
     element.replaceChildren(
       back,
       head,
       tabs.el,
-      h("div", { class: "lanes role-layout" }, peoplePart, resumePart),
+      h("div", { class: "role-layout-shell" }, h("div", { class: "lanes role-layout" }, peoplePart, resumePart)),
       stageBar(listing, marks, onMark, savers),
       legalFooter(),
     );

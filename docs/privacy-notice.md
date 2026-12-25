@@ -52,7 +52,7 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
   - Drafts: `src/medici/drafts/email.py`.
   - Resumes: `src/medici/resume/prompt/generate.py`.
   - Postings: `src/medici/posting/parser.py`.
-  - A resume the user pastes to fill their profile, in two steps. First Medici takes out their name,
+  - The text of a resume the user pastes or uploads to fill their profile, in two steps. First Medici takes out their name,
     email addresses, phone numbers and links, and shows the user what is left
     (`src/medici/profile/resume_text.py`). Nothing has been sent yet. Only when the user agrees does
     that text go to Anthropic, and the server refuses to send text that cleaning would still change
@@ -62,6 +62,13 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
     lines that hold another contact detail, because elsewhere it is usually where a school or a job is
     (`_contact_lines`). Cleaning works by pattern, so a detail written in an unusual way can be missed.
     That is why the user is shown the text first.
+- **An uploaded resume file is not sent.** The page gives the file's bytes, without its name, to
+  Medici on the same computer, which answers with the text (`src/medici/api/upload.py`). The file is
+  held in memory only: it is never written to disk, stored or logged, and no error repeats it
+  (`src/medici/profile/read_file.py`). A PDF is read by a library, pypdf, in a separate process that is
+  given no keys, a time limit and, where the system has one, a memory limit
+  (`src/medici/profile/read_pdf.py`). The text lands in the same box as a pasted one, and the two
+  steps above follow.
 - **Preferences are not sent.** They filter the role list in the browser
   (`web/src/listings/filter.js`). The user's own line at the end of an email is added after the model
   has answered (`src/medici/drafts/email.py`).

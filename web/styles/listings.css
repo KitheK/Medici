@@ -169,41 +169,9 @@
 }
 .spotlight-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   gap: clamp(0.65rem, 1.5vw, 1rem);
-  container-type: inline-size;
-  container-name: spotlight-grid;
   transition: gap 0.2s ease;
-}
-@container spotlight (min-width: 26rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container spotlight (min-width: 48rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@container spotlight (min-width: 78rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@container spotlight-grid (min-width: 26rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container spotlight-grid (min-width: 48rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@container spotlight-grid (min-width: 78rem) {
-  .spotlight-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 .spotlight-card {
   display: grid;

@@ -48,8 +48,8 @@ test("with nothing marked, the board says how to start", async () => {
   const { api } = fakeApi({ listings: { listings: [listing()], refresh: refresh() } });
   mountApplications(root, { api, marks: memoryMarks() });
   await settle();
-  assert.match(text(root), /application board is empty/);
-  assert.match(text(root), /Open roles/);
+  assert.match(text(root), /Nothing tracked yet/);
+  assert.match(text(root), /Roles/);
 });
 
 test("stage filter shows one column and updates counts on the heading", async () => {

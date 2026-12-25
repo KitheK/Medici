@@ -48,6 +48,7 @@ export function createApi(request = (path, options) => fetch(path, options)) {
   return {
     listings: () => get("/api/listings"),
     listing: (id) => get(`/api/listings/${id}`),
+    fit: (id) => get(`/api/listings/${id}/fit`),
     addListing: (job) => post("/api/listings", job),
     research: (id) => post(`/api/listings/${id}/research`),
     markGuess: (personId, status) => post(`/api/people/${personId}/guess`, { status }),
@@ -76,6 +77,14 @@ export function createApi(request = (path, options) => fetch(path, options)) {
     /** First cleans the text and shows it. A second request sends it to the model. */
     suggestProfile: (text, name, { send = false } = {}) =>
       post("/api/profile/suggest", { text, name, send }),
+    /** The bytes of a resume file. Medici answers with its text and keeps neither. */
+    readResume: async (bytes) =>
+      (
+        await ask("POST", "/api/profile/read-file", undefined, {
+          headers: { "Content-Type": "application/octet-stream" },
+          body: bytes,
+        })
+      ).json(),
     profilePdf: async () => (await ask("GET", "/api/profile/preview.pdf")).blob(),
     dataSummary: () => get("/api/data"),
     exportData: () => get("/api/data/export"),

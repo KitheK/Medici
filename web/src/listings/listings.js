@@ -150,6 +150,7 @@ export function mountListings(
     poll = () => wait(2000),
     marks = createMarks(),
     selected = null,
+    onMark,
   },
 ) {
   let alive = true;
@@ -235,6 +236,7 @@ export function mountListings(
   function mark(kind, id) {
     const index = matching().findIndex((listing) => listing.id === id);
     marks.toggle(kind, id);
+    onMark?.(kind, id);
     draw();
     const left = matching();
     if (index < 0 || left.some((listing) => listing.id === id)) return;

@@ -38,7 +38,8 @@ def resume_maker(facts: UserFacts, client: ModelClient, out_dir: Path) -> Callab
     def make_resume(posting: Posting) -> str:
         try:
             document = generate_resume(facts, client, _posting_text(posting))
-            pdf = compile_pdf(render_resume(document, contact=facts.contact))
+            tex = render_resume(document, contact=facts.contact, groups=facts.tool_groups)
+            pdf = compile_pdf(tex)
         except PageLimitError:
             return "not made (it would take more than one page)"
         except CompileError as error:

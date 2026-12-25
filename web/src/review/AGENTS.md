@@ -9,6 +9,7 @@ One screen showing recruiter, team members, email guess and resume status.
 ## Produce
 
 - `ReviewScreen`, `ContactCard`, `SourcePanel` and tests.
+- `fit.js`: what in the profile fits the role, as the server says. It compares nothing itself.
 
 ## Rules for this area
 

@@ -46,12 +46,15 @@ api.profile().then(
   () => {}, // The theme can wait; a screen that needs the profile says what went wrong.
 );
 
-const rail = mountListings(document.getElementById("rail"), { api, filters, marks });
 const applicationsLink = document.getElementById("applications-link");
+let refreshHome = null;
+let rail;
 function marked() {
   applicationsLink.replaceChildren(icon("board"), `Applications (${marks.count("applied")})`);
-  rail.redraw();
+  rail?.redraw();
+  refreshHome?.();
 }
+rail = mountListings(document.getElementById("rail"), { api, filters, marks, onMark: marked });
 marked();
 
 function statAction(name, tone, count, label, { live = false, onclick }) {
@@ -181,6 +184,7 @@ function welcome(element) {
   })();
 
   return {
+    redraw: draw,
     destroy() {
       cancelled = true;
     },
@@ -260,6 +264,7 @@ function open() {
   if (document.body.className === "at-home" && shown !== null) listPlace = window.scrollY;
   const from = LISTING.exec(shown ?? "")?.[1];
   screen?.destroy();
+  refreshHome = null;
   const first = shown === null;
   shown = hash;
   const element = h("div", { class: "screen" });
@@ -270,6 +275,7 @@ function open() {
   document.body.className = title === "Roles" ? "at-home" : "at-page";
   rail.select(title === "Listing" ? Number(id) : null);
   screen = mount(element, id);
+  if (title === "Roles" && screen?.redraw) refreshHome = screen.redraw;
   for (const tab of document.querySelectorAll(".top nav a")) {
     if (tab.getAttribute("href") === NAV[title]) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");

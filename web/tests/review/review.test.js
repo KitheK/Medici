@@ -152,10 +152,10 @@ test("removing a person asks first, then removes them", async () => {
   mount(api);
   await settle();
   await click(cards()[0], "Remove this person");
-  assert.equal(calls.length, 1);
+  assert.ok(!calls.some(([name]) => name === "optOut"));
   assert.match(text(cards()[0]), /will not come back/);
   await click(cards()[0], "Yes, remove");
-  assert.deepEqual(calls[1], ["optOut", 11]);
+  assert.deepEqual(calls.at(-1), ["optOut", 11]);
   assert.equal(cards().length, 1);
   assert.doesNotMatch(text(root), /Marisol Fennimore/);
 });
@@ -167,9 +167,9 @@ test("a person is saved only when Save is clicked, and the card then says so", a
   });
   mount(api);
   await settle();
-  assert.equal(calls.length, 1, "opening the role saves nobody");
+  assert.ok(!calls.some(([name]) => name === "savePerson"), "opening the role saves nobody");
   await click(root, "Save Marisol Fennimore");
-  assert.deepEqual(calls[1], ["savePerson", 11]);
+  assert.deepEqual(calls.at(-1), ["savePerson", 11]);
   assert.match(text(cards()[0]), /Saved to this computer/);
   assert.equal(button(cards()[0], "On your saved list").getAttribute("href"), "#/saved");
   assert.ok(button(cards()[1], "Save Ines Okonjo-Hale"), "the other person is not saved");
@@ -243,7 +243,8 @@ test("the editor is mounted for the recruiter, or for the person chosen", async 
   const { api } = fakeApi({ listing: detail({ people: [person(), team] }) });
   mount(api);
   await settle();
-  assert.deepEqual(editors.at(-1), { listingId: 1, personId: 11, api });
+  assert.equal(editors.at(-1).listingId, 1);
+  assert.equal(editors.at(-1).personId, 11);
   await click(root, "Write to Ines Okonjo-Hale");
   assert.equal(editors.at(-1).personId, 12);
 });
@@ -267,26 +268,55 @@ function memoryMarks() {
   return createMarks({ getItem: (key) => data[key] ?? null, setItem: (key, value) => (data[key] = value) });
 }
 
-test("the skills panel counts the posting's skills against your profile, and links to them", async () => {
-  const { api } = fakeApi({
-    listing: detail({
-      listing: { ...listing(), description: "You will use Python, SQL and Docker every day." },
-    }),
-  });
-  mount(api, { loadProfile: async () => ({ skills: { languages: ["Python", "SQL"] }, projects: [] }), marks: memoryMarks() });
+const FIT = {
+  basis: "description",
+  asked: [
+    { skill: "Python", have: true },
+    { skill: "SQL", have: true },
+    { skill: "Docker", have: false },
+  ],
+  items: [],
+};
+
+test("the header and the panel give the same count of skills, both from the server", async () => {
+  const { api, calls } = fakeApi({ listing: detail(), fit: FIT });
+  mount(api, { marks: memoryMarks() });
   await settle();
+  assert.deepEqual(calls.filter(([name]) => name === "fit"), [["fit", 1]]);
   const words = text(root);
   assert.match(words, /2 of 3 skills named in the posting are in your profile/);
-  assert.match(words, /Matched in your profile Python SQL Missing from your profile Docker/);
-  assert.equal(button(root, "Your skills").getAttribute("href"), "#/profile/skills");
+  assert.match(words, /Skills you have 2 of 3/);
+  assert.match(words, /In your profile Python SQL Not in your profile Docker/);
+  assert.equal(button(root, "your skills").getAttribute("href"), "#/profile/skills");
   assert.doesNotMatch(words, /%/);
 });
 
-test("without your skills, the panel asks for them instead of guessing", async () => {
-  const { api } = fakeApi({ listing: detail() });
+test("with an empty profile the panel leads to the profile and to filling it from a resume", async () => {
+  const problem = new Problem("Add your own facts first.", { code: "facts_needed" });
+  const { api } = fakeApi({ listing: detail(), fit: problem });
   mount(api, { marks: memoryMarks() });
   await settle();
-  assert.match(text(root), /Add your skills to your profile/);
+  assert.match(text(root), /Your profile is empty/);
+  assert.equal(button(root, "Paste or upload a resume").getAttribute("href"), "#/profile/import");
+  assert.equal(button(root, "Open your profile").getAttribute("href"), "#/profile");
+  assert.match(text(root), /13 days left/);
+});
+
+test("a profile known to be empty is not sent to be compared", async () => {
+  const { api, calls } = fakeApi({ listing: detail(), fit: FIT });
+  const empty = { education: [], experience: [], projects: [], skills: { languages: [], certificates: ["First Aid"] } };
+  mount(api, { marks: memoryMarks(), loadProfile: async () => empty });
+  await settle();
+  assert.match(text(root), /Your profile is empty/);
+  assert.ok(!calls.some(([name]) => name === "fit"));
+});
+
+test("when the comparison fails the rest of the role still opens", async () => {
+  const { api } = fakeApi({ listing: detail(), fit: new Problem("No.") });
+  mount(api, { marks: memoryMarks(), loadProfile: async () => { throw new Error("no"); } });
+  await settle();
+  assert.match(text(root), /could not compare this role/);
+  assert.ok(button(root, "Find contacts"));
 });
 
 test("the stage bar can save the role beside the stage picker", async () => {
@@ -382,7 +412,7 @@ test("on a phone a role has People and Resume tabs, one open at a time", async (
   await settle();
   assert.equal(all(root, (el) => el.getAttribute("role") === "tablist").length, 1);
   const [people, resume] = tabs();
-  assert.deepEqual([text(people), text(resume)], ["People", "Resume"]);
+  assert.deepEqual([text(people), text(resume)], ["People", "Fit & drafts"]);
   assert.equal(panels().length, 1);
   assert.equal(panels()[0].getAttribute("id"), people.getAttribute("aria-controls"));
   assert.equal(panels()[0].getAttribute("aria-labelledby"), people.getAttribute("id"));
