@@ -975,8 +975,8 @@
         "The text copied out of a real PDF reads in order, with each word whole",
         "A real one-page PDF of a full invented student resume was looked at beside Jake's"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed API answers: docs/resume-plan.md (owner, 2026-12-25)."
     },
     {
@@ -1022,8 +1022,8 @@
         "The tailored resume is told which facts fit best, and its checks on facts are unchanged",
         "Name, contact details and preferences never enter the comparison or the prompt (tested, privacy)"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed API answers: docs/resume-plan.md (owner, 2026-12-25)."
     },
     {
@@ -1069,8 +1069,8 @@
         "The file is read on this computer, never written to disk, stored or logged (tested, privacy)",
         "A file that is too big, locked, damaged, a scan with no text, or built to use up memory or time gets a plain message and never stops the app (tested)"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed API answers: docs/resume-plan.md (owner, 2026-12-25)."
     },
     {

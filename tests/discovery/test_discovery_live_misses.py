@@ -31,10 +31,16 @@ def test_a_sure_person_is_not_doubted():
     assert suggestable(found) and doubted(found) == []
 
 
-@pytest.mark.parametrize("status", ["LEFT", "Left", "LEFT (2024)"])
-def test_a_model_that_says_they_left_is_believed(status):
+@pytest.mark.parametrize("status", ["LEFT", "Left", "LEFT (2024)", "UNKNOWN", "RETIRED", ""])
+def test_only_current_and_unsure_people_are_suggested(status):
     found = find_people(POSTING, FakeSearchClient(answer(line(status), QUOTE)))
     assert suggestable(found) == doubted(found) == []
+
+
+@pytest.mark.parametrize("status", ["current", "CURRENT.", "CURRENT (2026)"])
+def test_current_may_be_written_in_other_ways(status):
+    found = find_people(POSTING, FakeSearchClient(answer(line(status), QUOTE)))
+    assert suggestable(found) and doubted(found) == []
 
 
 def test_a_sign_in_the_source_still_rules_them_out_when_the_model_is_unsure():
