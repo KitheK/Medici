@@ -64,6 +64,20 @@
     \end{tabular*}\vspace{-7pt}
 }
 
+% The same heading with a link: on one line if it fits, else with the link on the line below.
+\newcommand{\resumeLinkedProjectHeading}[3]{
+  \sbox0{\small#1 $|$ #3\quad\normalsize#2}
+  \ifdim\wd0>0.97\textwidth
+    \item
+    \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \small#1 & #2 \\
+      \small#3 & \\
+    \end{tabular*}\vspace{-7pt}
+  \else
+    \resumeProjectHeading{#1 $|$ #3}{#2}
+  \fi
+}
+
 \renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
 
 \newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}

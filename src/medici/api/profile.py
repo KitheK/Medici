@@ -92,7 +92,7 @@ def preview(service: Any, _body: Any) -> Any:
     try:
         # Read back as an edited resume is, so the same limits on its length hold.
         doc = resume.document_from_edits(resume_of(facts).to_dict(complete=True))
-        return Answer(200, pdf=resume.edited_pdf(doc, facts.contact))
+        return Answer(200, pdf=resume.edited_pdf(doc, facts.contact, facts.tool_groups))
     except FactsMissing as error:
         message = "Your resume needs a little more before Medici can make it."
         raise ApiError(409, "facts_needed", message, problems=error.messages) from None
