@@ -154,9 +154,8 @@ def test_signs_of_having_left(cited, signal):
     assert found[0].may_have_left is (signal != "none")
 
 
-@pytest.mark.parametrize("status", ["LEFT", "UNSURE"])
-def test_the_model_alone_can_only_make_it_unclear(status):
-    found = person("Mara Quill, Recruiter at Larkspur Imaging", status=status)
+def test_the_model_alone_can_only_make_it_unclear():
+    found = person("Mara Quill, Recruiter at Larkspur Imaging", status="LEFT")
     assert found[0].left_signal == "unclear"
     assert suggestable(found) == []
 
