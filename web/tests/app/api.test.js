@@ -125,3 +125,17 @@ test("what fits a role is read from the role's own address", async () => {
   await api.fit(7);
   assert.deepEqual([calls[0].method, calls[0].path], ["GET", "/api/listings/7/fit"]);
 });
+
+test("a resume file is sent as bytes, without its name", async () => {
+  const { api, calls } = recorder(reply(200, { text: "a" }));
+  const bytes = new ArrayBuffer(3);
+  assert.deepEqual(await api.readResume(bytes), { text: "a" });
+  assert.deepEqual(calls, [
+    {
+      path: "/api/profile/read-file",
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: bytes,
+    },
+  ]);
+});

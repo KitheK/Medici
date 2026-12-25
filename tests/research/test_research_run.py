@@ -7,6 +7,7 @@ people, three developers and one who left, and a directory reports the email for
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -318,3 +319,15 @@ def test_the_posting_is_built_from_the_listing_without_a_model():
 
 def _fields(raw: RawListing) -> dict:
     return {name: getattr(raw, name) for name in RawListing.__slots__}
+
+
+def test_someone_only_the_model_doubts_is_saved_with_low_confidence(conn, listing_id):
+    class Unsure(FakeSearch):
+        def search(self, prompt, *, max_searches):
+            reply = super().search(prompt, max_searches=max_searches)
+            return replace(reply, text=reply.text.replace("CURRENT", "UNSURE"))
+
+    tools, _ = _tools(conn, search=Unsure())
+    people = research_listing(conn, listing_id, now=NOW, tools=tools)
+    assert len(people) == 3
+    assert {person.confidence for person in people} == {"low"}

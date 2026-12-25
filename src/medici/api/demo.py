@@ -709,7 +709,7 @@ def _pdf_text(value: str) -> str:
     return value.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)")
 
 
-def _demo_pdf(doc: ResumeDocument, contact: Any = None) -> bytes:
+def _demo_pdf(doc: ResumeDocument, contact: Any = None, groups: Any = None) -> bytes:
     """A plain one-page PDF, so the demo needs no LaTeX. The heading is the user's own."""
     lines: list[tuple[int, str]] = []
     if contact is not None:

@@ -146,7 +146,7 @@ export function fitProblem(problem) {
       h(
         "p",
         { class: "actions" },
-        h("a", { href: "#/profile/import", class: "button quiet with-icon" }, icon("resume"), "Fill from a resume"),
+        h("a", { href: "#/profile/import", class: "button quiet with-icon" }, icon("resume"), "Paste or upload a resume"),
         h("a", { href: "#/profile", class: "button quiet with-icon" }, icon("facts"), "Open your profile"),
       ),
     );

@@ -296,7 +296,7 @@ test("with an empty profile the panel leads to the profile and to filling it fro
   mount(api, { marks: memoryMarks() });
   await settle();
   assert.match(text(root), /Your profile is empty/);
-  assert.equal(button(root, "Fill from a resume").getAttribute("href"), "#/profile/import");
+  assert.equal(button(root, "Paste or upload a resume").getAttribute("href"), "#/profile/import");
   assert.equal(button(root, "Open your profile").getAttribute("href"), "#/profile");
   assert.match(text(root), /13 days left/);
 });

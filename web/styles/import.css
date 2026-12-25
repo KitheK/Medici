@@ -13,6 +13,27 @@
 .import-step textarea {
   max-height: 60vh;
 }
+.import-file {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  padding: 1rem;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius);
+}
+.import-file.over {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--sunken);
+}
+.import-file > .notes {
+  width: 100%;
+}
+.import-file > .status:empty,
+.import-file > .notes:empty,
+.import-picker {
+  display: none;
+}
 .import-text {
   max-height: 26rem;
   margin: 0;

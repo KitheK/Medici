@@ -26,6 +26,8 @@ Find a recruiter and team members by web search when the company site does not n
 - The model only proposes a name and a role. Both must be in the source, or the person is dropped.
 - `may_have_left` people are returned but never suggested. `left_signal` says why: `clear`, `unclear`
   or `none`. `none` means no sign was found, not that the person was confirmed.
+- When only the model is unsure, and no source gives a sign, the person is suggested with low
+  confidence (`doubted`). When the model says they left, it is believed.
 - `find_people` logs counts of why people were dropped. Counts only, never a name or a company.
 - A search that fails raises `ModelError`. An empty list means the search ran and nobody qualified.
 - Never keep an email address that a directory shows.
