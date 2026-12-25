@@ -151,10 +151,13 @@ export function personCard(person, actions, { note = "" } = {}) {
       h(
         "p",
         { class: "address-note" },
-        h("span", { class: "tag warn" }, icon("caution"), person.email_label),
+        // Every guess keeps this label: the user's word is shown first, and Medici still checked nothing.
         worked
-          ? h("span", { class: "tag good" }, icon("yes"), "You marked this address as working")
-          : null,
+          ? [
+              h("span", { class: "tag good" }, icon("yes"), "You marked this address as working"),
+              h("span", { class: "tag" }, `${person.email_label} by Medici`),
+            ]
+          : h("span", { class: "tag warn" }, icon("caution"), person.email_label),
       ),
       h(
         "div",

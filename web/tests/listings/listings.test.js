@@ -440,3 +440,16 @@ test("the focus can go back to the role that was open", async () => {
   assert.equal(document.activeElement, button(root, "Web co-op"));
   assert.equal(list.focusRole(99), false);
 });
+
+test("the number of contacts on a row can change without loading the list again", async () => {
+  const { api } = fakeApi({ listings: { listings: [listing()], refresh: refresh() } });
+  const handle = mount(api);
+  await settle();
+  assert.doesNotMatch(rows()[0], /contact/);
+  const link = button(root, "Data engineering intern");
+  handle.setContacts(1, 2);
+  assert.match(rows()[0], /2 contacts/);
+  assert.equal(button(root, "Data engineering intern"), link, "the row stays, with its focus");
+  handle.setContacts(1, 0);
+  assert.doesNotMatch(rows()[0], /contact/);
+});

@@ -1,6 +1,6 @@
 # Mind map and message helper
 
-Issues: E7-3. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E7-3, E16-2. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 

@@ -214,6 +214,7 @@ const SCREENS = [
         id: Number(id),
         marks,
         onMark: marked,
+        onPeople: (listing, count) => rail.setContacts(listing, count),
         loadProfile: () => api.profile(),
       }),
   ],

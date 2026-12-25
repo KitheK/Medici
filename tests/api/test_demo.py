@@ -190,3 +190,15 @@ def test_delete_everything_in_the_demo_reaches_its_people_and_nothing_real(
     assert client.get("/api/data/export").json["saved_people"] == []
     assert client.get("/api/listings/2").json["people"]  # open roles stay, with their people
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+
+
+def test_the_demos_quotes_are_whole_sentences_as_a_search_would_cite_them(client):
+    seen = 0
+    for listing in client.get("/api/listings").json["listings"]:
+        client.post(f"/api/listings/{listing['id']}/research", {})
+        for person in client.get(f"/api/listings/{listing['id']}").json["people"]:
+            seen += 1
+            quote = person["excerpt"]
+            assert person["name"] in quote and len(quote) <= 150
+            assert quote.endswith(".") and '"' not in quote
+    assert seen > 20

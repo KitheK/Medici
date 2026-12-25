@@ -146,6 +146,9 @@ def test_the_app_works_in_a_browser(app):
     # A key added in the page is used at once: same server, same page.
     assert "Under Keys in your profile, add your Anthropic key" in seen["withoutKeys"]
     assert (seen["found"], seen["sameVisit"], seen["keyLeftInPage"]) == (True, True, False)
+    assert "1 contact" in seen["row"]  # the list was not loaded again
+    assert seen["role"]["stage"] == ["radio", True]
+    assert not seen["role"]["outside"], "the map runs past its card on a phone"
     assert asked and {key for _url, key in asked} == {KEY}
 
     assert seen["outside"] == []

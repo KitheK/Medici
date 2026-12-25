@@ -279,17 +279,11 @@ def _people(listing: Listing) -> list[Person]:
         first, last = name.lower().split(" ", 1)
         on_site = place != 2
         source = f"https://{domain}/team" if on_site else "https://directory.example.test/people"
+        company = listing.raw.company
         if on_site:
-            excerpt = (
-                f'"{name}, {role} at {listing.raw.company}. '
-                'Contact for internships and co-op hiring."'
-            )
+            excerpt = f"{name}, {role} at {company}. Contact for internships and co-ops."
         else:
-            excerpt = (
-                f'"{name} — {role}" listed for {listing.raw.company} in a public talent directory. '
-                "Medici could not confirm this on the company site."
-            )
-        excerpt = excerpt[:150]
+            excerpt = f"{name}, {role}. Works at {company}."
         person = Person(
             id=None,
             name=name,
