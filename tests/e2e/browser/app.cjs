@@ -174,12 +174,55 @@ async function backOnAPhone(browser) {
   await page.close();
 }
 
+/** The number of roles, the theme and a wrong address, as the frame shows them. */
+async function frame(browser) {
+  const page = await open(browser, 1440, 900);
+  await page.goto(`${origin}/#/saved`);
+  await page.getByRole("heading", { name: "Saved people" }).waitFor();
+  await page.evaluate(() => (location.hash = "#/nowhere"));
+  await page.locator(".spotlight-card").first().waitFor();
+  const wrong = await page.evaluate(() => location.hash);
+  await page.goBack();
+  const back = await page.evaluate(() => location.hash);
+  await page.goto(`${origin}/#/`);
+  await page.locator(".spotlight-card .bookmark-btn").first().click();
+  const tracked = await page.locator("#applications-link").innerText();
+  await page.goto(`${origin}/#/profile/preferences`);
+  const theme = page.getByLabel("Theme", { exact: true });
+  await theme.waitFor();
+  await page.locator("#theme").click();
+  const themes = [await theme.inputValue(), await page.evaluate(() => document.documentElement.dataset.theme)];
+  const chip = {};
+  for (const width of [375, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    chip[width] = [
+      await page.locator(".local-chip").isVisible(),
+      (await sideways(page)).length === 0,
+    ];
+  }
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto(`${origin}/#/`);
+  await page.locator(".jobs li").first().waitFor();
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll(".top a, .top button, .rail button, .rail summary, .rail select, .job")]
+      .filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 40)
+      .map((el) => `${el.tagName}.${el.className} ${el.textContent.trim()}`),
+  );
+  const thin = await page.evaluate(() =>
+    [...document.querySelectorAll(".rail a")]
+      .filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 24)
+      .map((el) => el.textContent.trim()),
+  );
+  seen.frame = { wrong, back, tracked, themes, chip, small, thin };
+  await page.close();
+}
+
 async function oldLink(browser) {
   const page = await open(browser, 1440, 900);
   await page.goto(`${origin}/#/facts`);
   await page.getByRole("heading", { name: "Ready for" }).waitFor();
   const tab = () => page.locator('.top nav [aria-current="page"]').innerText();
-  seen.oldLink = { title: await page.title(), tab: await tab() };
+  seen.oldLink = { title: await page.title(), tab: await tab(), at: new URL(page.url()).hash };
   await page.goto(`${origin}/#/profile/skills`);
   await page.getByRole("heading", { name: "Skills", exact: true }).waitFor();
   seen.section = { title: await page.title(), tab: await tab() };
@@ -190,6 +233,7 @@ async function oldLink(browser) {
   const browser = await chromium.launch();
   try {
     await keyThenResearch(browser);
+    await frame(browser);
     await oldLink(browser);
     for (const [width, height] of [[1440, 900], [1024, 768], [375, 760]]) {
       await scrolling(browser, width, height);

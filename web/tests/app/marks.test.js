@@ -83,3 +83,13 @@ test("home counts cover open listings only, and closed applications are not acti
   assert.deepEqual(liveCounts(open, marks), { saved: 2, active: 3 });
   assert.deepEqual(liveCounts([], marks), { saved: 0, active: 0 });
 });
+
+test("a role that is saved, has a stage, or both is on the board once", () => {
+  const marks = createMarks(memoryStore());
+  assert.equal(marks.onBoard(), 0);
+  marks.toggle("saved", 1);
+  marks.toggle("saved", 2);
+  marks.setStage(2, "applied");
+  marks.setStage(3, "closed");
+  assert.equal(marks.onBoard(), 3);
+});

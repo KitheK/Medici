@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
-import { loadTheme, useTheme, watchTheme } from "../../src/app/theme.js";
+import { chosenTheme, followTheme, loadTheme, useTheme, watchTheme } from "../../src/app/theme.js";
 import { installDom } from "../support/dom.js";
 
 let kept;
@@ -68,4 +68,21 @@ test("with storage blocked the button still works", () => {
   });
   useTheme("dark", "button");
   assert.equal(inUse(), "dark");
+});
+
+test("the button's choice can be read, until Preferences replaces it", () => {
+  assert.equal(chosenTheme(), null);
+  useTheme("dark", "button");
+  assert.equal(chosenTheme(), "dark");
+  useTheme("dark", "preferences");
+  assert.equal(chosenTheme(), null);
+});
+
+test("someone who stops following is not told again", () => {
+  const told = [];
+  const stop = followTheme((mode) => told.push(mode));
+  useTheme("light", "button");
+  stop();
+  useTheme("dark", "button");
+  assert.deepEqual(told, ["light"]);
 });

@@ -166,3 +166,42 @@ test("a profile that cannot be loaded says so and offers another try", async () 
   assert.match(text(root), /not available yet/);
   assert.ok(button(root, "Try again"));
 });
+
+/** A stand-in for theme.js: `press` is the button at the top. */
+function topButton(chosen = null) {
+  let told = null;
+  return {
+    chosenTheme: () => chosen,
+    followTheme(tell) {
+      told = tell;
+      return () => (told = null);
+    },
+    press(mode) {
+      chosen = mode;
+      told?.(mode);
+    },
+    watched: () => told !== null,
+  };
+}
+async function openWith(top, answers = {}) {
+  const fake = fakeApi({ profile: profile(), ...answers });
+  const screen = mount(root, { api: fake.api, useTheme: () => {}, ...top });
+  await settle();
+  return { ...fake, screen };
+}
+
+test("the theme shown is the one the button at the top chose", async () => {
+  await openWith(topButton("dark"));
+  assert.equal(field(root, "Theme").value, "dark");
+});
+
+test("pressing the button at the top shows here at once, and is not an unsaved change", async () => {
+  const top = topButton();
+  const { screen } = await openWith(top);
+  assert.equal(field(root, "Theme").value, "system");
+  top.press("dark");
+  assert.equal(field(root, "Theme").value, "dark");
+  assert.equal(screen.unsaved(), false);
+  screen.destroy();
+  assert.equal(top.watched(), false);
+});

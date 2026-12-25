@@ -1,7 +1,7 @@
 // Places, words to look for, how emails end, and the theme (E15-7).
 
 import { failed, field, h, loading } from "../app/dom.js";
-import { useTheme as useThemeNow } from "../app/theme.js";
+import * as top from "../app/theme.js";
 
 export const ready = true;
 
@@ -60,14 +60,18 @@ const FIELDS = {
       ["light", "Light"],
       ["dark", "Dark"],
     ],
-    hint: "Used once saved. The button at the top changes it too, in this browser only.",
+    hint: "A choice made here is used once saved. The button at the top changes it at once, in this browser only.",
     ...one,
     show: (value) => value || "system",
   },
 };
 
-export function mount(element, { api, useTheme = useThemeNow }) {
+export function mount(
+  element,
+  { api, useTheme = top.useTheme, chosenTheme = top.chosenTheme, followTheme = top.followTheme },
+) {
   let open = true;
+  let savedTheme = "system";
   let version = null;
   let edits = 0;
   let savedAt = 0; // The number of edits that are saved.
@@ -99,6 +103,13 @@ export function mount(element, { api, useTheme = useThemeNow }) {
     }
     savedAt = edits;
     themeChosen = false;
+    savedTheme = fields.theme.show(saved.theme);
+    showTheme();
+  }
+
+  /** The button at the top comes first in this browser, so its choice is the one to show. */
+  function showTheme() {
+    if (!themeChosen) fields.theme.input.value = chosenTheme() ?? savedTheme;
   }
 
   function submit(event) {
@@ -218,11 +229,13 @@ export function mount(element, { api, useTheme = useThemeNow }) {
     }
   }
 
+  const stopWatching = followTheme(showTheme);
   load();
   return {
     unsaved,
     destroy() {
       open = false;
+      stopWatching();
     },
   };
 }
