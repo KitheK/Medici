@@ -151,7 +151,18 @@ def test_the_app_works_in_a_browser(app):
     assert seen["outside"] == []
     assert not seen["problems"], "\n".join(seen["problems"])
     assert seen["screens"] == 17 * 4  # every screen, at 1440 and 375 px, light and dark
-    assert seen["oldLink"] == {"title": "Profile · Medici", "tab": "Profile"}
+    assert seen["oldLink"] == {"title": "Profile · Medici", "tab": "Profile", "at": "#/profile"}
+    frame = seen["frame"]
+    assert (frame["wrong"], frame["back"]) == ("#/", "#/saved")
+    assert frame["tracked"] == "Applications (1)"
+    assert frame["themes"] == ["dark", "dark"]
+    assert not frame["small"], f"too small to tap on a phone: {frame['small']}"
+    assert frame["chip"] == {
+        "375": [False, True],
+        "768": [True, True],
+        "1024": [True, True],
+        "1280": [True, True],
+    }
     assert seen["section"] == {"title": "Profile · Medici", "tab": "Profile"}
 
     for width in (1440, 1024, 375):

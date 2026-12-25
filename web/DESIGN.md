@@ -9,7 +9,8 @@ unverified, no third-party fetches) override anything here.
   shield icon, theme toggle with sun or moon), then `.workspace`. That holds the role list in
   `aside#rail` and the open screen in `main#main`.
 - `src/app/main.js` routes by `location.hash` to `#/listing/N`, `#/applications`, `#/profile/NAME`,
-  `#/privacy`, `#/add` and `#/` (home workspace on desktop). `#/facts` is an old address for the profile.
+  `#/privacy`, `#/add` and `#/` (home workspace on desktop). `#/facts`
+  becomes `#/profile`, and an unknown address becomes `#/`.
 - The page itself scrolls, so the wheel works over the screen, the margins and the top bar. The role
   list stays beside it, scrolls when the pointer is over it, and at its end hands the wheel on.
 - At 56rem and narrower it's one column: `body.at-home` shows the list, `body.at-page` the screen.

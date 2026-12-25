@@ -83,6 +83,8 @@ export function createMarks(store = globalThis.localStorage) {
   return {
     has: (kind, id) => (kind === "saved" ? saved.has(id) : stages.has(id)),
     count: (kind) => (kind === "saved" ? saved.size : stages.size),
+    /** How many roles the Applications page lists: saved, with a stage, or both. */
+    onBoard: () => new Set([...saved, ...stages.keys()]).size,
     toggle(kind, id) {
       if (kind === "saved") {
         if (saved.has(id)) saved.delete(id);

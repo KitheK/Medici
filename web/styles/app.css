@@ -1126,6 +1126,17 @@ blockquote::after {
   nav a {
     padding-inline: 0.6rem;
   }
+  /* In pixels: the text is smaller on a phone, but fingers are not. */
+  .top nav a,
+  .top .brand,
+  .top .theme,
+  .rail button,
+  .rail .job-foot .bookmark-btn,
+  .rail .button,
+  .rail summary,
+  .rail select {
+    min-height: 40px;
+  }
   .theme {
     margin-inline-start: auto;
   }
@@ -1545,7 +1556,12 @@ blockquote::after {
   font-size: 0.875rem;
 }
 @media (max-width: 80rem) {
-  .tagline,
+  .tagline {
+    display: none;
+  }
+}
+/* On a phone the top bar has no room for it, and Privacy says the same. */
+@media (max-width: 47.99rem) {
   .top .local-chip {
     display: none;
   }

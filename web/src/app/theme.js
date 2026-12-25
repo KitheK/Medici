@@ -29,14 +29,23 @@ export function loadTheme() {
   return read(CHOSEN) ?? read(SAVED) ?? computer();
 }
 
+/** What the button at the top chose in this browser, or null when it was not used. */
+export const chosenTheme = () => read(CHOSEN);
+
 function show(mode) {
   document.documentElement.dataset.theme = mode;
   for (const told of watching) told(mode);
 }
 
-/** Show the theme now, and tell `told` which one is shown whenever it changes. */
-export function watchTheme(told) {
+/** Tell `told` which theme is shown whenever it changes. Returns a function that stops this. */
+export function followTheme(told) {
   watching.add(told);
+  return () => watching.delete(told);
+}
+
+/** The same, starting with the theme now: this puts it on the page. */
+export function watchTheme(told) {
+  followTheme(told);
   show(loadTheme());
 }
 

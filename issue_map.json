@@ -2813,7 +2813,7 @@
         "Saved locally shows from 768 px up, and nothing scrolls sideways at 1440, 1024, 768 or 375 px",
         "Every link and button in the frame and the role list is at least 24 px high on a phone, and the main ones 40 px"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Workstream L, frontend polish (docs/workstreams.md). Covers #222, #232, #229, #223, #230, #231."
     },

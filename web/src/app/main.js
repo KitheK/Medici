@@ -8,6 +8,7 @@ import { mountListings, spotlightListingCard } from "../listings/listings.js";
 import { mountPaste } from "../listings/paste.js";
 import { mountListing } from "../review/review.js";
 import { mountSaved } from "../saved/saved.js";
+import { rightAddress } from "./address.js";
 import { createApi } from "./api.js";
 import { brand } from "./brand.js";
 import { failed, h, loading } from "./dom.js";
@@ -50,7 +51,7 @@ const applicationsLink = document.getElementById("applications-link");
 let refreshHome = null;
 let rail;
 function marked() {
-  applicationsLink.replaceChildren(icon("board"), `Applications (${marks.count("applied")})`);
+  applicationsLink.replaceChildren(icon("board"), `Applications (${marks.onBoard()})`);
   rail?.redraw();
   refreshHome?.();
 }
@@ -219,7 +220,7 @@ const SCREENS = [
   [/^#\/applications$/, "Applications", (el) => mountApplications(el, { api, marks, onChange: marked })],
   [/^#\/saved$/, "Saved people", (el) => mountSaved(el, { api })],
   [/^#\/add$/, "Paste a job", (el) => mountPaste(el, { api, go })],
-  [/^#\/(?:facts|profile(?:\/([a-z]+))?)$/, "Profile", (el, name) => mountProfile(el, { api: profileApi, go, name })],
+  [/^#\/profile(?:\/([a-z]+))?$/, "Profile", (el, name) => mountProfile(el, { api: profileApi, go, name })],
   [/^#\/privacy$/, "Privacy", (el) => mountPrivacy(el)],
   [/^#\/opt-out$/, "Opt out", (el) => mountOptOut(el, { api })],
   [/^(#\/?)?$/, "Roles", (el) => welcome(el)],
@@ -250,13 +251,16 @@ document.querySelector(".skip")?.addEventListener("click", (event) => {
 });
 
 function open() {
-  const { hash } = location;
-  if (hash === shown) return;
+  if (location.hash === shown) return;
   // A plain in-page anchor (for example #main) is not a screen: stay where you are.
-  if (hash && !hash.startsWith("#/")) {
+  if (location.hash && !location.hash.startsWith("#/")) {
     history.replaceState(null, "", shown || "#/");
     return;
   }
+  // An old or mistyped address is put right in place: Back must not lead to it again.
+  const hash = rightAddress(location.hash, SCREENS.map(([pattern]) => pattern));
+  if (hash !== location.hash) history.replaceState(null, "", hash);
+  if (hash === shown) return;
   if (screen?.unsaved?.() && !confirm("Leave without saving your changes?")) {
     history.replaceState(null, "", shown || "#/");
     return;
