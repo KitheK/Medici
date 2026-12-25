@@ -46,9 +46,23 @@ The human gates E0-1, E1-1 and E1-2 stay open. Tests use invented data only.
 | K. Web app | E7-1, E7-2, E12-3 | `api`, `web` | Now, against the interfaces below |
 | D. Privacy | E12-4, E3-3 | `optout`, `logging`, `tests/privacy` | After E10-1 and E3-2 merge |
 | F. Join | E11-2, E2-8 | `research`, `cli` | After A, B, G and I merge |
+| L. Frontend polish | E16-1, E16-2, E16-3 | `web`, and the parts of `api` and `profile` they need | Now, one after the other |
 
 No two streams write to the same folder. Each issue gets its own branch, `claude/issue-<ID>`, and its
 own PR into `setup/phase-0`.
+
+### L. Frontend polish
+
+Cursor's audit of 2026-12-25 filed #216 to #235. Each was checked in a browser first. They share the same
+few files (`main.js`, `review.js`, `app.css`), so one stream takes them, in three PRs in this order.
+
+| Issue | Part | GitHub issues |
+|---|---|---|
+| E16-1 | Frame: addresses, theme, top bar, tap sizes | #222, #232, #229, #223, #230, #231 |
+| E16-2 | Role page: contacts, quotes, map, stages | #217, #220, #221, #224, #225, #226 |
+| E16-3 | Forms, lists and boards | #216, #218, #219, #227, #228, #234, #235 |
+
+Not needed: #233. The muted text measures 5.9 to 1 on the page and 6.3 to 1 on cards; the rule asks for 4.5.
 
 ## Interfaces agreed up front
 

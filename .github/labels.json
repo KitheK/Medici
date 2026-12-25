@@ -183,5 +183,15 @@
     "name": "epic:H1",
     "color": "d4c5f9",
     "description": "CI and agent workflows"
+  },
+  {
+    "name": "epic:E16",
+    "color": "d4c5f9",
+    "description": "Frontend polish"
+  },
+  {
+    "name": "stream:frontend-polish",
+    "color": "1d76db",
+    "description": "Workstream L: fixes from the frontend audit of 2026-12-25"
   }
 ]
