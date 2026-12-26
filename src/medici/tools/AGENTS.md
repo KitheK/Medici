@@ -6,6 +6,14 @@ Issues: E18-1. Read the issue's `acceptance` list in `issue_map.json` and `docs/
 
 One registry of what Medici can do for a role, for the web app's helpers, the terminal and MCP.
 
+## Produce
+
+- `registry.py`: `build(...)` makes the tools; every call goes through `tool`, which checks arguments, cleans
+  results and turns any error into a `ToolProblem` that is safe to show.
+- `base.py`: `Tool`, `NeedsConfirmation`, `ToolProblem`. `roles.py`, `people.py`, `drafts.py`: the tools.
+- `view.py`: what may be shown of a role or person. Show people only through it. `own.py`: the user's details.
+- `database.py`: `database_at(path)`, for callers other than the web app.
+
 ## Rules for this area
 
 - Every rule is enforced here, whoever calls: 3 people, opt-outs, source and exact quote, no contact details
