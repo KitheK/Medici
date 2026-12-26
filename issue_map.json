@@ -3171,7 +3171,7 @@
         "A tool that deletes or replaces something does nothing until the user has said yes",
         "There is no tool that sends, applies, or reads or changes a key (tested, privacy)"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },
