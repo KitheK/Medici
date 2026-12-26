@@ -11,7 +11,7 @@ from decimal import Decimal
 from importlib import import_module
 from typing import Any
 
-from medici.model.client import ModelClient
+from medici.model.client import ModelClient, ModelError
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +57,12 @@ class Provider:
 
 def _load(where: str) -> Any:
     module, _, name = where.partition(":")
-    return getattr(import_module(module), name)
+    try:
+        return getattr(import_module(module), name)
+    except ModuleNotFoundError as error:
+        if error.name != module:
+            raise  # the client is there, and something it needs is not
+        raise ModelError("this version of Medici cannot use that provider yet") from None
 
 
 GEMINI_AGREEMENT = (

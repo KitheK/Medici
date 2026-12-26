@@ -270,6 +270,16 @@ def test_a_wrong_tool_call_is_refused(case, calls):
 
 
 @pytest.mark.privacy
+def test_a_failed_text_answer_shows_nothing(case, caplog):
+    caplog.set_level(logging.DEBUG)
+    with pytest.raises(ModelError) as caught:
+        case.build(Replies(case.cut(RESPONSE))).complete_text(PROMPT)
+    shown = "".join(traceback.format_exception(caught.value)) + caplog.text
+    for secret in (KEY, PROMPT, RESPONSE):
+        assert secret not in shown
+
+
+@pytest.mark.privacy
 def test_turns_show_none_of_what_was_said(case, caplog):
     caplog.set_level(logging.DEBUG)
     post = Replies(case.ask(RESPONSE, [("c", "open_role", {"id": 4})]))
