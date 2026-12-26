@@ -72,9 +72,16 @@ def test_a_script_that_fails_says_only_what_kind_of_error(script):
     assert "Tamsin" not in str(caught.value)
 
 
-def test_nothing_the_script_does_reaches_a_network(script):
-    script.write_text("import urllib.request; urllib.request.urlopen('https://example.test')")
-    with pytest.raises(NoPostings, match="OSError"):
+@pytest.mark.parametrize(
+    "call",
+    [
+        "import urllib.request; urllib.request.urlopen('https://example.test')",
+        "import socket; socket.create_connection(('127.0.0.1', 9), timeout=1)",
+    ],
+)
+def test_nothing_the_script_does_reaches_a_network(script, call):
+    script.write_text(call + "\nraise RuntimeError")
+    with pytest.raises(NoPostings, match="stopped with OSError "):
         read_postings(script)
 
 

@@ -87,6 +87,10 @@ def test_a_rehearsal_needs_no_key_and_compares_all_three(setup, capsys):
     assert table.startswith("REHEARSAL")
     assert row(table, "Postings searched") == ["4", "4", "cannot"]
     assert row(table, "With a recruiter") == ["4", "4", "cannot"]
+    assert row(table, "People proposed") == ["4", "4", "cannot"]
+    assert row(table, "  dropped: not named in the quote") == ["0", "0", "cannot"]
+    assert row(table, "Time for each") == ["0", "s", "0", "s", "cannot"]
+    assert [cell[:4] for cell in row(table, "Estimated cost")] == ["US$0"] * 3
     assert "".join(row(table, "Emails that passed")) == "3of3" * 3
     assert "".join(row(table, "Resumes that passed")) == "3of3" * 3
 
@@ -105,6 +109,8 @@ def test_names_are_only_in_the_private_file_and_no_key_is_anywhere(with_keys, ca
     shown = "".join(capsys.readouterr()) + read(with_keys, command.COUNTS)
     page = read(with_keys, command.PRIVATE)
     assert NAME in page and NAME not in shown
+    assert page.count("not confirmed by the company") == page.count(NAME + "</b>") > 0
+    assert "PRIVATE, names real people" in shown
     assert "Oakmoss" not in read(with_keys, command.COUNTS)
     for value in KEYS.values():
         assert value not in shown + page

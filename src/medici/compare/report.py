@@ -81,7 +81,8 @@ def private_page(postings: Sequence[Posting], results: Sequence[Result]) -> str:
             people = one.rows[number].people if number < len(one.rows) else []
             parts += [
                 f"<p><b>{e(p.contact.name)}</b>, {e(p.contact.role_text)} (suspected {p.label},"
-                f" {p.confidence} confidence) {_link(p.contact.source_url)}"
+                f" {p.confidence} confidence, not confirmed by the company)"
+                f" {_link(p.contact.source_url)}"
                 f"<br><q>{e(p.contact.excerpt)}</q></p>"
                 for p in people
             ] or ["<p>Nobody.</p>"]
