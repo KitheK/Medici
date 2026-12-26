@@ -3137,7 +3137,7 @@
         "The page says that an AI app connected through MCP sees what the tools return, and passes it to its own provider",
         "The setup guide shows how to connect Claude Desktop, Claude Code, Cursor and VS Code on Windows"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },

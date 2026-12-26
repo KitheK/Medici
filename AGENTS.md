@@ -6,7 +6,8 @@ from the user's own facts. Read `docs/build-plan.md` for the plan, `docs/archite
 `progress/` for where we are (`progress.md` is the older log). Every source folder has its own `AGENTS.md` saying what to produce
 there; read it before writing code in that folder.
 
-The runtime model is Claude Haiku 5.5 (`claude-haiku-5-5`). Builders are Claude Code and Cursor.
+The user chooses the runtime model's service: Anthropic (`claude-haiku-5-5`, the default), OpenAI or Gemini.
+`src/medici/model/providers.py` lists them. Never name one of them in a stage: ask `client_from_env`. Builders are Claude Code and Cursor.
 Do not confuse the two: code you write calls the model; you are not the model.
 
 ## Commands

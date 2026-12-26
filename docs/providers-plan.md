@@ -107,7 +107,7 @@ Rules enforced in the registry, for every caller:
 | E17-1 | The shared interface, the list of providers, keys and the choice | - |
 | E17-2 | OpenAI: client and web search | E17-1 |
 | E17-3 | Gemini: client | E17-1 |
-| E17-4 | The app: every stage uses the choice; Keys page, messages, demo | E17-1 |
+| E17-4 | The app: every stage uses the choice; Keys page, messages, demo. Gemini needs the user's yes to its note before it can be chosen | E17-1, E17-2, E17-3 |
 | E17-5 | Compare the providers on the owner's 10 postings | E17-2, E17-3 |
 | E18-1 | The shared tools and their rules | E17-1 |
 | E18-2 | The local MCP server | E18-1 |

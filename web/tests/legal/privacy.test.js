@@ -45,6 +45,28 @@ test("the notice says what leaves this computer", () => {
   assert.match(words, /never contacts a mail server/);
 });
 
+test("each AI service is named with what it gets, keeps and trains on, and how to choose none", () => {
+  mountPrivacy(root);
+  const words = text(root);
+  assert.match(words, /AI services you choose/);
+  assert.match(words, /Without a key, nothing goes to any of them/);
+  assert.match(words, /never moves to another service by itself/);
+  assert.match(words, /never adds your name, email, phone, links or city to what it sends/);
+  assert.match(words, /Anthropic:.*does not train.*without your permission/s);
+  assert.match(words, /OpenAI:.*not to store.*up to a month.*does not train/s);
+  assert.match(words, /Gemini:.*never searches the web.*free tier.*people may read it.*billing on/s);
+});
+
+test("the notice says what an AI app connected through MCP sees", () => {
+  mountPrivacy(root);
+  const words = text(root);
+  assert.match(words, /AI app you connect/);
+  assert.match(words, /sees what Medici's tools return.*names.*unverified email/s);
+  assert.match(words, /passes it to its own provider/);
+  assert.match(words, /never given a key/);
+  assert.match(words, /Nothing is connected until you set it up/);
+});
+
 test("the notice says where keys and logos are kept", () => {
   mountPrivacy(root);
   const words = text(root);
@@ -58,7 +80,7 @@ test("the notice covers the profile: preferences, filling it in, download and de
   assert.match(words, /preferences.*how your emails end.*theme/s);
   assert.match(words, /Your preferences never leave this computer/);
   assert.match(words, /takes out your name, email addresses, phone numbers and links.*shows you/s);
-  assert.match(words, /Only after you agree.*go to Anthropic.*does not keep the text/s);
+  assert.match(words, /Only after you agree.*go to the AI service you chose.*does not keep the text/s);
   assert.match(words, /city.*only at the top of the text and on lines with other contact details/);
   assert.match(words, /never holds a key/);
   assert.match(words, /Delete everything.*Opt-outs and their key stay/s);
