@@ -3012,7 +3012,7 @@
         "The model's own steps go back unchanged between tool calls",
         "A refusal, a cut answer and a wrong tool call are each a ModelError"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },
