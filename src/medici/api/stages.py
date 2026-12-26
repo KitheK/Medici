@@ -6,7 +6,6 @@ answers "not available yet" for it alone.
 
 from __future__ import annotations
 
-import os
 import sqlite3
 import threading
 from collections.abc import Callable, Iterator
@@ -81,6 +80,8 @@ class Stages:
     parse_posting: Callable[[str], Posting] | None = None
     # `medici.settings.keys`, plus has_opt_outs(conn). The demo has its own, which holds nothing.
     keys: Any | None = None
+    # `medici.settings.choice`: who writes and who searches. The demo has its own, in memory.
+    choice: Any | None = None
     # The functions of `medici.profile.data`: count, download and delete what is the user's.
     data: Any | None = None
     # Everything is invented: ask nobody, and touch no real key or file.
@@ -108,6 +109,7 @@ def load_stages(database: Path) -> Stages:
         saved=_optional(_saved),
         parse_posting=_optional(_parse_posting),
         keys=_optional(_keys),
+        choice=_optional(_choice),
         data=_optional(_data),
     )
 
@@ -165,25 +167,44 @@ def _store() -> Any:
 
 
 def _research() -> Callable[..., Any]:
-    from medici.discovery.search import AnthropicSearchClient
+    from medici.discovery.choose import search_from_env
+    from medici.listings.store import list_people
     from medici.model.config import client_from_env
-    from medici.research.run import research_listing
+    from medici.research.run import (
+        ADD_SEARCH,
+        NoWebSearchError,
+        WebSearchError,
+        research_listing,
+    )
+    from medici.settings import choice
     from medici.store.suppression import suppression_key_from_env
 
     def research(conn: Any, listing_id: int, *, now: datetime) -> Any:
         # Every setting research reads is checked first, so one message names all that is missing.
         problems: list[_Problem] = []
-        for read in (client_from_env, AnthropicSearchClient.from_env, suppression_key_from_env):
+        for read in (client_from_env, search_from_env, suppression_key_from_env):
             try:
                 read()
             except ModelError as error:
-                problems.append(_model_problem(error))
+                problems.append(_model_problem(error, searching=read is search_from_env))
             except RuntimeError as error:
                 problems.append(_opt_out_problem(conn, error))
         if problems:
             message = f"Finding contacts is not set up. {_fix(problems)} Nothing was looked up."
-            raise ApiError(503, "not_set_up", message)
-        return research_listing(conn, listing_id, now=now)
+            raise ApiError(503, "not_set_up", message, _places(problems))
+        searches = choice.current().search is not None
+        had_people = bool(list_people(conn, listing_id, now=now))
+        try:
+            people = research_listing(conn, listing_id, now=now)
+        except NoWebSearchError as error:
+            raise ApiError(409, "no_web_search", str(error)) from None
+        except WebSearchError as error:
+            message = f"The web search gave nothing Medici can use: {error}. Nothing was changed."
+            raise ApiError(502, "search_failed", message) from None
+        if not (people or had_people or searches):
+            message = f"The company's own site names nobody for this role. {ADD_SEARCH}"
+            raise ApiError(409, "no_web_search", message)
+        return people
 
     return research
 
@@ -194,14 +215,22 @@ class _Problem:
 
     text: str
     in_app: bool
+    where: str = ""  # the card or field on the Keys page that puts it right
 
 
-def _model_problem(error: ModelError) -> _Problem:
-    from medici.settings import keys
+def _model_problem(error: ModelError, *, searching: bool = False) -> _Problem:
+    """What the provider chosen for writing, or for searching, still needs."""
+    from medici.model.providers import IN_APP, PROVIDERS
+    from medici.settings import choice, keys
 
-    provider = os.environ.get("MEDICI_MODEL_PROVIDER", "").strip()
-    if provider in ("", "anthropic") and not keys.current(keys.ANTHROPIC):
-        return _Problem("add your Anthropic key", in_app=True)
+    chosen = choice.current()
+    name = chosen.search if searching else chosen.writing
+    if name in IN_APP and not (searching and PROVIDERS[name].search is None):
+        provider = PROVIDERS[name]
+        if provider.agreement and name not in chosen.agreed:
+            return _Problem(f"accept the note on {provider.label}", in_app=True, where="writing")
+        if not keys.current(name):
+            return _Problem(f"add your {provider.label} key", in_app=True, where=name)
     return _Problem(str(error), in_app=False)  # names a setting, never its value
 
 
@@ -212,8 +241,8 @@ def _opt_out_problem(conn: Any, error: RuntimeError) -> _Problem:
     if keys.in_terminal(keys.OPT_OUTS):
         return _Problem(str(error), in_app=False)
     if keys.state(keys.OPT_OUTS, opt_outs_exist=has_suppressions(conn)).state == "lost":
-        return _Problem("see how to put the lost opt-out key back", in_app=True)
-    return _Problem("create the opt-out key", in_app=True)
+        return _Problem("see how to put the lost opt-out key back", in_app=True, where="opt_outs")
+    return _Problem("create the opt-out key", in_app=True, where="opt_outs")
 
 
 def _fix(problems: list[_Problem]) -> str:
@@ -226,8 +255,14 @@ def _fix(problems: list[_Problem]) -> str:
     return " ".join(parts)
 
 
+def _places(problems: list[_Problem]) -> dict[str, str]:
+    """Where on the Keys page each is put right, so the page can link to it."""
+    return {one.where: f"{one.text[0].upper()}{one.text[1:]}" for one in problems if one.where}
+
+
 def _key_needed(conn: Any, error: RuntimeError, result: str) -> ApiError:
-    return ApiError(503, "key_needed", f"{_fix([_opt_out_problem(conn, error)])} {result}")
+    problems = [_opt_out_problem(conn, error)]
+    return ApiError(503, "key_needed", f"{_fix(problems)} {result}", _places(problems))
 
 
 def _model_client() -> Any:
@@ -236,8 +271,9 @@ def _model_client() -> Any:
     try:
         return client_from_env()
     except ModelError as error:
-        message = f"The model is not set up. {_fix([_model_problem(error)])}"
-        raise ApiError(503, "model_not_set_up", message) from None
+        problems = [_model_problem(error)]
+        message = f"The model is not set up. {_fix(problems)}"
+        raise ApiError(503, "model_not_set_up", message, _places(problems)) from None
 
 
 def _draft_email() -> Callable[..., Any]:
@@ -295,6 +331,17 @@ def _keys() -> Any:
         has_opt_outs=has_suppressions,
         refused=keys.KeyRefused,
         store_error=keys.KeyStoreError,
+    )
+
+
+def _choice() -> Any:
+    from medici.settings import choice
+
+    return SimpleNamespace(
+        current=choice.current,
+        save=choice.save,
+        refused=choice.ChoiceRefused,
+        store_error=choice.KeyStoreError,
     )
 
 

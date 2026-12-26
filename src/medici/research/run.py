@@ -18,7 +18,7 @@ from medici.contacts import Contact, extract_contacts
 from medici.crawl.crawler import crawl
 from medici.discovery.formats import find_formats
 from medici.discovery.people import doubted, find_people, suggestable
-from medici.discovery.search import SearchClient
+from medici.discovery.search import SearchAnswer, SearchClient
 from medici.email.infer import NoGuess
 from medici.email.label import EmailGuess
 from medici.email.public_format import FormatReport, PublicFormatGuess, guess_with_reports
@@ -27,14 +27,47 @@ from medici.fetch.allowlist import company_host
 from medici.fetch.fetcher import ResponseTooLarge, TooManyRedirects
 from medici.listings import store
 from medici.listings.models import ListingPerson, RawListing
-from medici.model import ModelClient
+from medici.model import ModelClient, ModelError
+from medici.model.providers import IN_APP, PROVIDERS
 from medici.posting import Posting
 from medici.scoring.score import ScoredContact, choose_people
 from medici.store.identity import PersonKey
 
 NO_DOMAIN = "The listing gives no company web domain, so Medici does not guess an address."
+ADD_SEARCH = (
+    "No web search is chosen. Add an"
+    f" {' or '.join(PROVIDERS[name].label for name in IN_APP if PROVIDERS[name].search)} key to"
+    " search the web, and choose it under Keys in your profile."
+)
 # Enough of the posting for the search and the scoring to match the team's work and tools.
 TEAM_TEXT_LIMIT = 2000
+
+
+class NoWebSearchError(ModelError):
+    """There is nowhere to look: no web search was chosen, and no company site to read.
+
+    The message is for the user.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(f"This role gives no company website that Medici can read. {ADD_SEARCH}")
+
+
+class WebSearchError(ModelError):
+    """The search client gave up. Its message holds no key, question or answer: show it."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Search:
+    """The search client, with its failures told apart from those of the model that reads."""
+
+    inner: SearchClient
+
+    def search(self, prompt: str, *, max_searches: int) -> SearchAnswer:
+        try:
+            return self.inner.search(prompt, max_searches=max_searches)
+        except ModelError as error:
+            raise WebSearchError(str(error)) from None
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +108,7 @@ def _fetcher_for(domain: str | None) -> Fetcher:
 def tools_from_env(conn: sqlite3.Connection, posting: Posting) -> Tools:
     """The real tools. Raises before anything is fetched when the model or the opt-out key is
     missing, so research never runs without the opt-out check."""
-    from medici.discovery.search import AnthropicSearchClient
+    from medici.discovery.choose import search_from_env
     from medici.email.mx import lookup_mx
     from medici.model.config import client_from_env
     from medici.optout.service import is_person_suppressed
@@ -84,7 +117,7 @@ def tools_from_env(conn: sqlite3.Connection, posting: Posting) -> Tools:
     key = suppression_key_from_env()
     return Tools(
         client=client_from_env(),
-        search=AnthropicSearchClient.from_env(),
+        search=search_from_env(),
         fetcher=_fetcher_for(posting.domain),
         is_suppressed=lambda person: is_person_suppressed(conn, person, key=key),
         mx_lookup=lookup_mx,
@@ -100,7 +133,9 @@ def research_listing(
 ) -> list[ListingPerson]:
     """Find, choose and save at most one recruiter and two team members for one live listing.
 
-    Raises ``LookupError`` when the listing is gone. People the user confirmed are kept by the
+    Raises ``LookupError`` when the listing is gone, and ``NoWebSearchError`` when there is
+    nowhere to look, both before anything is changed, and ``WebSearchError`` when the search fails.
+    People the user confirmed are kept by the
     store. Returns the listing's people as saved.
     """
     listing = store.get_listing(conn, listing_id, now=now)
@@ -108,6 +143,9 @@ def research_listing(
         raise LookupError("no live listing with this id")
     posting = posting_for(listing.raw)
     tools = tools or tools_from_env(conn, posting)
+    if tools.search is None and not _has_site(posting.domain):
+        raise NoWebSearchError
+    search = _Search(tools.search) if tools.search is not None else None
     company = posting.company or ""
 
     def suppressed(contact: Contact) -> bool:
@@ -115,7 +153,7 @@ def research_listing(
 
     pages = _site_pages(posting, tools)
     on_site = [contact for page in pages for contact in extract_contacts(page, tools.client)]
-    found = find_people(posting, tools.search) if tools.search is not None else []
+    found = find_people(posting, search) if search is not None else []
     chosen = choose_people(
         posting,
         on_site,
@@ -123,7 +161,7 @@ def research_listing(
         search_contacts=suggestable(found),
         doubted=doubted(found),
     )
-    reports = _Reports(posting, tools.search)
+    reports = _Reports(posting, search)
     people = [_person(scored, posting, pages, on_site, reports, tools) for scored in chosen]
     # Checked again with the address: someone may have opted out by email alone.
     people = [
@@ -133,6 +171,13 @@ def research_listing(
     ]
     store.save_people(conn, listing_id, people, now=now)
     return store.list_people(conn, listing_id, now=now)
+
+
+def _has_site(domain: str | None) -> bool:
+    try:
+        return bool(domain and company_host(domain))
+    except DomainRefused:
+        return False
 
 
 def _site_pages(posting: Posting, tools: Tools) -> Sequence[Page]:

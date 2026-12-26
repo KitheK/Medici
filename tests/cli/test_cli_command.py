@@ -35,6 +35,14 @@ def test_normal_run_without_a_key_stops_and_never_uses_fake_data(capsys):
     assert "ANTHROPIC_API_KEY" in err and "--demo" in err
 
 
+def test_the_key_of_the_chosen_provider_is_named(monkeypatch, capsys):
+    monkeypatch.setenv("MEDICI_MODEL_PROVIDER", "openai")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert main(["review", str(SOURCED)]) == 1
+    err = capsys.readouterr().err
+    assert "OPENAI_API_KEY is missing" in err and "ANTHROPIC" not in err
+
+
 def test_missing_file_message_does_not_repeat_the_path(tmp_path, capsys):
     assert main(["review", str(tmp_path / "Marisol-Quenby.txt")]) == 1
     err = capsys.readouterr().err

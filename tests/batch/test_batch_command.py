@@ -23,7 +23,13 @@ OPT_OUT_KEY = "invented-opt-out-key-for-tests-0123456789"
 
 @pytest.fixture(autouse=True)
 def keys(monkeypatch):
-    for name in ("MEDICI_MODEL_PROVIDER", "MEDICI_MODEL", "MEDICI_DB"):
+    for name in (
+        "MEDICI_MODEL_PROVIDER",
+        "MEDICI_SEARCH_PROVIDER",
+        "MEDICI_MODEL",
+        "MEDICI_DB",
+        "OPENAI_API_KEY",
+    ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("ANTHROPIC_API_KEY", MODEL_KEY)
     monkeypatch.setenv("MEDICI_SUPPRESSION_KEY", OPT_OUT_KEY)
@@ -139,6 +145,25 @@ def test_both_missing_keys_are_named_at_once(path, capsys, monkeypatch):
     assert run(path, "--budget", "5") == 1
     err = capsys.readouterr().err
     assert "ANTHROPIC_API_KEY" in err and "MEDICI_SUPPRESSION_KEY" in err
+
+
+def test_only_the_chosen_providers_keys_are_asked_for(path, capsys, monkeypatch):
+    monkeypatch.setenv("MEDICI_MODEL_PROVIDER", "openai")
+    monkeypatch.setenv("MEDICI_SEARCH_PROVIDER", "anthropic")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert run(path, "--budget", "5") == 1
+    err = capsys.readouterr().err
+    assert "OPENAI_API_KEY is missing; ANTHROPIC_API_KEY is missing" in err
+    monkeypatch.setenv("MEDICI_SEARCH_PROVIDER", "none")
+    assert run(path, "--budget", "5") == 1
+    assert "ANTHROPIC" not in capsys.readouterr().err
+
+
+def test_without_web_search_it_says_that_only_company_sites_are_read(path, capsys, monkeypatch):
+    monkeypatch.setenv("MEDICI_SEARCH_PROVIDER", "none")
+    assert run(path, "--budget", "5") == 0
+    out = capsys.readouterr().out
+    assert "No web search is chosen, so only the companies' own sites are read." in out
 
 
 def test_an_opt_out_key_that_is_too_short_is_refused_without_showing_it(path, capsys, monkeypatch):

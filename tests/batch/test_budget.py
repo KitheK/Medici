@@ -16,10 +16,13 @@ from medici.batch.budget import (
     Prices,
     Usage,
     estimate_tokens,
+    prices_for,
 )
 from medici.discovery import SearchAnswer
 from medici.model.client import ModelError
 from medici.model.fake import FakeModelClient
+from medici.model.providers import PROVIDERS
+from medici.model.turns import ToolCall, ToolResult, ToolSpec, Turn, UserText
 
 SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}}
 # Round prices make the sums easy to check by hand.
@@ -160,3 +163,106 @@ def test_usage_adds_and_subtracts():
     b = Usage(model_calls=1, searches=0, input_tokens=1, output_tokens=1, cost=Decimal("0.25"))
     assert a + b == Usage(2, 2, 4, 5, Decimal("0.75"))
     assert (a + b) - b == a
+
+
+# --- text, tool calls and each provider's prices (E17-4) ---------------------------------------
+
+TOOLS = [ToolSpec("open_role", "Open one role.", {"type": "object", "properties": {}})]
+
+
+class Talker:
+    """Answers with text, or with one tool call."""
+
+    def __init__(self, *, fails: bool = False) -> None:
+        self.fails, self.calls = fails, 0
+
+    def _answer(self, answer):
+        self.calls += 1
+        if self.fails:
+            raise ModelError("no answer")
+        return answer
+
+    def complete_text(self, prompt):  # noqa: ARG002
+        return self._answer("x" * 30)
+
+    def next_turn(self, conversation, tools):  # noqa: ARG002
+        return self._answer(Turn("abc", (ToolCall("1", "open_role", {}),), {"id": "x" * 300}))
+
+
+CALLS = {
+    "text": lambda client: client.complete_text("p" * 300),
+    "turn": lambda client: client.next_turn([UserText("p" * 300)], TOOLS),
+}
+
+
+@pytest.mark.parametrize("ask", CALLS.values(), ids=CALLS)
+def test_text_and_tool_calls_are_held_to_the_cap_and_charged(ask):
+    inner, budget = Talker(), Budget("1", prices=PRICES)
+    assert ask(MeteredClient(inner, budget))
+    spent = budget.spent
+    assert spent.model_calls == 1 and spent.input_tokens > 100 and spent.output_tokens >= 10
+    assert spent.cost == PRICES.model_cost(spent.input_tokens, spent.output_tokens)
+
+    # One request at most, unlike JSON, which may be asked for twice.
+    worst = PRICES.model_cost(spent.input_tokens, MODEL_MAX_TOKENS)
+    small = Budget(worst - Decimal("0.000001"), prices=PRICES)
+    with pytest.raises(BudgetExhausted):
+        ask(MeteredClient(inner, small))
+    assert inner.calls == 1 and small.spent == Usage()
+
+    failed = Budget(worst, prices=PRICES)
+    with pytest.raises(ModelError):
+        ask(MeteredClient(Talker(fails=True), failed))
+    assert failed.spent.cost == worst
+
+
+def test_a_longer_conversation_costs_more_with_all_that_goes_back_to_the_service():
+    turn = Turn("", (ToolCall("1", "open_role", {}),), {"signature": "s" * 900})
+    result = ToolResult("1", "open_role", "r" * 600)
+    budget = Budget("1", prices=PRICES)
+    client = MeteredClient(Talker(), budget)
+    client.next_turn([UserText("p")], TOOLS)
+    first = budget.spent.input_tokens
+    client.next_turn([UserText("p"), turn, result], TOOLS)
+    assert budget.spent.input_tokens - 2 * first >= 500
+
+
+def test_the_prices_are_those_of_the_provider_in_use(monkeypatch):
+    monkeypatch.setenv("MEDICI_MODEL_PROVIDER", "gemini")
+    monkeypatch.setenv("MEDICI_SEARCH_PROVIDER", "openai")
+    budget = Budget("1")
+    MeteredClient(Talker(), budget).complete_text("p" * 300)
+    used, gemini = budget.spent, PROVIDERS["gemini"].prices
+    assert used.cost == (
+        used.input_tokens * gemini.input + used.output_tokens * gemini.output
+    ) / Decimal(1_000_000)
+    MeteredSearch(Search(), budget).search("find", max_searches=1)
+    search, openai = budget.spent - used, prices_for("openai")
+    assert search.cost == openai.search_cost(1, search.input_tokens, search.output_tokens)
+    assert openai.per_search == Decimal("0.01")
+
+
+def test_a_change_of_provider_counts_for_the_next_client(monkeypatch):
+    budget = Budget("1")
+    monkeypatch.setenv("MEDICI_MODEL_PROVIDER", "openai")
+    before = MeteredClient(Talker(), budget)
+    monkeypatch.setenv("MEDICI_MODEL_PROVIDER", "gemini")
+    after = MeteredClient(Talker(), budget)
+    before.complete_text("p")
+    first = budget.spent
+    after.complete_text("p")
+    assert budget.spent.cost - first.cost > 2 * first.cost
+    before.complete_text("p")
+    assert budget.spent.cost == first.cost * 2 + (after._prices.model_cost(
+        first.input_tokens, first.output_tokens
+    ))  # fmt: skip
+
+
+def test_a_local_model_costs_nothing_and_every_provider_has_prices(monkeypatch):
+    monkeypatch.setenv("MEDICI_MODEL_PROVIDER", "local")
+    budget = Budget("0")
+    MeteredClient(Talker(), budget).complete_text("p")
+    assert budget.spent.cost == 0 and budget.spent.model_calls == 1
+    for name in PROVIDERS:
+        assert (prices_for(name).output_per_mtok > 0) is (name != "local")
+    assert prices_for(None) == Prices()

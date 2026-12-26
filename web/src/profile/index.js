@@ -12,6 +12,7 @@ import * as overview from "./overview.js";
 import * as preferences from "./preferences.js";
 import * as projects from "./projects.js";
 import * as skills from "./skills.js";
+import { jumpTo, takeTarget } from "./link.js";
 
 /** A section shows in the menu once its file says `ready`. `mount` returns `{ unsaved, destroy }`. */
 const SECTIONS = [
@@ -26,9 +27,6 @@ const SECTIONS = [
   { key: "keys", title: "Keys", ...keys },
   { key: "data", title: "Your data", ...data },
 ];
-
-// The field a link on the overview asked for, kept until the section it is in has opened.
-let wanted = null;
 
 /** A column beside the section, and on a phone a button that opens the same links below it. */
 function menuOf(ready, open) {
@@ -80,8 +78,7 @@ function menuOf(ready, open) {
 export function mountProfile(element, { api, go, name, sections = SECTIONS }) {
   const ready = sections.filter((section) => section.ready);
   const open = ready.find((section) => section.key === name) ?? ready[0];
-  const field = wanted?.section === open.key ? wanted.field : undefined;
-  wanted = null;
+  const field = takeTarget(open.key);
   const body = h("div", { class: "screen" });
   element.replaceChildren(
     ready.length > 1 ? h("div", { class: "profile-layout" }, menuOf(ready, open), body) : body,
@@ -91,9 +88,7 @@ export function mountProfile(element, { api, go, name, sections = SECTIONS }) {
     go,
     field,
     sections: ready.map(({ key }) => key),
-    jump: (target) => {
-      wanted = target;
-    },
+    jump: jumpTo,
   });
   return {
     unsaved: () => Boolean(screen?.unsaved?.()),

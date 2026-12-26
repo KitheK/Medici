@@ -183,7 +183,7 @@ def test_a_listing_that_fails_is_recorded_and_the_batch_goes_on(batch):
     by_id = {run.listing_id: run for run in result.runs}
     assert by_id[gone].status == "failed" and by_id[gone].error == "LookupError"
     failed = [run for run in result.runs if run.status == "failed"]
-    assert {run.error for run in failed} == {"LookupError", "ModelError"}
+    assert {run.error for run in failed} == {"LookupError", "WebSearchError"}
     assert all(run.status == "done" for run in result.runs if run not in failed)
     assert result.stopped is None
 

@@ -1,8 +1,8 @@
-// Drives the real app in Chromium for tests/e2e/test_browser_app.py: node app.cjs ORIGIN KEY PERSON
+// Drives the real app in Chromium for tests/e2e/test_browser_app.py: node app.cjs ORIGIN KEY PERSON WRITING_KEY
 // Prints one JSON line with what it saw. It never opens anything but ORIGIN.
 const { chromium } = require("playwright");
 
-const [origin, key, person] = process.argv.slice(2);
+const [origin, key, person, writingKey] = process.argv.slice(2);
 const seen = { problems: [], outside: [], scrolled: {}, screens: 0 };
 
 async function open(browser, width, height, colorScheme = "light") {
@@ -149,6 +149,29 @@ async function keyThenResearch(browser) {
   seen.found = true;
   seen.row = await page.locator(".jobs li").first().innerText();
   seen.sameVisit = await page.evaluate(() => window.sameVisit === true);
+  await page.close();
+}
+
+/** Choose a second service for writing, add its key where the page says, and write with it. */
+async function writeWithAnother(browser) {
+  const page = await open(browser, 1440, 900);
+  await page.goto(`${origin}/#/profile/keys`);
+  await page.getByLabel("For writing and reading").selectOption({ label: "OpenAI" });
+  await page.getByRole("button", { name: "Save choice" }).click();
+  await page.getByText("Saved. It is used").waitFor();
+  const warned = await page.locator(".service-notes").innerText();
+  await page.getByRole("button", { name: "Add the OpenAI key" }).click();
+  const keyField = await page.evaluate(() => document.activeElement.type);
+  await page.keyboard.type(writingKey);
+  await page.keyboard.press("Enter");
+  const card = page.locator(".key-card").filter({ hasText: "OpenAI key" });
+  await card.getByText("Set here").waitFor();
+  const keyLeftInPage = (await page.content()).includes(writingKey);
+  await page.goto(`${origin}/#/listing/1`);
+  await page.getByRole("button", { name: `Draft an email to ${person}` }).click();
+  const subject = await page.getByLabel("Subject").inputValue();
+  const body = await page.getByRole("textbox", { name: "Email", exact: true }).inputValue();
+  seen.written = { warned, keyField, keyLeftInPage, subject, body };
   await page.close();
 }
 
@@ -313,6 +336,7 @@ async function oldLink(browser) {
   const browser = await chromium.launch();
   try {
     await keyThenResearch(browser);
+    await writeWithAnother(browser);
     await frame(browser);
     await darkHover(browser);
     await board(browser);

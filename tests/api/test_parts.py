@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from medici.api import data, keys, logos, profile
+from medici.api import data, keys, logos, profile, providers
 from medici.api.schemas import ApiError
 from medici.api.service import ROUTES, Answer, find_route
 
@@ -25,10 +25,10 @@ def test_a_name_in_an_address_is_plain_words_only():
 
 
 def test_no_address_is_claimed_twice_and_every_part_can_answer_its_own():
-    parts = [route for part in (logos, keys, profile, data) for route in part.ROUTES]
+    parts = [route for part in (logos, keys, providers, profile, data) for route in part.ROUTES]
     addresses = [(method, path) for method, path, _ in (*ROUTES, *parts)]
     assert len(addresses) == len(set(addresses))
-    for part in (logos, keys, profile, data):
+    for part in (logos, keys, providers, profile, data):
         assert all(callable(getattr(part, name)) for _, _, name in part.ROUTES)
 
 

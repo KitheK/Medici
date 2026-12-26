@@ -28,17 +28,17 @@ def _answer(service: Any, conn: Any, profile: Any) -> Any:
     from medici.profile.ready import ready
     from medici.profile.sections import shown
 
-    keys = service._stages.keys
-    states = {"anthropic": "not_set", "opt_outs": "not_set"}
+    keys, choice = service._stages.keys, service._stages.choice
+    states = {}
     if keys is not None:
         exist = keys.has_opt_outs(conn)
-        states = {name: keys.state(name, opt_outs_exist=exist).state for name in states}
+        states = {name: keys.state(name, opt_outs_exist=exist).state for name in keys.names}
     return Answer(
         200,
         {
             "version": profile.version,
             **shown(profile.facts, profile.preferences),
-            "ready": ready(profile.facts, states),
+            "ready": ready(profile.facts, states, choice.current() if choice else None),
         },
     )
 
