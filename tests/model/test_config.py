@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import traceback
+from dataclasses import replace
 from unittest import mock
 
 import pytest
@@ -72,6 +73,16 @@ def test_a_provider_with_conditions_needs_them_accepted_in_the_app(folder, sent,
     with pytest.raises(ModelError, match="needs your agreement"):
         client_from_env()
     assert sent == []
+
+
+def test_a_provider_with_no_client_yet_is_a_plain_error(folder, monkeypatch):
+    monkeypatch.setitem(
+        PROVIDERS, "openai", replace(PROVIDERS["openai"], client="medici.model.not_there:Client")
+    )
+    keys.save("openai", "invented-openai-key")
+    choice.save("openai", None)
+    with pytest.raises(ModelError, match="cannot use that provider yet"):
+        client_from_env()
 
 
 def test_a_model_name_is_not_carried_over_to_another_provider(folder, monkeypatch):
