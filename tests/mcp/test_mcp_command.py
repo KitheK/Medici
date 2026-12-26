@@ -201,3 +201,17 @@ def test_a_missing_database_is_said_on_standard_error(tmp_path):
     assert (out, started.process.returncode) == (b"", 1)
     assert b"no Medici database" in err
     assert not (tmp_path / "nowhere.db").exists()
+
+
+def test_the_setup_to_paste_starts_this_server(database, capsys, monkeypatch):
+    from medici.mcp.__main__ import main
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
+    monkeypatch.chdir(database.parent)
+    assert main(["--db", database.name, "--show-setup"]) == 0
+    shown = capsys.readouterr().out
+    entry = json.loads(shown)["mcpServers"]["medici"]
+    assert KEY not in shown
+    assert entry["args"][-2:] == ["--db", str(database.resolve())]  # apps start it anywhere
+    done = subprocess.run([entry["command"], *entry["args"]], input=b"", timeout=30, check=True)
+    assert done.returncode == 0

@@ -57,7 +57,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="the most one run may spend on models and searches, by Medici's estimate"
         " (default: 1.00)",
     )
+    parser.add_argument(
+        "--show-setup",
+        action="store_true",
+        help="print what to paste into the app's settings, and stop. It holds no key",
+    )
     return parser
+
+
+def setup(database: Path, budget: Decimal) -> str:
+    """The entry an app needs, with full paths: it may start this from any folder."""
+    args = ["-m", "medici.mcp", "--budget", str(budget), "--db", str(database.resolve())]
+    entry = {"type": "stdio", "command": sys.executable, "args": args}
+    return json.dumps({"mcpServers": {"medici": entry}}, indent=2)
 
 
 def serve(
@@ -113,13 +125,12 @@ def _version() -> str:
 
 
 def main(argv: Sequence[str] | None = None, *, mask: RedactingFilter | None = None) -> int:
-    from medici.batch.budget import budget_for
-    from medici.settings import choice
+    from medici.batch.budget import Budget
     from medici.tools import NeedsConfirmation, ToolProblem, build, database_at
 
     args = build_parser().parse_args(argv)
     # Only protocol messages may be on standard output, whatever a library prints.
-    out, sys.stdout = sys.stdout.buffer, sys.stderr
+    out_text, sys.stdout = sys.stdout, sys.stderr
     if not args.db.is_file():
         print(
             "medici: there is no Medici database there. Give the full path with --db, and open"
@@ -127,19 +138,21 @@ def main(argv: Sequence[str] | None = None, *, mask: RedactingFilter | None = No
             file=sys.stderr,
         )
         return 1
+    if args.show_setup:
+        print(setup(args.db, args.budget), file=out_text)
+        return 0
     if mask:
         mask.names_from(lambda: saved_names(args.db))
-    chosen = choice.current()
     tools = build(
         database_at(args.db),
         now=lambda: datetime.now(UTC),
-        budget=budget_for(args.budget, writing=chosen.writing, search=chosen.search),
+        budget=Budget(args.budget),  # priced at each call, as the provider can change meanwhile
     )
 
     def make_server(send: Callable[[Message], None]) -> Server:
         return Server(tools, send, version=_version(), needs=(ToolProblem, NeedsConfirmation))
 
-    serve(sys.stdin.buffer, out, make_server)
+    serve(sys.stdin.buffer, out_text.buffer, make_server)
     return 0
 
 
