@@ -3099,7 +3099,7 @@
         "Names stay in one private file outside the repository, and the output says so (tested, privacy)",
         "It stops at a cost cap, and a rehearsal costs nothing"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },

@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from decimal import Decimal
 
 import pytest
 
-from medici.batch.budget import BudgetExhausted
+from medici.batch.budget import budget_for
 from medici.compare import __main__ as command
 from medici.compare import rehearsal
 from medici.compare.run import measure
@@ -181,23 +180,13 @@ def test_a_cost_cap_stops_a_provider_and_says_so(with_keys, capsys):
 
 
 def test_nothing_runs_past_the_cap():
-    class Empty:
-        prices = None
-
-        def require(self, _cost):
-            raise BudgetExhausted("no")
-
-    from medici.batch.budget import Prices
-
-    budget = Empty()
-    budget.prices = Prices()
     client, search = rehearsal.clients(PROVIDERS["openai"])
     result = measure(
         "openai",
         [Posting("Oakmoss", None, "Intern", None, None)],
         client=client,
         make_search=search,
-        budget=budget,
+        budget=budget_for("0.001", writing="openai", search="openai"),
         is_suppressed=lambda *_: False,
     )
-    assert result.stopped and result.rows == [] and Decimal(0) == Decimal(len(client.prompts))
+    assert result.stopped and result.rows == [] and client.prompts == []
