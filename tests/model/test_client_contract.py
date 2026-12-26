@@ -13,6 +13,7 @@ import pytest
 
 from medici.model.anthropic_client import AnthropicModelClient
 from medici.model.client import ModelClient, ModelError, TransportError
+from medici.model.gemini_client import GeminiClient
 from medici.model.openai_compatible_client import OpenAICompatibleClient
 from medici.model.turns import ToolCall, ToolResult, ToolSpec, UserText
 
@@ -88,6 +89,31 @@ CASES = {
         },
         cut=lambda text: {
             "choices": [{"message": {"content": text}, "finish_reason": "length"}],
+        },
+    ),
+    "gemini": Case(
+        build=lambda post: GeminiClient(api_key=KEY, model="test-model", post_json=post),
+        wrap=lambda text: {
+            "status": "completed",
+            "steps": [
+                {"type": "thought", "signature": "sig-0"},
+                {"type": "model_output", "content": [{"type": "text", "text": text}]},
+            ],
+            "usage": {"total_input_tokens": 1, "total_output_tokens": 2},
+        },
+        ask=lambda text, calls: {
+            "status": "requires_action",
+            "steps": [
+                {"type": "model_output", "content": [{"type": "text", "text": text}]},
+                *(
+                    {"type": "function_call", "id": i, "name": name, "arguments": given}
+                    for i, name, given in calls
+                ),
+            ],
+        },
+        cut=lambda text: {
+            "status": "incomplete",
+            "steps": [{"type": "model_output", "content": [{"type": "text", "text": text}]}],
         },
     ),
 }
