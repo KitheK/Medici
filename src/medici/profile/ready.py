@@ -5,27 +5,36 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from medici.model.providers import IN_APP, PROVIDERS
 from medici.resume.schema.facts import ContactFact, UserFacts
+from medici.settings.choice import DEFAULT, Choice
 
 Need = dict[str, str]
 
-_KEY_MESSAGES = {
-    ("anthropic", "not_set"): "Add your Anthropic key",
-    ("opt_outs", "not_set"): "Create the opt-out key",
-    ("opt_outs", "lost"): "The opt-out key is missing. Put the old key back",
+_OPT_OUT_MESSAGES = {
+    "not_set": "Create the opt-out key",
+    "lost": "The opt-out key is missing. Put the old key back",
 }
 
 
-def ready(facts: UserFacts | None, keys: Mapping[str, str]) -> list[dict[str, Any]]:
-    """`keys` gives the state of each key: set, not_set or lost."""
+def ready(
+    facts: UserFacts | None, keys: Mapping[str, str], choice: Choice | None = None
+) -> list[dict[str, Any]]:
+    """`keys` gives the state of each key (set, not_set or lost), and `choice` whose are used.
+
+    A need under `keys` has the name of that key as its field, or `writing` or `search` for the
+    choice itself.
+    """
     facts = facts or UserFacts((), (), ())
     contact = facts.contact or ContactFact(name="")
-    anthropic, opt_outs = _key("anthropic", keys), _key("opt_outs", keys)
-    email = [*anthropic, *_name(contact), *_background(facts), *_work(facts)]
+    choice = choice or Choice(DEFAULT, DEFAULT)
+    writing, searching = _writing(choice, keys), _searching(choice, keys)
+    people = [*writing, *(need for need in searching if need not in writing), *_opt_outs(keys)]
+    email = [*writing, *_name(contact), *_background(facts), *_work(facts)]
     return [
-        {"for": "people", "missing": [*anthropic, *opt_outs]},
+        {"for": "people", "missing": people},
         {"for": "emails", "missing": email},
-        {"for": "resume", "missing": resume_needs(facts)},
+        {"for": "resume", "missing": [*writing, *resume_needs(facts)]},
     ]
 
 
@@ -48,9 +57,35 @@ def _need(section: str, field: str, message: str) -> Need:
     return {"section": section, "field": field, "message": message}
 
 
+def _writing(choice: Choice, keys: Mapping[str, str]) -> list[Need]:
+    name = choice.writing
+    if name not in PROVIDERS:
+        message = "The terminal names a service Medici does not know. Correct it there"
+        return [_need("keys", "writing", message)]
+    provider = PROVIDERS[name]
+    if provider.agreement and name not in choice.agreed:
+        return [_need("keys", "writing", f"Accept the note on {provider.label}"), *_key(name, keys)]
+    return _key(name, keys)
+
+
+def _searching(choice: Choice, keys: Mapping[str, str]) -> list[Need]:
+    if choice.search is None:  # the company's own site is read, which needs no key
+        return []
+    if choice.search not in PROVIDERS or PROVIDERS[choice.search].search is None:
+        message = "The terminal names a service that cannot search the web. Correct it there"
+        return [_need("keys", "search", message)]
+    return _key(choice.search, keys)
+
+
 def _key(name: str, keys: Mapping[str, str]) -> list[Need]:
-    state = keys[name]
-    return [] if state == "set" else [_need("keys", name, _KEY_MESSAGES[name, state])]
+    if name not in IN_APP or keys.get(name) == "set":  # a local model is set up in the terminal
+        return []
+    return [_need("keys", name, f"Add your {PROVIDERS[name].label} key")]
+
+
+def _opt_outs(keys: Mapping[str, str]) -> list[Need]:
+    state = keys.get("opt_outs", "not_set")
+    return [] if state == "set" else [_need("keys", "opt_outs", _OPT_OUT_MESSAGES[state])]
 
 
 def _background(facts: UserFacts) -> list[Need]:

@@ -1,6 +1,6 @@
 """Research many listings with per-host limits and a budget cap."""
 
-from medici.batch.budget import Budget, BudgetExhausted, Prices, Usage
+from medici.batch.budget import Budget, BudgetExhausted, Prices, Usage, budget_for
 from medici.batch.runner import (
     BatchResult,
     FetcherPool,
@@ -17,6 +17,7 @@ __all__ = [
     "ListingRun",
     "OptOutCheckFailed",
     "Prices",
+    "budget_for",
     "Usage",
     "run_batch",
 ]

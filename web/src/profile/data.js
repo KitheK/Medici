@@ -223,7 +223,7 @@ export function mount(
       h(
         "p",
         {},
-        "Facts, preferences, drafts, saved people, keys saved here, company logos, and the marks in this browser. This cannot be undone.",
+        "Facts, preferences, drafts, saved people, keys saved here, your choice of AI service, company logos, and the marks in this browser. This cannot be undone.",
       ),
       h(
         "p",

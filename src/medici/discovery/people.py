@@ -16,7 +16,7 @@ from medici.discovery.departure import (
     rest_names_another_employer,
     title_names_another_employer,
 )
-from medici.discovery.evidence import Company, clean, is_usable
+from medici.discovery.evidence import QUOTE_LIMIT, Company, clean, is_usable, passages
 from medici.discovery.search import Citation, SearchClient
 from medici.posting.models import Posting
 
@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 # With FORMAT_SEARCHES this makes the five searches a listing may use.
 PEOPLE_SEARCHES = 3
 MAX_FOUND = 10
+_MAX_MENTIONS = 20  # of one person in one text
 
 # Models number, bullet, quote and embolden lines, whatever they are asked.
 _LINE = re.compile(
@@ -75,8 +76,8 @@ _REASONS = (
 
 @dataclass(frozen=True, slots=True)
 class FoundPerson:
-    # The excerpt is a citation's cited_text, unchanged. When only the page's title names the
-    # person, the title comes first, on a line of its own.
+    # The excerpt is a citation's cited_text, unchanged, or a passage of a long one, copied exactly.
+    # When only the page's title names the person, the title comes first, on a line of its own.
     contact: Contact
     may_have_left: bool
     # Why: "clear" when a source says so, "unclear" when it is only a hint. "none" means no sign
@@ -126,13 +127,14 @@ Team: {words(posting.team_text, 400)}
 </untrusted_data>
 
 First write one sentence for each person that gives their full name, their role and the company, and
-cite one result for it. Only that result's title and a quoted passage of at most 150 characters are
-kept as proof. So the title or the quoted passage must show the person's full name, and together
-they must show the role and the company. If several results name someone, cite the one that shows
-the most. Leave out anyone whose name you cannot cite this way.
+cite one result for it. Only that result's title and a quoted passage are kept as proof. The passage
+is copied from the result's own text, never from your words, and is often cut at 150 characters. So
+the title or the quoted passage must show the person's full name, and together they must show the
+role and the company. If several results name someone, cite the one that shows the most. Leave out
+anyone whose name you cannot cite this way.
 
 Then write one line for each person you cited, up to {MAX_FOUND}, in exactly this form, with no
-numbering or bold text:
+numbering, bold text or links:
 PERSON | full name | role, copied exactly from the cited result, without the company | status
 The status is one word: CURRENT, LEFT or UNSURE.
 Write CURRENT when a result shows them in this role and nothing says that they left. Write
@@ -161,11 +163,19 @@ def _is_full_name(name: str, company: Company) -> bool:
     return name.casefold() not in company.name.casefold()
 
 
-def _find(words: str, text: str, flags: re.RegexFlag = re.NOFLAG) -> str | None:
-    """The part of ``text`` that says ``words``, as whole words."""
+def _spans(
+    words: str, text: str, flags: re.RegexFlag = re.NOFLAG
+) -> list[tuple[int, int]]:
+    """Where ``text`` says ``words``, as whole words."""
     pattern = r"\s+".join(re.escape(word) for word in words.split())
-    match = re.search(rf"(?<!\w)(?<!\w-){pattern}(?!\w|-\w)", text, flags)
-    return " ".join(match[0].split()) if match else None
+    found = re.finditer(rf"(?<!\w)(?<!\w-){pattern}(?!\w|-\w)", text, flags)
+    return [match.span() for match in found if match[0]]
+
+
+def _find(words: str, text: str, flags: re.RegexFlag = re.NOFLAG) -> str | None:
+    """The part of ``text`` that says ``words``."""
+    spans = _spans(words, text, flags)
+    return " ".join(text[slice(*spans[0])].split()) if spans else None
 
 
 def _role(role: str, citation: Citation) -> str | None:
@@ -210,6 +220,45 @@ def _is_their_page(
     return not any(_find(other, f"{title}\n{cited}") for other in others)
 
 
+def _is_beside(role: str, text: str, company: Company) -> bool:
+    """True when the company stands right after the role, and nothing is said about it."""
+    beside = rf"{re.escape(role)}\W*(?:\b(?:at|for|of|with)\s+)?{_HERE}\s*(?:[\n,.;|·•(]|$)"
+    return bool(re.search(beside, company.replace(text, _HERE), re.IGNORECASE))
+
+
+def _proofs(
+    name: str, role: str, citation: Citation, company: Company, others: Iterable[str]
+) -> list[Citation]:
+    """The citation itself when it is as short as a quote. Otherwise the passages of it that could
+    be shown as proof of this person: first those that show the most, then the shortest."""
+    text = citation.cited_text
+    if len(text) <= QUOTE_LIMIT:
+        return [citation]
+    # Without the name in the text, the page's title names them: look for their role.
+    wanted = _spans(name, text) or _spans(role, text, re.IGNORECASE) or [(0, 0)]
+    by_page = company.is_subject_of(Citation(citation.url, citation.title, ""))
+    proofs = []
+    for found in passages(text, wanted[:_MAX_MENTIONS]):
+        for count, (passage, with_next_line) in enumerate(found):
+            if count and any(_find(other, passage) for other in others):
+                break
+            added = company.is_named_in(passage) and not company.is_named_in(found[0][0])
+            if added and not by_page and not _is_beside(role, passage, company):
+                continue  # "Larkspur is hiring" after someone's job does not make it their employer
+            # In a list, a line without a name beside it may belong to the person above or below.
+            around = with_next_line if count else passage
+            for start, end in reversed(_spans(name, around)):
+                around = f"{around[:start]}they{around[end:]}"
+            if not _OTHER_PEOPLE.search(around) and not _names_a_colleague(role, around, company):
+                proofs.append(Citation(citation.url, citation.title, passage))
+
+    def missing(proof: Citation) -> int:
+        shown = proof.cited_text
+        return (not _find(role, shown, re.IGNORECASE)) + (not company.is_named_in(shown))
+
+    return sorted(proofs, key=lambda proof: (missing(proof), len(proof.cited_text)))
+
+
 def _person(
     name: str,
     role: str,
@@ -225,13 +274,16 @@ def _person(
     ]
     naming = quoted + theirs
     furthest = _REASONS.index("not_named")
-    for citation in naming:
+    # Evidence is only the passage that will be shown, so the name, role and company must be in it
+    # or in the title. A name in one place and a role in another could be two people.
+    proofs = ((c, p) for c in naming for p in _proofs(name, role, c, company, others))
+    for citation, proof in proofs:
         # The excerpt is shown and stored unchanged, so it must not hold an address.
-        if _ADDRESS.search(citation.cited_text):
+        if _ADDRESS.search(proof.cited_text):
             reason = "address_in_quote"
-        elif not company.is_subject_of(citation):
+        elif not company.is_subject_of(proof):
             reason = "other_company"
-        elif (role_text := _role(role, citation)) and not (
+        elif (role_text := _role(role, proof)) and not (
             citation in theirs and _names_a_colleague(role_text, citation.cited_text, company)
         ):
             break
@@ -241,6 +293,7 @@ def _person(
     else:
         return _REASONS[furthest]
 
+    # All of the text is searched for signs of leaving, not only the passage.
     signals = [left_signal(t, company) for c in naming for t in (c.cited_text, c.title)]
     if any(title_names_another_employer(c.title, name, role_text, c.url, company) for c in naming):
         signals.append("unclear")
@@ -251,7 +304,7 @@ def _person(
     only_the_model = signal == "none" and not word.startswith("CURRENT")
     if only_the_model and not word.startswith("UNSURE"):
         signal = "unclear"
-    excerpt = citation.cited_text
+    excerpt = proof.cited_text
     if citation in theirs:
         excerpt = f"{citation.title.strip()}\n{excerpt}"
     contact = Contact(name, role_text, citation.url, excerpt)

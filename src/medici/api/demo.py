@@ -25,6 +25,7 @@ from medici.api.stages import Stages
 from medici.drafts import NAME_PLACEHOLDER as NO_NAME
 from medici.drafts.email import SIGN_OFF
 from medici.listings.store import get_facts, init_listings, write_profile
+from medici.model.providers import IN_APP, PROVIDERS
 from medici.network import LOCAL_OWNER
 from medici.network.save import export_contacts, person_key
 from medici.posting.models import Posting
@@ -37,6 +38,7 @@ from medici.resume.schema.facts import (
     ResumeDocument,
     UserFacts,
 )
+from medici.settings.choice import DEFAULT, Choice, ChoiceRefused
 from medici.settings.keys import ANTHROPIC, NAMES, OPT_OUTS, Key, KeyRefused
 from medici.settings.keystore import KeyStoreError
 from medici.store.contacts import StoredContact, expires_at_for
@@ -349,6 +351,33 @@ class DemoDatabase:
 DEMO_KEY = "demo-key"
 
 
+class DemoChoice:
+    """Stands in for `medici.settings.choice`, in memory. It changes no answer in the demo."""
+
+    refused = ChoiceRefused
+    store_error = KeyStoreError
+
+    def __init__(self) -> None:
+        self.forget()
+
+    def current(self) -> Choice:
+        return self._now
+
+    def save(self, writing: Any, search: Any, agreed: Sequence[Any]) -> Choice:
+        searching = [name for name in IN_APP if PROVIDERS[name].search]
+        if writing not in IN_APP or not (search is None or search in searching):
+            raise ChoiceRefused("invalid", "Choose one of the providers listed.")
+        given = self._now.agreed | {name for name in IN_APP if name in agreed}
+        if PROVIDERS[writing].agreement and writing not in given:
+            label = PROVIDERS[writing].label
+            raise ChoiceRefused("agreement_needed", f"Read and accept the note on {label} first.")
+        self._now = Choice(writing, search, given)
+        return self._now
+
+    def forget(self) -> None:
+        self._now = Choice(DEFAULT, DEFAULT)
+
+
 class DemoKeys:
     """Stands in for `medici.settings.keys`. It never sees a real key, stored or in the terminal.
 
@@ -360,8 +389,9 @@ class DemoKeys:
     refused = KeyRefused
     store_error = KeyStoreError
 
-    def __init__(self) -> None:
+    def __init__(self, choice: DemoChoice | None = None) -> None:
         self._set = {ANTHROPIC, OPT_OUTS}  # the others are left to add, to try the page
+        self._choice = choice or DemoChoice()
 
     def state(self, name: str, *, opt_outs_exist: bool = False) -> Key:
         if name not in NAMES:
@@ -383,7 +413,7 @@ class DemoKeys:
         return name in self._set
 
     def forget_choice(self) -> None:
-        """The demo asks no provider, so nothing was chosen."""
+        self._choice.forget()
 
     def create(self, name: str, *, opt_outs_exist: bool) -> Key:
         if name == OPT_OUTS:
@@ -787,6 +817,7 @@ def demo_stages(*, delay: float = 1.5, with_facts: bool = True) -> Stages:
     now = datetime.now(UTC)
     store = DemoStore(now)
     database = DemoDatabase(UserFacts.from_dict(_FACTS) if with_facts else None)
+    choice = DemoChoice()
 
     def research(conn: Any, listing_id: int, *, now: datetime) -> list[Person]:
         time.sleep(delay)
@@ -807,7 +838,8 @@ def demo_stages(*, delay: float = 1.5, with_facts: bool = True) -> Stages:
     return Stages(
         demo=True,
         connect=database.connect,
-        keys=DemoKeys(),
+        keys=DemoKeys(choice),
+        choice=choice,
         store=store,
         research=research,
         draft_email=draft_email,

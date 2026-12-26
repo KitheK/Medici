@@ -72,6 +72,9 @@ export function createApi(request = (path, options) => fetch(path, options)) {
     testKey: (name) => post(`/api/keys/${name}/test`),
     createKey: (name) => post(`/api/keys/${name}/create`),
     deleteKey: (name) => post(`/api/keys/${name}/delete`),
+    // Agreed in docs/providers-plan.md. `search` is null for no web search.
+    providers: () => get("/api/providers"),
+    saveProviders: (writing, search, agreed) => put("/api/providers", { writing, search, agreed }),
     profile: () => get("/api/profile"),
     saveProfile: (section, version, value) => put(`/api/profile/${section}`, { version, value }),
     /** First cleans the text and shows it. A second request sends it to the model. */

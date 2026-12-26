@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from medici.api import data, fit, keys, logos, profile, schemas, upload
+from medici.api import data, fit, keys, logos, profile, providers, schemas, upload
 from medici.api.refresher import Refresher
 from medici.api.schemas import ApiError, not_available
 from medici.api.stages import DraftRejected, SavedStage, Stages
@@ -57,7 +57,7 @@ def _pattern(address: str) -> re.Pattern[str]:
 # name in the address if there is one, and the body.
 _COMPILED = [
     (method, _pattern(address), name, part)
-    for part in (None, logos, keys, profile, upload, data, fit)
+    for part in (None, logos, keys, providers, profile, upload, data, fit)
     for method, address, name in (ROUTES if part is None else part.ROUTES)
 ]
 

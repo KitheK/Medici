@@ -299,7 +299,7 @@ def test_a_real_run_wires_ranking_opt_outs_guesses_and_the_resume(
 
     replies = demo._model_replies(POSTING.read_text(encoding="utf-8"))
     client = FakeModelClient(replies)
-    monkeypatch.setattr(cli_main.AnthropicModelClient, "from_env", staticmethod(lambda: client))
+    monkeypatch.setattr(cli_main, "client_from_env", lambda: client)
     monkeypatch.setattr(cli_main, "shared_company_fetcher", _FixtureSite)
     monkeypatch.setattr(cli_main, "lookup_mx", lambda _domain: True)
     monkeypatch.setenv(SUPPRESSION_KEY_ENV, KEY)
@@ -331,9 +331,7 @@ def test_a_real_run_wires_ranking_opt_outs_guesses_and_the_resume(
 def test_a_facts_file_that_is_not_an_object_is_refused_plainly(tmp_path, capsys, monkeypatch):
     from medici.cli import __main__ as cli_main
 
-    monkeypatch.setattr(
-        cli_main.AnthropicModelClient, "from_env", staticmethod(lambda: FakeModelClient([]))
-    )
+    monkeypatch.setattr(cli_main, "client_from_env", lambda: FakeModelClient([]))
     monkeypatch.setenv(SUPPRESSION_KEY_ENV, KEY)
     facts = tmp_path / "facts.json"
     facts.write_text("[1, 2, 3]", encoding="utf-8")
@@ -365,7 +363,7 @@ def test_a_real_run_may_read_the_postings_own_domain_and_no_other():
 
     args = SimpleNamespace(facts=None, out=Path("."), database=None)
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(cli_main.AnthropicModelClient, "from_env", staticmethod(lambda: None))
+        patch.setattr(cli_main, "client_from_env", lambda: None)
         patch.setattr(cli_main, "opt_out_database", lambda path: Path(":memory:"))
         patch.setenv(SUPPRESSION_KEY_ENV, KEY)
         with cli_main.default_stages(args) as stages:

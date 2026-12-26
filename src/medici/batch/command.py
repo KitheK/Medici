@@ -13,18 +13,20 @@ from contextlib import closing, contextmanager
 from decimal import Decimal
 from pathlib import Path
 
-from medici.discovery.search import AnthropicSearchClient
+from medici.discovery.choose import search_from_env
 from medici.listings.store import init_listings
 from medici.model import ModelError
 from medici.model.config import client_from_env
+from medici.settings import choice
 from medici.store.db import connect, init_schema
 from medici.store.suppression import suppression_key_from_env
 
 DATABASE_ENV = "MEDICI_DB"
 DEFAULT_DATABASE = Path("data") / "medici.db"
 ESTIMATE_NOTE = (
-    "The cap is Medici's own estimate, not the real bill: tokens are counted from characters at "
-    "Claude Haiku 5.5 prices. Your Anthropic account shows the real cost, which can be higher."
+    "The cap is Medici's own estimate, not the real bill: tokens are counted from characters, at "
+    "the list prices of the services you chose. Your account with each shows the real cost, which "
+    "can be higher."
 )
 _DOLLARS = re.compile(r"[0-9]{1,6}(?:\.[0-9]{1,6})?")
 
@@ -66,13 +68,15 @@ def allow_any_text() -> None:
 def check_keys() -> None:
     """Raise ``Refused`` naming every key research needs that is missing or unusable."""
     problems: dict[str, None] = {}
-    for read in (client_from_env, AnthropicSearchClient.from_env, suppression_key_from_env):
+    for read in (client_from_env, search_from_env, suppression_key_from_env):
         try:
             read()
         except (ModelError, RuntimeError) as error:
             problems[str(error)] = None
     if problems:
         raise Refused(f"{'; '.join(problems)}. Nothing was fetched.")
+    if choice.current().search is None:
+        print("No web search is chosen, so only the companies' own sites are read.")
 
 
 @contextmanager

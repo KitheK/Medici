@@ -16,9 +16,17 @@ from medici.discovery import Citation, SearchAnswer
 from medici.fetch import Page
 from medici.listings.models import RawListing
 from medici.listings.store import add_listings, init_listings, list_live, list_people
+from medici.model.client import ModelError
 from medici.model.fake import FakeModelClient
 from medici.optout.service import PersonKey, is_person_suppressed, opt_out
-from medici.research.run import NO_DOMAIN, Tools, posting_for, research_listing
+from medici.research.run import (
+    NO_DOMAIN,
+    NoWebSearchError,
+    Tools,
+    WebSearchError,
+    posting_for,
+    research_listing,
+)
 from medici.store.db import connect, init_schema
 
 NOW = datetime(2026, 12, 20, 9, 0, tzinfo=UTC)
@@ -331,3 +339,39 @@ def test_someone_only_the_model_doubts_is_saved_with_low_confidence(conn, listin
     people = research_listing(conn, listing_id, now=NOW, tools=tools)
     assert len(people) == 3
     assert {person.confidence for person in people} == {"low"}
+
+
+# --- without web search (E17-4) ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("domain", [None, "", "localhost", "127.0.0.1", "linkedin.com"])
+def test_with_no_search_and_no_site_there_is_a_reason_and_nothing_changes(conn, domain):
+    add_listings(conn, [RawListing(**{**_fields(LISTING), "company_domain": domain})], now=NOW)
+    listing_id = list_live(conn, now=NOW)[0].id
+    tools, crawled = _tools(conn)
+    before = research_listing(conn, listing_id, now=NOW, tools=tools)
+    crawled.clear()
+    with pytest.raises(NoWebSearchError, match="No web search is chosen. Add an Anthropic or Open"):
+        research_listing(conn, listing_id, now=NOW, tools=replace(tools, search=None))
+    assert crawled == []
+    assert before and list_people(conn, listing_id, now=NOW) == before
+
+
+def test_with_no_search_the_companys_own_site_is_read(conn, listing_id):
+    quote = f"Tamsin Rook, Talent Acquisition Specialist at {COMPANY}"
+    page = Page(markdown=quote, url=f"https://{DOMAIN}/team", fetched_at=0.0)
+    row = {"name": "Tamsin Rook", "role_text": "Talent Acquisition Specialist", "excerpt": quote}
+    tools, _ = _tools(conn, pages=[page], site_people=[row])
+    people = research_listing(conn, listing_id, now=NOW, tools=replace(tools, search=None))
+    assert [(p.name, p.company_confirmed) for p in people] == [("Tamsin Rook", True)]
+
+
+def test_a_failed_search_keeps_its_message_and_saves_nobody(conn, listing_id):
+    class Broken:
+        def search(self, prompt, *, max_searches):  # noqa: ARG002
+            raise ModelError("web search failed: unavailable")
+
+    tools, _ = _tools(conn, search=Broken())
+    with pytest.raises(WebSearchError, match="web search failed: unavailable"):
+        research_listing(conn, listing_id, now=NOW, tools=tools)
+    assert list_people(conn, listing_id, now=NOW) == []

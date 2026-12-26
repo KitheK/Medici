@@ -53,6 +53,16 @@ Tokens are in `styles/app.css` under `[data-theme="light"]` and `[data-theme="da
 - Every part of the profile is listed, in its own order. Points fold away under their part, and a
   profile of more than four parts starts folded. Nothing is left out because it did not match.
 
+## Keys
+- `src/profile/service.js` comes first on the page: who writes and who searches the web, saved with one
+  button. `src/profile/keys.js` has one card for each key.
+- A card says what its key is used for now. A chosen service without a key gets a notice in the first part,
+  with a button that goes to its card.
+- A service with conditions shows them, from the API, beside a box to tick before it can be saved.
+- What the terminal sets is shown as text, with where to change it. It is never a disabled control.
+- `toProfile()` in `src/profile/link.js` links a refused request to the key it names; the card's field
+  takes the focus.
+
 ## Icons
 - `src/app/icons.js` holds the product icon set: crisp Lucide-style strokes on a 24×24 grid (`1.75px`,
   round caps/joins, `stroke: currentColor`), `aria-hidden="true"`. Only saved bookmarks use `.ico-fill`.

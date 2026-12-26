@@ -9,7 +9,7 @@ import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 
-from medici.discovery.evidence import Company, clean, is_usable, normalise_domain
+from medici.discovery.evidence import QUOTE_LIMIT, Company, clean, is_usable, normalise_domain
 from medici.discovery.search import Citation, SearchClient
 
 try:
@@ -66,9 +66,15 @@ def _key(match: re.Match[str]) -> str:
     return first + separator + second
 
 
-def _read_shares(text: str) -> Iterator[tuple[str, float]]:
-    """Pair formats with percentages, in order, in sentences that have as many of each."""
+def _read_shares(text: str, company: Company) -> Iterator[tuple[str, float]]:
+    """Pair formats with percentages, in order, in sentences that have as many of each.
+
+    A text longer than a quote can go on about other companies, so there each sentence must name
+    this one.
+    """
     for sentence in _SENTENCE_END.split(text):
+        if len(text) > QUOTE_LIMIT and not company.is_named_in(sentence):
+            continue
         keys: list[str] = []
         for match in _FORMAT.finditer(sentence):
             key = _key(match)
@@ -116,7 +122,7 @@ def find_formats(company: str, domain: str, client: SearchClient) -> list[Format
     for citation in answer.citations:
         if is_usable(citation) and _is_about(citation, known):
             page = pages.setdefault(citation.url, {})
-            for key, percent in _read_shares(citation.cited_text):
+            for key, percent in _read_shares(citation.cited_text, known):
                 page.setdefault(key, set()).add(percent)
     reports = []
     for url, page in pages.items():
