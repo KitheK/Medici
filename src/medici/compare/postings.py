@@ -20,9 +20,11 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from medici.model.providers import PROVIDERS
 from medici.posting import Posting
 
 MOST = 100
+_NO_KEY = "no-key-is-needed-here"
 
 
 class NoPostings(Exception):
@@ -107,8 +109,9 @@ def _harmless(path: Path, answer: Any) -> Iterator[None]:
     with (
         mock.patch("medici.discovery.search.default_post_json", answer),
         mock.patch("urllib.request.OpenerDirector.open", refuse),
+        mock.patch.dict(os.environ, {one.key_variable: _NO_KEY for one in PROVIDERS.values()}),
         mock.patch.object(builtins, "input", lambda *_: "yes"),
-        mock.patch.object(getpass, "getpass", lambda *_a, **_k: "no-key-is-needed-here"),
+        mock.patch.object(getpass, "getpass", lambda *_a, **_k: _NO_KEY),
         mock.patch.object(builtins, "open", read_only),
         mock.patch.object(io, "open", read_only),
         mock.patch.object(time, "sleep", lambda _seconds: None),

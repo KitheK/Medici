@@ -56,6 +56,15 @@ def test_the_postings_of_a_script_are_read_without_running_it_for_real(script, c
     assert capfd.readouterr() == ("", "")
 
 
+def test_a_script_that_reads_its_key_from_the_terminal_gets_a_made_up_one(script, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "invented-anthropic-key-0001")
+    text = SCRIPT.replace('getpass("Key: ")', '__import__("os").environ["ANTHROPIC_API_KEY"]')
+    script.write_text(text + "\nassert 'invented' not in key\n")
+    assert len(read_postings(script)) == 2
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert len(read_postings(script)) == 2
+
+
 def test_a_script_that_fails_says_only_what_kind_of_error(script):
     script.write_text("raise RuntimeError('Tamsin Rook')")
     with pytest.raises(NoPostings, match="RuntimeError") as caught:
