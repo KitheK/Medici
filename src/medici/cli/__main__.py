@@ -25,7 +25,7 @@ from medici.email.mx import lookup_mx
 from medici.fetch import DomainRefused, Fetcher
 from medici.fetch import company_fetcher as shared_company_fetcher
 from medici.model import ModelError
-from medici.model.anthropic_client import AnthropicModelClient
+from medici.model.config import client_from_env
 from medici.optout.service import is_person_suppressed
 from medici.resume.schema.facts import UserFacts
 from medici.scoring.score import choose_people
@@ -71,10 +71,11 @@ def default_stages(args: argparse.Namespace) -> Iterator[Stages]:
     """Stages for a normal run. They never fall back to fixtures or the fake model, and never
     show anyone without checking the opt-out list."""
     try:
-        client = AnthropicModelClient.from_env()
-    except ModelError:
+        client = client_from_env()
+    except ModelError as error:  # names a setting, never its value
         raise ReviewError(
-            "No model is set up. Set ANTHROPIC_API_KEY, or add --demo to see an invented example."
+            f"No model is set up: {error}. Put this right, or add --demo to see an invented"
+            " example."
         ) from None
     try:
         key = suppression_key_from_env()

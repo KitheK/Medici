@@ -5,8 +5,9 @@ refused if that would pass the cap. After the call it is charged an estimate of 
 call that fails is charged its estimated worst case: it may have been billed.
 
 The cap holds against these estimates, not against the bill. The model and search clients do not
-report the tokens they use, so tokens are estimated from characters, and some billed tokens are
-not seen at all: thinking, a first attempt the client retried, and search results resent when a
+report the tokens they use, so tokens are estimated from characters, at the list prices of the
+provider in use (its default model); writing and searching can be two of them. Some billed tokens
+are not seen at all: thinking, a first attempt the client retried, and search results resent when a
 search pauses and continues. Text that packs more tokens per character (CJK, for one) is
 underestimated, and prices are those for prompts up to 100,000 tokens. Until the clients report
 real usage (``src/medici/model``), set the cap with room to spare.
@@ -19,13 +20,19 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, fields
 from decimal import Decimal
-from typing import Any
+from typing import Any, TypeVar
 
 from medici.discovery.search import SearchAnswer, SearchClient
 from medici.model import ModelClient
-from medici.model.client import SYSTEM_PROMPT
+from medici.model.client import SYSTEM_PROMPT, TEXT_SYSTEM_PROMPT
+from medici.model.providers import PROVIDERS
+from medici.model.turns import Entry, ToolResult, ToolSpec, Turn, UserText
+from medici.settings import choice
+
+T = TypeVar("T")
 
 # The clients ask for at most this many output tokens per request (thinking included).
 MODEL_MAX_TOKENS = 4096
@@ -48,7 +55,8 @@ def estimate_tokens(text: str) -> int:
 @dataclass(frozen=True, slots=True)
 class Prices:
     """List prices in US dollars. The defaults are Claude Haiku 5.5 for prompts up to 100,000
-    tokens and the web search tool ($10 per 1,000 searches), as published in December 2026."""
+    tokens and the web search tool ($10 per 1,000 searches), as published in December 2026.
+    ``prices_for`` gives those of another provider."""
 
     input_per_mtok: Decimal = Decimal("0.10")
     output_per_mtok: Decimal = Decimal("0.50")
@@ -65,6 +73,12 @@ class Prices:
     def search_cost(self, searches: int, input_tokens: int, output_tokens: int) -> Decimal:
         """``searches`` searches, plus the tokens of the prompt, the results and the answer."""
         return searches * self.per_search + self.model_cost(input_tokens, output_tokens)
+
+
+def prices_for(name: str | None) -> Prices:
+    """A provider's list prices. A local model costs nothing."""
+    listed = PROVIDERS[name if name in PROVIDERS else choice.DEFAULT].prices
+    return Prices(listed.input, listed.output, listed.search or Decimal(0))
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,17 +116,24 @@ def _amount(value: Decimal | str | int) -> Decimal:
 
 
 class Budget:
-    """At most ``limit`` dollars of model and search use."""
+    """At most ``limit`` dollars of model and search use.
+
+    Without ``prices``, each client is priced as the provider in use when it is wrapped, so a change
+    of provider in the middle of a long run is priced right. ``prices``, when given, are used for
+    all of it, or for the model alone when ``search_prices`` are given too.
+    """
 
     def __init__(
         self,
         limit: Decimal | str | int,
         *,
         prices: Prices | None = None,
+        search_prices: Prices | None = None,
         spent: Usage | None = None,
     ) -> None:
         self.limit = _amount(limit)
-        self.prices = prices or Prices()
+        self.prices = prices
+        self.search_prices = search_prices or prices
         self._spent = spent or Usage()
 
     @property
@@ -132,27 +153,75 @@ class Budget:
         self._spent = self._spent + usage
 
 
+def budget_for(limit: Decimal | str | int, *, writing: str, search: str | None) -> Budget:
+    """A budget for two named providers, whatever is chosen in the app."""
+    for name in (writing, search):
+        if name is not None and name not in PROVIDERS:
+            raise ValueError("no such provider")
+    return Budget(limit, prices=prices_for(writing), search_prices=prices_for(search))
+
+
 class MeteredClient:
-    """A model client that asks the budget before each call and charges it after."""
+    """A model client that asks the budget before each call and charges it after.
+
+    The prices are those of the provider chosen when it is made, so wrap a client as it is made.
+    """
 
     def __init__(self, inner: ModelClient, budget: Budget) -> None:
         self._inner = inner
         self._budget = budget
+        self._prices = budget.prices or prices_for(choice.current().writing)
 
     def complete_json(self, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
-        prices = self._budget.prices
-        sent = estimate_tokens(SYSTEM_PROMPT + prompt + json.dumps(schema))
-        worst_in, worst_out = MODEL_ATTEMPTS * sent, MODEL_ATTEMPTS * MODEL_MAX_TOKENS
+        return self._metered(
+            lambda: self._inner.complete_json(prompt, schema),
+            sent=SYSTEM_PROMPT + prompt + json.dumps(schema),
+            attempts=MODEL_ATTEMPTS,
+            received=json.dumps,
+        )
+
+    def complete_text(self, prompt: str) -> str:
+        return self._metered(
+            lambda: self._inner.complete_text(prompt),
+            sent=TEXT_SYSTEM_PROMPT + prompt,
+            received=str,
+        )
+
+    def next_turn(self, conversation: Sequence[Entry], tools: Sequence[ToolSpec]) -> Turn:
+        offered = [(tool.name, tool.description, tool.input_schema) for tool in tools]
+        said = "".join(_written(entry) for entry in conversation)
+        return self._metered(
+            lambda: self._inner.next_turn(conversation, tools),
+            sent=TEXT_SYSTEM_PROMPT + json.dumps(offered) + said,
+            received=_written,
+        )
+
+    def _metered(
+        self, ask: Callable[[], T], *, sent: str, received: Callable[[T], str], attempts: int = 1
+    ) -> T:
+        prices, tokens = self._prices, estimate_tokens(sent)
+        worst_in, worst_out = attempts * tokens, attempts * MODEL_MAX_TOKENS
         worst = prices.model_cost(worst_in, worst_out)
         self._budget.require(worst)
         try:
-            answer = self._inner.complete_json(prompt, schema)
+            answer = ask()
         except BaseException:
             self._budget.charge(Usage(1, 0, worst_in, worst_out, worst))
             raise
-        received = estimate_tokens(json.dumps(answer))
-        self._budget.charge(Usage(1, 0, sent, received, prices.model_cost(sent, received)))
+        got = estimate_tokens(received(answer))
+        self._budget.charge(Usage(1, 0, tokens, got, prices.model_cost(tokens, got)))
         return answer
+
+
+def _written(entry: Entry) -> str:
+    """What one part of a conversation holds, as text to count."""
+    if isinstance(entry, UserText):
+        return entry.text
+    if isinstance(entry, ToolResult):
+        return entry.name + entry.content
+    calls = json.dumps([(call.name, call.arguments) for call in entry.calls], default=str)
+    # What the service sent goes back to it unchanged, and can hold more than Medici reads.
+    return max(entry.text + calls, json.dumps(entry.raw, default=str), key=len)
 
 
 class MeteredSearch:
@@ -161,9 +230,10 @@ class MeteredSearch:
     def __init__(self, inner: SearchClient, budget: Budget) -> None:
         self._inner = inner
         self._budget = budget
+        self._prices = budget.search_prices or prices_for(choice.current().search)
 
     def search(self, prompt: str, *, max_searches: int) -> SearchAnswer:
-        prices = self._budget.prices
+        prices = self._prices
         sent = SEARCH_OVERHEAD_TOKENS + estimate_tokens(prompt)
 
         def tokens_in(searches: int) -> int:

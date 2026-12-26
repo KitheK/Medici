@@ -18,7 +18,10 @@ MODEL_KEY = "not-a-real-model-key"
 SETTINGS = (
     "MEDICI_SUPPRESSION_KEY",
     "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
     "MEDICI_MODEL_PROVIDER",
+    "MEDICI_SEARCH_PROVIDER",
     "MEDICI_MODEL",
     "MEDICI_LOCAL_MODEL_API_KEY",
     "MEDICI_LOCAL_BASE_URL",
@@ -54,32 +57,54 @@ def _research(real):
 
 ADD_KEY = "Under Keys in your profile, add your Anthropic key."
 MAKE_KEY = "Under Keys in your profile, create the opt-out key."
+ANTHROPIC = {"anthropic": "Add your Anthropic key"}
+OPT_OUTS = {"opt_outs": "Create the opt-out key"}
 RESTART = "Set this where you start Medici, then start it again."
 
 
 @pytest.mark.parametrize(
-    ("given", "named"),
+    ("given", "named", "fields"),
     [
-        ({}, "Under Keys in your profile, add your Anthropic key and create the opt-out key."),
-        ({"ANTHROPIC_API_KEY": MODEL_KEY}, MAKE_KEY),
-        ({"MEDICI_SUPPRESSION_KEY": OPT_OUT_KEY}, ADD_KEY),
+        (
+            {},
+            "Under Keys in your profile, add your Anthropic key and create the opt-out key.",
+            {**ANTHROPIC, **OPT_OUTS},
+        ),
+        ({"ANTHROPIC_API_KEY": MODEL_KEY}, MAKE_KEY, OPT_OUTS),
+        ({"MEDICI_SUPPRESSION_KEY": OPT_OUT_KEY}, ADD_KEY, ANTHROPIC),
         (
             {"MEDICI_SUPPRESSION_KEY": "too-short", "ANTHROPIC_API_KEY": MODEL_KEY},
             f"MEDICI_SUPPRESSION_KEY is too short: it must be at least 32 bytes. {RESTART}",
+            {},
         ),
         (
             {"MEDICI_SUPPRESSION_KEY": "too-short"},
             f"{ADD_KEY} MEDICI_SUPPRESSION_KEY is too short: it must be at least 32 bytes."
             f" {RESTART}",
+            ANTHROPIC,
         ),
         (
             {
                 "MEDICI_SUPPRESSION_KEY": OPT_OUT_KEY,
-                "MEDICI_MODEL_PROVIDER": "local",
-                "MEDICI_MODEL": "tiny",
-                "MEDICI_LOCAL_MODEL_API_KEY": MODEL_KEY,
+                "MEDICI_MODEL_PROVIDER": "openai",
+                "MEDICI_SEARCH_PROVIDER": "anthropic",
             },
-            f"web search needs MEDICI_MODEL_PROVIDER to be anthropic. {RESTART}",
+            "Under Keys in your profile, add your OpenAI key and add your Anthropic key.",
+            {"openai": "Add your OpenAI key", **ANTHROPIC},
+        ),
+        (
+            {"MEDICI_SUPPRESSION_KEY": OPT_OUT_KEY, "MEDICI_MODEL_PROVIDER": "gemini"},
+            "Under Keys in your profile, accept the note on Gemini.",
+            {"writing": "Accept the note on Gemini"},
+        ),
+        (
+            {
+                "MEDICI_SUPPRESSION_KEY": OPT_OUT_KEY,
+                "ANTHROPIC_API_KEY": MODEL_KEY,
+                "MEDICI_SEARCH_PROVIDER": "gemini",
+            },
+            f"MEDICI_SEARCH_PROVIDER must be one of: anthropic, openai, none. {RESTART}",
+            {},
         ),
     ],
     ids=[
@@ -88,10 +113,14 @@ RESTART = "Set this where you start Medici, then start it again."
         "no-model-key",
         "short-opt-out-key",
         "short-and-missing",
-        "no-web-search",
+        "two-providers",
+        "no-agreement",
+        "cannot-search",
     ],
 )
-def test_research_says_how_to_fix_each_thing_it_needs(real, monkeypatch, capfd, given, named):
+def test_research_says_how_to_fix_each_thing_it_needs(
+    real, monkeypatch, capfd, given, named, fields
+):
     """A key is added in the app; what was set in the terminal is corrected there."""
     for name, value in given.items():
         monkeypatch.setenv(name, value)
@@ -100,10 +129,11 @@ def test_research_says_how_to_fix_each_thing_it_needs(real, monkeypatch, capfd, 
     assert reply.json["error"] == {
         "code": "not_set_up",
         "message": f"Finding contacts is not set up. {named} Nothing was looked up.",
+        **({"fields": fields} if fields else {}),
     }
     shown = reply.body.decode() + "".join(capfd.readouterr())
     for value in given.values():
-        if value not in ("local", "tiny"):
+        if value not in ("openai", "anthropic", "gemini"):
             assert value not in shown  # a key's value is never shown or logged
 
 

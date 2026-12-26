@@ -1,4 +1,5 @@
-"""The whole app in a real browser: the real server and database, and a made-up Anthropic answer.
+"""The whole app in a real browser: the real server and database, and made-up answers from
+Anthropic, which searches, and OpenAI, which writes.
 
 It needs node and Playwright with its Chromium: `make install-browser`. Without them it is skipped,
 unless MEDICI_REQUIRE_BROWSER is set, as it is in CI: then it fails.
@@ -20,12 +21,15 @@ import pytest
 from medici.api.app import make_server
 from medici.api.stages import load_stages
 from medici.listings.models import RawListing
-from medici.listings.store import add_listings, save_draft
+from medici.listings.store import add_listings, save_draft, write_profile
+from medici.model import providers
+from medici.resume.schema.facts import ContactFact, ProjectFact, SchoolFact, UserFacts
 
 pytestmark = pytest.mark.e2e
 
 SCRIPT = Path(__file__).parent / "browser" / "app.cjs"
 KEY = "invented-anthropic-key-0042"
+WRITING_KEY = "invented-openai-key-0043"
 COMPANY = "Brightwater Sonics"
 PERSON = "Tamsin Rook"
 ANSWER = {
@@ -47,6 +51,28 @@ ANSWER = {
             ],
         },
     ],
+}
+
+FACTS = UserFacts(
+    employers=(),
+    schools=(SchoolFact("Fernhill College", degree="BSc in Computer Science", end="Apr 2028"),),
+    tools=("Python", "Go"),
+    projects=(ProjectFact("Tidepool", tools=("Go",), bullets=("Wrote a small queue in Go",)),),
+    contact=ContactFact("Wren Talbot-Ashe", email="wren@example.test"),
+)
+EMAIL = {
+    "subject": "Question about the Software co-op 0 role",
+    "message": (
+        "I'm a computer science student at Fernhill College, and I'm interested in the Software"
+        " co-op 0 role at Brightwater Sonics.\n\n"
+        "For a project called Tidepool I wrote a small queue in Go. Most of the work was finding"
+        " out why jobs that looked the same did not finish in the same order, and I learned a"
+        " lot from it.\n\n"
+        "The posting says the team writes Python and ships every week, which is close to how I"
+        " like to work. I would be glad to do more of it and to learn how a team keeps that pace"
+        " going.\n\n"
+        "Is the team still reading applications for this role?"
+    ),
 }
 
 RESUME = {
@@ -95,15 +121,31 @@ def app(tmp_path, monkeypatch):
         "MEDICI_SUPPRESSION_KEY",
         "MEDICI_SUPPRESSION_KEY_FILE",
         "MEDICI_MODEL_PROVIDER",
+        "MEDICI_SEARCH_PROVIDER",
+        "OPENAI_API_KEY",
+        "GEMINI_API_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
     asked: list[tuple[str, str]] = []
+    wrote: list[tuple[str, str]] = []
 
     def anthropic(url, headers, _body, *, provider):
         asked.append((url, headers["x-api-key"]))
         return ANSWER
 
+    class OpenAI:
+        def __init__(self, *, api_key, model):
+            self.key, self.model = api_key, model
+
+        def complete_json(self, _prompt, _schema):
+            wrote.append((self.model, self.key))
+            return EMAIL
+
+    load = providers._load
     monkeypatch.setattr("medici.discovery.search.default_post_json", anthropic)
+    monkeypatch.setattr(
+        providers, "_load", lambda where: OpenAI if "openai_client" in where else load(where)
+    )
     # The resume's PDF is made up too, so the test is the same with and without LaTeX.
     monkeypatch.setattr("medici.resume.edit.edit.compile_pdf", lambda _tex: b"%PDF-1.4 invented")
     stages = replace(load_stages(tmp_path / "medici.db"), refresh=None)
@@ -124,17 +166,18 @@ def app(tmp_path, monkeypatch):
     with stages.connect() as conn:
         add_listings(conn, rows, now=now)
         save_draft(conn, 1, "resume", RESUME)
+        write_profile(conn, FACTS, {})
     server = make_server(stages, port=0)
     threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_address[1]}", asked
+    yield f"http://127.0.0.1:{server.server_address[1]}", asked, wrote
     server.shutdown()
     server.server_close()
 
 
 def test_the_app_works_in_a_browser(app):
-    origin, asked = app
+    origin, asked, wrote = app
     done = subprocess.run(
-        ["node", SCRIPT.name, origin, KEY, PERSON],
+        ["node", SCRIPT.name, origin, KEY, PERSON, WRITING_KEY],
         cwd=SCRIPT.parent,
         capture_output=True,
         text=True,
@@ -153,6 +196,15 @@ def test_the_app_works_in_a_browser(app):
     assert quote == ANSWER["content"][2]["citations"][0]["cited_text"]
     assert not seen["role"]["outside"], "the map runs past its card on a phone"
     assert asked and {key for _url, key in asked} == {KEY}
+
+    # A second service, chosen in the page for writing only. The search stays with the first.
+    written = seen["written"]
+    assert "OpenAI is chosen for writing and reading, but it has no key" in written["warned"]
+    assert written["keyField"] == "password" and not written["keyLeftInPage"]
+    assert written["subject"] == EMAIL["subject"]
+    assert written["body"].startswith("Hi Tamsin,") and "Tidepool" in written["body"]
+    assert written["body"].endswith("Wren Talbot-Ashe")
+    assert wrote == [("gpt-6-luna", WRITING_KEY)]
 
     assert seen["outside"] == []
     assert not seen["problems"], "\n".join(seen["problems"])

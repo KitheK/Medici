@@ -4,6 +4,7 @@ import { beforeEach, test } from "node:test";
 import { mount, ready } from "../../../src/profile/keys.js";
 import { fakeApi, Problem } from "../../support/data.js";
 import { all, button, click, field, installDom, settle, text, type } from "../../support/dom.js";
+import { providers } from "./providers.js";
 
 const SECRET = "sk-invented-key-for-tests-only";
 const key = (name, state = "not_set", from = null) => ({ name, state, from });
@@ -17,9 +18,9 @@ beforeEach(() => {
   document.body.append(root);
 });
 
-async function open(keys, answers = {}) {
-  const fake = fakeApi({ keys: { keys }, ...answers });
-  const screen = mount(root, { api: fake.api });
+async function open(keys, answers = {}, context = {}) {
+  const fake = fakeApi({ keys: { keys }, providers: providers(), ...answers });
+  const screen = mount(root, { api: fake.api, ...context });
   await settle();
   return { ...fake, screen };
 }
@@ -121,7 +122,7 @@ test("privacy: cancelling a replacement clears it, and changes nothing", async (
   await click(anthropic(), "Cancel");
   assert.equal(input.value, "");
   assert.equal(screen.unsaved(), false);
-  assert.deepEqual(calls, [["keys"]]);
+  assert.deepEqual(calls, [["keys"], ["providers"]]);
 });
 
 test("privacy: a refused save says why beside the field, without the key", async () => {
@@ -160,7 +161,7 @@ test("an empty field or Logo.dev's publishable key is caught before anything is 
   await type(field(logos(), "Key"), "pk_invented_publishable");
   await click(logos(), "Add key");
   assert.match(text(logos()), /publishable key/);
-  assert.deepEqual(calls, [["keys"]]);
+  assert.deepEqual(calls, [["keys"], ["providers"]]);
 });
 
 test("a second click while saving does not save twice", async () => {
@@ -183,7 +184,7 @@ test("removing asks first, and leaves a key typed in another card alone", async 
   const other = field(logos(), "Key");
   await type(other, "sk_invented_logo");
   await click(anthropic(), "Remove");
-  assert.deepEqual(calls, [["keys"]]);
+  assert.deepEqual(calls, [["keys"], ["providers"]]);
   await click(anthropic(), "Yes, remove");
   assert.deepEqual(calls.at(-1), ["deleteKey", "anthropic"]);
   assert.match(text(anthropic()), /Not set/);
@@ -253,6 +254,11 @@ test("each card says what works without the key, and where to get one", async ()
   const links = all(root, "a").map((a) => a.getAttribute("href"));
   assert.ok(links.some((href) => href.startsWith("https://platform.claude.com/")));
   assert.ok(links.some((href) => href.startsWith("https://www.logo.dev")));
+  await open([key("openai"), key("gemini")]);
+  assert.match(text(card("OpenAI key")), /Without it.*You pay OpenAI/);
+  assert.match(text(card("Gemini key")), /does not search the web.*Without it.*billing on/);
+  const more = all(root, "a").map((a) => a.getAttribute("href"));
+  assert.deepEqual(more, ["https://platform.openai.com/api-keys", "https://aistudio.google.com/api-keys"]);
 });
 
 test("keys that cannot be listed can be asked for again", async () => {

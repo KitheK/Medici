@@ -5,6 +5,7 @@
 
 import { failed, field, h, loading, plural } from "../app/dom.js";
 import { icon } from "../app/icons.js";
+import { toProfile } from "./link.js";
 
 export const ready = true;
 
@@ -129,7 +130,7 @@ export function mount(element, { api, sections = [] }) {
     h("div", { class: "notice problem", role: "alert" }, h("p", {}, error.message), ...more);
   const keyLink = (error) =>
     error.code === "model_not_set_up" && sections.includes("keys")
-      ? h("p", {}, h("a", { href: "#/profile/keys" }, "Add your Anthropic key"))
+      ? toProfile(error)
       : null;
 
   // --- 1. paste ------------------------------------------------------------------------------
@@ -360,7 +361,7 @@ export function mount(element, { api, sections = [] }) {
         button("Change the text", () => busy || paste(), { class: "quiet" }),
         note,
       ),
-      h("p", { class: "muted" }, "Nothing leaves this computer until you press Get suggestions. Then this text goes to the model, with your key."),
+      h("p", { class: "muted" }, "Nothing leaves this computer until you press Get suggestions. Then this text goes to the AI service you chose under Keys, with your key."),
     );
   }
 
