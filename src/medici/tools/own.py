@@ -45,8 +45,7 @@ class Own:
         self._city = _city(self._contact.city)
 
     def identifies(self, text: str) -> bool:
-        """Whether this holds the user's full name, email, phone or a link. Not their city: other
-        people are in it too."""
+        """Whether this holds the user's full name, email, phone, city or a link."""
         text = plain._plain(text)
         return self._identity(text) != text
 
@@ -67,8 +66,7 @@ class Own:
         return address
 
     def public(self, text: str) -> str:
-        text = self._identity(plain._plain(text))
-        return harmless(plain._without(text, self._city) if self._city else text)
+        return harmless(self._identity(plain._plain(text)))
 
     def mine(self, text: str) -> str:
         text = self.public(text)
@@ -86,7 +84,9 @@ class Own:
     def _identity(self, text: str) -> str:
         for pattern in self._details:
             text = pattern.sub(MARK, text)
-        return plain._without(text, self._name) if self._name else text
+        for pattern in filter(None, (self._name, self._city)):
+            text = plain._without(text, pattern)
+        return text
 
 
 def _details(contact: ContactFact, links: list[str]) -> Iterator[re.Pattern[str]]:
@@ -127,6 +127,6 @@ def _full_name(name: str) -> re.Pattern[str] | None:
 def _city(city: str | None) -> re.Pattern[str] | None:
     """ "Halifax, NS" may be written "Halifax" alone."""
     places = {place.strip() for place in (city or "", (city or "").split(",")[0])}
-    found = [r"\s+".join(map(re.escape, plain._folded(place)[0].split())) for place in places]
+    found = [r"[\s_+-]+".join(map(re.escape, plain._folded(place)[0].split())) for place in places]
     choices = "|".join(sorted(filter(None, found), key=len, reverse=True))
     return re.compile(rf"{plain._START}(?:{choices}){plain._END}") if choices else None

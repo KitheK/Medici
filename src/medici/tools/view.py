@@ -36,6 +36,7 @@ POSTING_CHARS = 6_000
 _SHOWN_NAME = 200  # a title or company in a result
 _ASKED_NAME = 80  # and in a question to the user
 _LABELS = {"recruiter": "suspected recruiter", "team": "suspected team member"}
+_CONFIRMED = {True: "named on the company's own site", False: "not confirmed by the company"}
 _KEY_MISSING = "Create the opt-out key under Keys in your Medici profile."
 _KEY_LOST = (
     "People have asked to be left out, but the key that remembers them is missing: put the old "
@@ -182,11 +183,13 @@ class View:
         )
 
     def _withheld(self, person: ListingPerson) -> bool:
-        """No link to show, or a detail of the user's in a quote that may not be changed."""
+        """No link to show, or a quote that may not be shown as it is: it holds a detail of the
+        user's, or could close the block it is put in. A quote is never changed."""
         given = (person.name, person.role_text, person.excerpt, person.email or "")
         return (
             self._link(person.source_url) is None
             or not person.excerpt.strip()
+            or harmless(person.excerpt) != person.excerpt
             or any(map(self.own.identifies, (*given, person.email_alternate or "")))
         )
 
@@ -195,11 +198,16 @@ class View:
         if self._key is None:
             return {"people": [], "people_note": f"Nobody is shown. {self._key_help()}"}
         people = [self.card(person) for person in self.people(listing)]
-        note = (
-            None
-            if people
-            else "There is nobody to show for this role. find_people looks for people."
+        withheld = sum(
+            self._withheld(person) and not self._opted_out(person, listing)
+            for person in store.list_people(self.conn, listing.id, now=self.now)
         )
+        note = None if people else "There is nobody to show. find_people looks for people."
+        if withheld:
+            note = (
+                f"{withheld} not shown here, because the words that name them cannot be passed on. "
+                "The user can see them on the role's page in Medici."
+            )
         return {"people": people, "people_note": note}
 
     def card(self, person: ListingPerson) -> dict[str, Any]:
@@ -209,13 +217,14 @@ class View:
             "label": _LABELS[person.label],
             "confidence": person.confidence,
             "confirmed_by_company": person.company_confirmed,
+            "confirmation": _CONFIRMED[person.company_confirmed],
             "source_url": self._link(person.source_url),
             "email": self._email(person),
             "no_email_reason": person.no_guess_reason,
             "untrusted": {
                 "name": harmless(person.name),
                 "role": harmless(person.role_text),
-                "quote": harmless(person.excerpt),  # exactly as it was found
+                "quote": person.excerpt,  # exactly as it was found
             },
         }
 
