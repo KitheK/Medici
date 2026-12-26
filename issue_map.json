@@ -3065,7 +3065,7 @@
         "A missing key is named by its provider, with a link to it",
         "The budget uses each provider's own prices"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },

@@ -118,7 +118,9 @@ def _amount(value: Decimal | str | int) -> Decimal:
 class Budget:
     """At most ``limit`` dollars of model and search use.
 
-    ``prices``, when given, takes the place of the list prices of the providers in use.
+    Without ``prices``, each client is priced as the provider in use when it is wrapped, so a change
+    of provider in the middle of a long run is priced right. ``prices``, when given, are used for
+    all of it, or for the model alone when ``search_prices`` are given too.
     """
 
     def __init__(
@@ -126,10 +128,12 @@ class Budget:
         limit: Decimal | str | int,
         *,
         prices: Prices | None = None,
+        search_prices: Prices | None = None,
         spent: Usage | None = None,
     ) -> None:
         self.limit = _amount(limit)
         self.prices = prices
+        self.search_prices = search_prices or prices
         self._spent = spent or Usage()
 
     @property
@@ -147,6 +151,14 @@ class Budget:
 
     def charge(self, usage: Usage) -> None:
         self._spent = self._spent + usage
+
+
+def budget_for(limit: Decimal | str | int, *, writing: str, search: str | None) -> Budget:
+    """A budget for two named providers, whatever is chosen in the app."""
+    for name in (writing, search):
+        if name is not None and name not in PROVIDERS:
+            raise ValueError("no such provider")
+    return Budget(limit, prices=prices_for(writing), search_prices=prices_for(search))
 
 
 class MeteredClient:
@@ -218,7 +230,7 @@ class MeteredSearch:
     def __init__(self, inner: SearchClient, budget: Budget) -> None:
         self._inner = inner
         self._budget = budget
-        self._prices = budget.prices or prices_for(choice.current().search)
+        self._prices = budget.search_prices or prices_for(choice.current().search)
 
     def search(self, prompt: str, *, max_searches: int) -> SearchAnswer:
         prices = self._prices

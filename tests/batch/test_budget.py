@@ -15,6 +15,7 @@ from medici.batch.budget import (
     MeteredSearch,
     Prices,
     Usage,
+    budget_for,
     estimate_tokens,
     prices_for,
 )
@@ -266,3 +267,19 @@ def test_a_local_model_costs_nothing_and_every_provider_has_prices(monkeypatch):
     for name in PROVIDERS:
         assert (prices_for(name).output_per_mtok > 0) is (name != "local")
     assert prices_for(None) == Prices()
+
+
+def test_a_budget_for_two_named_providers_ignores_the_choice(monkeypatch):
+    monkeypatch.setenv("MEDICI_MODEL_PROVIDER", "local")
+    budget = budget_for("1", writing="gemini", search="openai")
+    MeteredClient(Talker(), budget).complete_text("p" * 300)
+    used = budget.spent
+    assert used.cost == prices_for("gemini").model_cost(used.input_tokens, used.output_tokens) > 0
+    MeteredSearch(Search(), budget).search("find", max_searches=1)
+    search = budget.spent - used
+    assert search.cost == prices_for("openai").search_cost(
+        1, search.input_tokens, search.output_tokens
+    )
+    assert budget_for("1", writing="openai", search=None).limit == 1
+    with pytest.raises(ValueError):
+        budget_for("1", writing="somebody", search=None)
