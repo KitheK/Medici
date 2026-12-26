@@ -90,12 +90,12 @@ class GeminiClient:
     ) -> tuple[str, list[dict[str, Any]]]:
         """The status of a usable answer, and its steps."""
         body = {
+            **more,  # first, so it can never undo what follows
             "model": self._model,
             "store": False,  # Google keeps requests otherwise
             "system_instruction": system,
             "generation_config": _GENERATION,
             "input": steps,
-            **more,
         }
         # No Api-Revision header: Google's docs say it is not needed since June 2026.
         headers = {"content-type": "application/json", "x-goog-api-key": self._api_key}
