@@ -29,8 +29,9 @@ def _server(port: int) -> ThreadingHTTPServer:
 
 
 def _run(mode: str, origin: str) -> bool:
+    readme = REPO / "README.md"
     done = subprocess.run(
-        ["node", str(SCRIPT), origin, str(OUT), mode],
+        ["node", str(SCRIPT), str(readme), origin, str(OUT), mode],
         cwd=SCRIPT.parent,
         capture_output=True,
         text=True,
@@ -48,7 +49,7 @@ def main() -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     port = 18888
     httpd = _server(port)
-    origin = f"http://127.0.0.1:{port}/"
+    origin = f"http://127.0.0.1:{port}"
     time.sleep(0.2)
     try:
         ok_light = _run("github-light", origin)

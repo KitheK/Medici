@@ -175,6 +175,7 @@ python3 docs/assets/readme/sync_hero_crest.py   # embed web/assets/logo-96.png i
 python3 docs/assets/readme/generate_logos.py   # rasterize emblem SVGs under brand-logos/svg/
 python3 tools/capture_readme_screenshots.py
 python3 tools/render_readme_svgs.py   # PNG previews of animated SVGs (tight viewBox crop)
+python3 tools/capture_readme_github.py  # full-page README render (GitHub.com, else github-markdown-css)
 ```
 
 ## License and ground rules

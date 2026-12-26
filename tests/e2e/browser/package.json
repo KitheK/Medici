@@ -2,6 +2,7 @@
   "name": "medici-browser-test",
   "private": true,
   "devDependencies": {
+    "marked": "^15.0.12",
     "playwright": "1.63.0"
   }
 }
