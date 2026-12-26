@@ -22,6 +22,8 @@ def clean(monkeypatch, tmp_path):
     monkeypatch.setenv("MEDICI_KEYS_DIR", str(tmp_path / "keys"))
     for name in (
         "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GEMINI_API_KEY",
         "MEDICI_LOGO_KEY",
         "MEDICI_SUPPRESSION_KEY",
         "MEDICI_SUPPRESSION_KEY_FILE",
@@ -141,6 +143,12 @@ def test_only_the_opt_out_key_can_be_created_and_names_are_fixed():
     ("name", "host", "header"),
     [
         ("anthropic", "https://api.anthropic.com/v1/models?limit=1", "x-api-key"),
+        ("openai", "https://api.openai.com/v1/models", "authorization"),
+        (
+            "gemini",
+            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+            "x-goog-api-key",
+        ),
         ("logos", "https://api.logo.dev/v2/search?q=logo.dev", "Authorization"),
     ],
 )
@@ -157,6 +165,13 @@ def test_a_key_is_tested_with_one_fixed_question(name, host, header, status, res
     ((url, headers),) = asked
     assert url == host  # a fixed address: no model runs, and nothing about the user is in it
     assert STORED in headers[header] and STORED not in url
+
+
+def test_gemini_answers_400_to_a_wrong_key():
+    keys.save("gemini", STORED)
+    assert keys.test("gemini", ask=lambda _url, _headers: 400) == "refused"
+    keys.save("openai", STORED)
+    assert keys.test("openai", ask=lambda _url, _headers: 400) == "unreachable"
 
 
 def test_testing_needs_a_key_and_survives_no_network():

@@ -21,6 +21,7 @@ Keep the user's own keys on this computer and give them to the code that needs t
   it). `dpapi.py`: Windows' encryption for the account.
 - `keys.py`: the state of each key, and save, create, delete and test. Code that needs a key calls
   `current()`; the opt-out key is read through `store/suppression.py`.
+- `choice.py`: which provider writes and which one searches, in `providers.json` beside the keys. No key in it.
 
 ## Known limits
 

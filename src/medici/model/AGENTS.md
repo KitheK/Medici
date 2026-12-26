@@ -4,30 +4,40 @@ Issues: E2-1, E2-7, E13-6, E15-4, E17-1. Read the issue's `acceptance` list in `
 
 ## Purpose
 
-One typed client for every model call in Medici. Production uses Claude Haiku 5.5 (`claude-haiku-5-5`) with JSON-schema structured outputs; a local model sits behind the same interface for tests and offline work.
+One interface for every AI provider: JSON that matches a schema, plain text, and tool calls. Callers ask for
+the client the user chose and never know which it is.
 
 ## Produce
 
-- `client.py`: `ModelClient` protocol with `complete_json(prompt, schema) -> dict` and `ModelError`.
-- `anthropic_client.py`: Haiku 5.5 implementation. The API key is read from the environment, never from code.
-- `openai_compatible_client.py`: one client for any service that accepts OpenAI-style chat completion requests. Takes a base URL, model name and key.
-- `config.py`: `client_from_env(env=None) -> ModelClient` and the list of approved providers. Callers get their client here.
-- `http.py`: the shared POST helper. It refuses redirects, skips proxies for loopback addresses, and keeps keys and response text out of errors.
-- `fake.py`: deterministic fake for tests (returns queued responses, records prompts).
+- `client.py`: the `ModelClient` protocol (`complete_json`, `complete_text`, `next_turn`) and its errors.
+- `turns.py`: what a conversation with tools is made of, the same for every provider.
+- `providers.py`: the list of providers: where each client is, its key, its default model, prices, whether it
+  can search for people, and what the user has to agree to.
+- `anthropic_client.py`, `openai_client.py`, `gemini_client.py`: one client for each. `openai_compatible_client.py`
+  is for a model on this computer, in tests with invented data.
+- `config.py`: `client_from_env(env=None) -> ModelClient`. Callers get their client here.
+- `http.py`: the shared POST helper. It refuses redirects, skips proxies for loopback addresses, and keeps keys
+  and response text out of errors.
+- `fake.py`: deterministic fake for tests.
 - Retry once on schema-invalid output, then raise `ModelError`. Never loop.
 
-## Choosing the model
+## Choosing the provider
+
+The user chooses on the Keys page (`medici.settings.choice`). Settings in the terminal win:
 
 | Setting | Meaning |
 |---|---|
-| `MEDICI_MODEL_PROVIDER` | `anthropic` (default) or `local` |
-| `MEDICI_MODEL` | Model name. Default `claude-haiku-5-5` for Anthropic; required for any other provider |
-| `ANTHROPIC_API_KEY` | Key for Anthropic |
-| `MEDICI_LOCAL_MODEL_API_KEY` | Key for the local model. Required; use any placeholder if the server checks none |
-| `MEDICI_LOCAL_BASE_URL` | Optional. Default `http://127.0.0.1:11434/v1`; must be a loopback address |
+| `MEDICI_MODEL_PROVIDER` | `anthropic`, `openai`, `gemini` or `local` |
+| `MEDICI_SEARCH_PROVIDER` | `anthropic`, `openai` or `none`. Without it, the provider that writes, if it can search |
+| `MEDICI_MODEL` | Model name for the provider above. Required for `local` |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | Keys; without them, the ones stored on this computer |
+| `MEDICI_LOCAL_MODEL_API_KEY`, `MEDICI_LOCAL_BASE_URL` | The local model. The address must be a loopback address |
 
-Only two providers are approved: Anthropic, and a local model for synthetic tests. The owner must approve
-a new provider before it is added to `APPROVED_PROVIDERS`. Each provider has its own key setting.
+## Adding a provider
+
+The owner must approve it first. Then: one client file, one entry in `PROVIDERS`, and one case in
+`tests/model/test_client_contract.py`. A web search client only if the service returns text from the source,
+which quotes are checked against, and its terms allow keeping it.
 
 ## Rules for this area
 
