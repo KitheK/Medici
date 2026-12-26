@@ -2980,7 +2980,7 @@
         "At most 5 searches for a listing, held by the request itself",
         "A search that returns no snippets says so instead of finding nobody in silence"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },
