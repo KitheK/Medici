@@ -3205,7 +3205,7 @@
         "A tool that deletes or replaces asks through the app; when the app cannot ask, nothing is changed and the answer says where to do it",
         "No key, name or address is on standard error, and only protocol messages are on standard output (tested, privacy)"
       ],
-      "status": "todo",
+      "status": "in_review",
       "passes": false,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     }
