@@ -125,7 +125,8 @@ def passages(text: str, wanted: Iterable[tuple[int, int]]) -> Iterator[list[tupl
             if len(passage) > PASSAGE_LIMIT:
                 break
             if pieces[last][1] >= end:
-                after = min(pieces[min(last + 1, len(pieces) - 1)][1], pieces[last][1] + PASSAGE_LIMIT)
+                next_line = pieces[min(last + 1, len(pieces) - 1)]
+                after = min(next_line[1], pieces[last][1] + PASSAGE_LIMIT)
                 found.append((passage, text[pieces[first][0] : after]))
         yield found
 
