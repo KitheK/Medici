@@ -1,7 +1,7 @@
 """The postings to compare on: a JSON file, or the owner's own test script.
 
-The script is run once with a made-up search, only to see which postings it asks about. Nothing it
-does then reaches a network, a key or a file it would write.
+The script is run once with a made-up search, only to see which postings it asks about. Its
+web requests are refused, it is given a made-up key, and files it opens to write are not changed.
 """
 
 from __future__ import annotations
@@ -109,6 +109,8 @@ def _harmless(path: Path, answer: Any) -> Iterator[None]:
     with (
         mock.patch("medici.discovery.search.default_post_json", answer),
         mock.patch("urllib.request.OpenerDirector.open", refuse),
+        mock.patch("socket.socket.connect", refuse),
+        mock.patch("socket.getaddrinfo", refuse),
         mock.patch.dict(os.environ, {one.key_variable: _NO_KEY for one in PROVIDERS.values()}),
         mock.patch.object(builtins, "input", lambda *_: "yes"),
         mock.patch.object(getpass, "getpass", lambda *_a, **_k: _NO_KEY),
