@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from medici.discovery.search import Citation
 
-# The API quotes up to 150 characters. Far longer text is not a normal citation.
-_MAX_CITED = 1_000
+# Anthropic quotes up to 150 characters. OpenAI returns a whole snippet, with no stated limit: a
+# passage is chosen from it, and text far longer than any snippet is left alone.
+QUOTE_LIMIT = 150
+PASSAGE_LIMIT = 300
+_MAX_CITED = 10_000
 _MAX_TITLE = 500
 _MAX_URL = 2_000
 
@@ -58,8 +61,8 @@ _DOMAIN = re.compile(rf"{_LABEL}(?:\.{_LABEL})+")
 
 _ORDERS = re.compile(
     r"\b(?:ignore|disregard|forget|override)\b.{0,60}\b(?:instructions?|prompts?|rules?|above)\b"
-    r"|\b(?:system prompt|untrusted_data|max_uses)\b"
-    r"|^\s*(?:system|assistant|user)\s*:"
+    r"|\b(?:system prompt|untrusted_data|max_uses|max_tool_calls)\b"
+    r"|^[^\S\n]*(?:system|assistant|user)\s*:"
     r"|\b(?:must|should|please)\s+(?:add|list|include|report|say|output|return)\b"
     r"|\b(?:add|list|include|report)\b.{0,120}\b(?:your|the) (?:answer|list|output|response)\b",
     re.IGNORECASE | re.MULTILINE | re.DOTALL,
@@ -92,6 +95,40 @@ def is_usable(citation: Citation) -> bool:
     except ValueError:
         return False
     return not any(_ORDERS.search(t) or _ANSWER_LINE.search(t) for t in (title, cited))
+
+
+# Where a passage may start or end: a line, a sentence or a separator, but not "Sr." or "J.".
+_PIECE_END = re.compile(
+    r"(?<!\s)\s*\n\s*|(?<!\s)\s+[|·•]\s+|(?<=[.!?])(?<!\b\w\.)(?<!\b[DJMS]r\.)(?<!\bMs\.)(?<!\bMrs\.)\s+"
+)
+
+
+def passages(text: str, wanted: Iterable[tuple[int, int]]) -> Iterator[list[tuple[str, str]]]:
+    """For each part of ``text`` in ``wanted`` (start, end), the passages that hold it.
+
+    The first is the shortest: the whole lines or sentences the part is in. Each next one goes on
+    for one more, never past ``PASSAGE_LIMIT``. A passage is an exact piece of ``text``, never cut
+    in the middle of a sentence. With each comes the same text with the line after it.
+    """
+    pieces, start = [], len(text) - len(text.lstrip())
+    for gap in _PIECE_END.finditer(text):
+        if start < gap.start():
+            pieces.append((start, gap.start()))
+        start = gap.end()
+    if start < len(text.rstrip()):
+        pieces.append((start, len(text.rstrip())))
+    for begin, end in wanted:
+        first = max((i for i, piece in enumerate(pieces) if piece[0] <= begin), default=0)
+        found = []
+        for last in range(first, len(pieces)):
+            passage = text[pieces[first][0] : pieces[last][1]]
+            if len(passage) > PASSAGE_LIMIT:
+                break
+            if pieces[last][1] >= end:
+                next_line = pieces[min(last + 1, len(pieces) - 1)]
+                after = min(next_line[1], pieces[last][1] + PASSAGE_LIMIT)
+                found.append((passage, text[pieces[first][0] : after]))
+        yield found
 
 
 def normalise_domain(domain: str | None) -> str | None:
