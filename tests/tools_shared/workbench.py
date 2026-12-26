@@ -6,6 +6,7 @@ Everyone here is invented. ``Bench.run`` calls a tool; ``Bench.agree`` also says
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path
@@ -193,5 +194,7 @@ class Bench:
 def told(result: Any) -> str:
     """Everything a caller can read of a result or a question."""
     if isinstance(result, NeedsConfirmation):
-        return "\n".join((result.question, result.where, result.digest, repr(result)))
+        # Random hex digits, which can look like part of a phone number by chance.
+        assert re.fullmatch("[0-9a-f]{64}", result.digest) and result.digest not in repr(result)
+        return "\n".join((result.question, result.where, repr(result)))
     return json.dumps(result, ensure_ascii=False)
