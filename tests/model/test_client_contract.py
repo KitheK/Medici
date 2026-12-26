@@ -14,6 +14,7 @@ import pytest
 from medici.model.anthropic_client import AnthropicModelClient
 from medici.model.client import ModelClient, ModelError, TransportError
 from medici.model.gemini_client import GeminiClient
+from medici.model.openai_client import OpenAIClient
 from medici.model.openai_compatible_client import OpenAICompatibleClient
 from medici.model.turns import ToolCall, ToolResult, ToolSpec, UserText
 
@@ -38,6 +39,12 @@ class Case:
     cut: Callable[[str], dict]  # an answer stopped by the length limit
 
 
+def _said(text: str) -> dict:
+    """An OpenAI ``message`` item."""
+    part = {"type": "output_text", "text": text, "annotations": []}
+    return {"type": "message", "role": "assistant", "status": "completed", "content": [part]}
+
+
 CASES = {
     "anthropic": Case(
         build=lambda post: AnthropicModelClient(api_key=KEY, post_json=post),
@@ -59,6 +66,37 @@ CASES = {
         cut=lambda text: {
             "content": [{"type": "text", "text": text}],
             "stop_reason": "max_tokens",
+        },
+    ),
+    "openai": Case(
+        build=lambda post: OpenAIClient(api_key=KEY, post_json=post),
+        wrap=lambda text: {
+            "status": "completed",
+            "error": None,
+            "incomplete_details": None,
+            "output": [{"type": "reasoning", "id": "rs_1", "summary": []}, _said(text)],
+            "usage": {"input_tokens": 1, "output_tokens": 2},
+        },
+        ask=lambda text, calls: {
+            "status": "completed",
+            "output": [
+                _said(text),
+                *(
+                    {
+                        "type": "function_call",
+                        "id": f"fc_{n}",
+                        "call_id": i,
+                        "name": name,
+                        "arguments": json.dumps(given),
+                    }
+                    for n, (i, name, given) in enumerate(calls)
+                ),
+            ],
+        },
+        cut=lambda text: {
+            "status": "incomplete",
+            "incomplete_details": {"reason": "max_output_tokens"},
+            "output": [_said(text)],
         },
     ),
     "openai-compatible": Case(
