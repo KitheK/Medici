@@ -5,7 +5,8 @@ Run from repo root after ``make install-browser``:
 
     python3 tools/capture_readme_screenshots.py
 
-Writes PNGs under ``docs/assets/readme/screenshots/``.
+Writes PNGs under ``docs/assets/readme/screenshots/``. Application stages are
+seeded in the browser via ``readme_shots.cjs`` (local marks, not server state).
 """
 
 from __future__ import annotations

@@ -9,24 +9,31 @@ const shots = [
   { name: "home-dark", hash: "", theme: "dark" },
   { name: "listing-light", hash: "listing/2", theme: "light" },
   { name: "listing-dark", hash: "listing/2", theme: "dark" },
-  { name: "applications-light", hash: "applications", theme: "light" },
-  { name: "applications-dark", hash: "applications", theme: "dark" },
+  { name: "applications-light", hash: "applications", theme: "light", seedApplications: true },
+  { name: "applications-dark", hash: "applications", theme: "dark", seedApplications: true },
   { name: "profile-light", hash: "profile", theme: "light" },
 ];
 
-async function open(browser, theme) {
+async function open(browser, theme, { seedApplications = false } = {}) {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 2,
     colorScheme: theme,
   });
-  await page.addInitScript((mode) => {
+  await page.addInitScript(({ mode, seed }) => {
     try {
       localStorage.setItem("medici-theme", mode);
+      if (seed) {
+        localStorage.setItem(
+          "medici-stages",
+          JSON.stringify({ 1: "applied", 2: "interviewing", 3: "offer", 4: "closed" }),
+        );
+        localStorage.setItem("medici-saved", JSON.stringify([5]));
+      }
     } catch {
       /* storage may be blocked */
     }
-  }, theme);
+  }, { mode: theme, seed: seedApplications });
   page.setDefaultTimeout(20_000);
   await page.route("**/*", (route) => {
     const url = route.request().url();
@@ -52,11 +59,15 @@ async function waitForLogos(page) {
   fs.mkdirSync(outDir, { recursive: true });
   const browser = await chromium.launch();
   try {
-    for (const { name, hash, theme } of shots) {
-      const page = await open(browser, theme);
+    for (const { name, hash, theme, seedApplications } of shots) {
+      const page = await open(browser, theme, { seedApplications: Boolean(seedApplications) });
       await page.goto(`${origin}/#/${hash}`);
       if (hash === "listing/2") {
         await page.getByRole("heading", { name: "Embedded software co-op" }).waitFor();
+      }
+      if (hash === "applications") {
+        await page.getByRole("heading", { name: "Your applications" }).waitFor();
+        await page.locator(".app-cards").first().waitFor({ timeout: 15_000 });
       }
       if (hash === "" || hash.startsWith("listing") || hash === "applications") {
         await waitForLogos(page);

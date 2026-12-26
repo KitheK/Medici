@@ -171,8 +171,10 @@ Maintainers can refresh screenshots (demo data + invented logos, no real API key
 
 ```bash
 make install-browser
+python3 docs/assets/readme/sync_hero_crest.py   # embed web/assets/logo-96.png in hero SVGs
+python3 docs/assets/readme/generate_logos.py   # rasterize emblem SVGs under brand-logos/svg/
 python3 tools/capture_readme_screenshots.py
-python3 tools/render_readme_svgs.py   # PNG previews of animated SVGs
+python3 tools/render_readme_svgs.py   # PNG previews of animated SVGs (tight viewBox crop)
 ```
 
 ## License and ground rules
