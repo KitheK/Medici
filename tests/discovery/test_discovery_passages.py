@@ -92,6 +92,33 @@ def test_the_company_must_be_in_the_passage_and_not_only_somewhere_in_the_text()
 
 @pytest.mark.privacy
 @pytest.mark.parametrize(
+    "near",
+    [
+        "Mara Quill, Recruiter, Kestrel Labs. Larkspur Imaging is hiring.",
+        "Mara Quill, Recruiter, Kestrel Labs.\nLarkspur Imaging",
+        "Mara Quill\nRecruiter\nKestrel Labs\nLarkspur Imaging",
+        "Mara Quill, Recruiter. Larkspur Imaging opened an office.",
+        "Mara Quill\nLarkspur Imaging\nRecruiter",  # reads like the company "Quill Larkspur Imaging"
+    ],
+)
+def test_a_company_named_in_the_next_sentence_is_not_their_employer(near):
+    assert find(f"{FILL}\n{near}\n{FILL}") == []
+
+
+@pytest.mark.parametrize(
+    "card",
+    [
+        "Mara Quill\nRecruiter\nLarkspur Imaging",
+        "Mara Quill\nRecruiter at Larkspur Imaging",
+        "Mara Quill, Recruiter\n@ Larkspur Imaging",
+    ],
+)
+def test_a_company_right_beside_the_job_is(card):
+    assert excerpts(f"{FILL}\n{card}\n{FILL}") == [card]
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize(
     "sign",
     [
         "Farewell to Mara, whose last day at Larkspur Imaging was Friday.",

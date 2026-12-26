@@ -52,7 +52,8 @@ Find a recruiter and team members by web search when the company site does not n
 - Only a passage of it is shown and stored: whole lines or sentences, copied exactly, 300 characters
   at most. A sentence that is longer is never cut: it is not used.
 - The passage starts at the line or sentence that names the person (or their role, when the title names them)
-  and goes on only until it shows what is needed. Role and company must be in it or in the title.
+  and goes on only until it shows what is needed. Role and company must be in it or in the title. A
+  company named only in a later line must come right after the role: "Larkspur is hiring" does not count.
 - A job that may belong to someone named beside it is not given to the person. Lists are often ambiguous:
   a missed person is better than a wrong job.
 - The whole text is searched for orders and for signs of leaving, not only the passage.

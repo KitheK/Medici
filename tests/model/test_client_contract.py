@@ -38,7 +38,6 @@ class Case:
     cut: Callable[[str], dict]  # an answer stopped by the length limit
 
 
-
 def _said(text: str) -> dict:
     """An OpenAI ``message`` item."""
     part = {"type": "output_text", "text": text, "annotations": []}

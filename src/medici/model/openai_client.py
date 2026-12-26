@@ -45,10 +45,10 @@ def respond(
     body = {
         "model": model,
         "instructions": system,
-        "store": False,  # without it OpenAI keeps the request and the answer
         "reasoning": {"effort": "low"},
         "max_output_tokens": _MAX_OUTPUT_TOKENS,
         **more,
+        "store": False,  # without it OpenAI keeps the request and the answer; nobody can change it
     }
     headers = {"content-type": "application/json", "authorization": f"Bearer {api_key}"}
     try:

@@ -128,7 +128,7 @@ Team: {words(posting.team_text, 400)}
 
 First write one sentence for each person that gives their full name, their role and the company, and
 cite one result for it. Only that result's title and a quoted passage are kept as proof. The passage
-is copied from the result's own text, never from your words, and may hold at most 150 characters. So
+is copied from the result's own text, never from your words, and is often cut at 150 characters. So
 the title or the quoted passage must show the person's full name, and together they must show the
 role and the company. If several results name someone, cite the one that shows the most. Leave out
 anyone whose name you cannot cite this way.
@@ -220,6 +220,12 @@ def _is_their_page(
     return not any(_find(other, f"{title}\n{cited}") for other in others)
 
 
+def _is_beside(role: str, text: str, company: Company) -> bool:
+    """True when the company stands right after the role, and nothing is said about it."""
+    beside = rf"{re.escape(role)}\W*(?:\b(?:at|for|of|with)\s+)?{_HERE}\s*(?:[\n,.;|·•(]|$)"
+    return bool(re.search(beside, company.replace(text, _HERE), re.IGNORECASE))
+
+
 def _proofs(
     name: str, role: str, citation: Citation, company: Company, others: Iterable[str]
 ) -> list[Citation]:
@@ -230,11 +236,15 @@ def _proofs(
         return [citation]
     # Without the name in the text, the page's title names them: look for their role.
     wanted = _spans(name, text) or _spans(role, text, re.IGNORECASE) or [(0, 0)]
+    by_page = company.is_subject_of(Citation(citation.url, citation.title, ""))
     proofs = []
     for found in passages(text, wanted[:_MAX_MENTIONS]):
         for count, (passage, with_next_line) in enumerate(found):
             if count and any(_find(other, passage) for other in others):
                 break
+            added = company.is_named_in(passage) and not company.is_named_in(found[0][0])
+            if added and not by_page and not _is_beside(role, passage, company):
+                continue  # "Larkspur is hiring" after someone's job does not make it their employer
             # In a list, a line without a name beside it may belong to the person above or below.
             around = with_next_line if count else passage
             for start, end in reversed(_spans(name, around)):
