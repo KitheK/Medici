@@ -13,13 +13,14 @@ import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from medici.model.providers import IN_APP, PROVIDERS
 from medici.settings import keystore
 from medici.settings.keystore import KeyStore, KeyStoreError
 
 ANTHROPIC, LOGOS, OPT_OUTS = "anthropic", "logos", "opt_outs"
 # Any of these being set means the key comes from the terminal.
 _VARIABLES = {
-    ANTHROPIC: ("ANTHROPIC_API_KEY",),
+    **{name: (PROVIDERS[name].key_variable,) for name in IN_APP},
     LOGOS: ("MEDICI_LOGO_KEY",),
     OPT_OUTS: ("MEDICI_SUPPRESSION_KEY", "MEDICI_SUPPRESSION_KEY_FILE"),
 }
@@ -69,7 +70,7 @@ def in_terminal(name: str) -> bool:
 
 
 def current(name: str) -> str:
-    """The Anthropic or logo key to use now, or "" when there is none that can be read."""
+    """The provider or logo key to use now, or "" when there is none that can be read."""
     if in_terminal(name):
         return os.environ[_VARIABLES[name][0]].strip()
     try:
@@ -161,11 +162,10 @@ def test(name: str, *, ask: Ask | None = None) -> str:
     key = current(name)
     if not key:
         raise KeyRefused("not_set", "Add the key first.")
-    if name == ANTHROPIC:
-        from medici.model.anthropic_client import ANTHROPIC_BASE_URL, ANTHROPIC_VERSION
-
-        url = f"{ANTHROPIC_BASE_URL}/v1/models?limit=1"
-        headers = {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}
+    refused = (401, 403)
+    if name in PROVIDERS:
+        url, headers = PROVIDERS[name].check(key)
+        refused = PROVIDERS[name].refused
     else:
         url = "https://api.logo.dev/v2/search?q=logo.dev"
         headers = {"Authorization": f"Bearer {key}"}
@@ -175,7 +175,7 @@ def test(name: str, *, ask: Ask | None = None) -> str:
         return "unreachable"
     if 200 <= status < 300:
         return "accepted"
-    return "refused" if status in (401, 403) else "unreachable"
+    return "refused" if status in refused else "unreachable"
 
 
 def get_status(url: str, headers: dict[str, str]) -> int:

@@ -92,7 +92,8 @@ def test_the_demo_never_reads_changes_or_tests_a_real_key(start, monkeypatch, tm
     stages = demo_stages(delay=0)
     client = start(stages)
     states = {key["name"]: key["state"] for key in client.get("/api/keys").json["keys"]}
-    assert states == {"anthropic": "set", "logos": "not_set", "opt_outs": "set"}
+    assert {name for name, state in states.items() if state == "set"} == {"anthropic", "opt_outs"}
+    assert set(states) == {"anthropic", "openai", "gemini", "logos", "opt_outs"}
     replies = [
         client.put("/api/keys/logos", {"value": "demo-key"}),
         client.post("/api/keys/logos/test"),

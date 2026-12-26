@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import traceback
+from dataclasses import replace
 from unittest import mock
 
 import pytest
 
 from medici.model.anthropic_client import ANTHROPIC_URL, AnthropicModelClient
 from medici.model.client import ModelError, TransportError
-from medici.model.config import APPROVED_PROVIDERS, client_from_env
+from medici.model.config import client_from_env
+from medici.model.providers import IN_APP, PROVIDERS
+from medici.settings import choice, keys
 
 SCHEMA = {"type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}
 LOCAL = {
@@ -38,9 +41,60 @@ def _send(env: dict[str, str]) -> None:
         client_from_env(env).complete_json("p", SCHEMA)
 
 
-def test_only_two_providers_are_approved():
-    assert set(APPROVED_PROVIDERS) == {"anthropic", "local"}
-    assert ANTHROPIC_URL.startswith(APPROVED_PROVIDERS["anthropic"].base_url + "/")
+def test_only_the_providers_the_owner_approved_are_listed():
+    assert set(PROVIDERS) == {"anthropic", "openai", "gemini", "local"}
+    assert IN_APP == ("anthropic", "openai", "gemini")
+    assert ANTHROPIC_URL.startswith(PROVIDERS["anthropic"].base_url + "/")
+    for name in IN_APP:
+        assert PROVIDERS[name].base_url.startswith("https://")
+
+
+@pytest.fixture
+def folder(monkeypatch, tmp_path):
+    """An empty key folder, and nothing set in the terminal."""
+    monkeypatch.setenv("MEDICI_KEYS_DIR", str(tmp_path / "keys"))
+    for name in ("MEDICI_MODEL_PROVIDER", "MEDICI_SEARCH_PROVIDER", "MEDICI_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    for provider in PROVIDERS.values():
+        monkeypatch.delenv(provider.key_variable, raising=False)
+
+
+def test_the_provider_chosen_in_the_app_is_used_and_no_other(folder, sent):
+    keys.save("anthropic", "invented-anthropic-key")
+    choice.save("openai", "openai")
+    with pytest.raises(ModelError, match="OPENAI_API_KEY is missing"):
+        client_from_env()
+    assert sent == []
+
+
+def test_a_provider_with_conditions_needs_them_accepted_in_the_app(folder, sent, monkeypatch):
+    monkeypatch.setenv("MEDICI_MODEL_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "invented-gemini-key")
+    with pytest.raises(ModelError, match="needs your agreement"):
+        client_from_env()
+    assert sent == []
+
+
+def test_a_provider_with_no_client_yet_is_a_plain_error(folder, monkeypatch):
+    monkeypatch.setitem(
+        PROVIDERS, "openai", replace(PROVIDERS["openai"], client="medici.model.not_there:Client")
+    )
+    keys.save("openai", "invented-openai-key")
+    choice.save("openai", None)
+    with pytest.raises(ModelError, match="cannot use that provider yet"):
+        client_from_env()
+
+
+def test_a_model_name_is_not_carried_over_to_another_provider(folder, monkeypatch):
+    built = []
+    monkeypatch.setattr("medici.model.providers._load", lambda _: lambda **k: built.append(k))
+    for name in ("anthropic", "openai"):
+        keys.save(name, "invented-stored-key")
+    monkeypatch.setenv("MEDICI_MODEL", "claude-other")
+    client_from_env()
+    choice.save("openai", None)
+    client_from_env()
+    assert [one["model"] for one in built] == ["claude-other", "gpt-6-luna"]
 
 
 @pytest.mark.parametrize("extra", [{}, {"MEDICI_MODEL_PROVIDER": "", "MEDICI_MODEL": ""}])
@@ -70,7 +124,7 @@ def test_local_provider_uses_its_own_key_and_never_falls_back(sent):
     _send({**LOCAL, "ANTHROPIC_API_KEY": "a-key"})
     assert len(sent) == 1
     url, headers, body = sent[0]
-    assert url == APPROVED_PROVIDERS["local"].base_url + "/chat/completions"
+    assert url == PROVIDERS["local"].base_url + "/chat/completions"
     assert "local-key" in headers["authorization"]
     assert "a-key" not in str(headers)
     assert body["model"] == "test-model"

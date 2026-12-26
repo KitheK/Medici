@@ -14,7 +14,8 @@ from medici.api.stages import load_stages
 from medici.listings.models import RawListing
 from medici.listings.store import add_listings, list_live, save_draft
 from medici.logos.folder import file_name
-from medici.settings import keys
+from medici.settings import choice, keys
+from medici.settings.choice import Choice
 from tests.profile.profile_samples import SECTIONS, section
 
 pytestmark = pytest.mark.integration
@@ -232,3 +233,13 @@ def test_without_a_key_store_no_real_file_is_counted_or_deleted(full, start, sta
     assert remove(bare, "everything").status == 200
     assert keys.stored("anthropic") == VALUES["anthropic"]
     assert logos_in(tmp_path)
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize("name", ["openai", "gemini"])
+def test_deleting_everything_removes_every_providers_key_and_the_choice(full, name):
+    keys.save(name, "invented-provider-key-08")
+    choice.save(name, None, ["gemini"])
+    assert remove(full, "everything").status == 200
+    assert keys.stored(name) is None
+    assert choice.current() == Choice("anthropic", "anthropic")

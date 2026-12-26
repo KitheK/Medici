@@ -280,7 +280,7 @@ def _data() -> Any:
 
 
 def _keys() -> Any:
-    from medici.settings import keys
+    from medici.settings import choice, keys
     from medici.store.suppression import has_suppressions
 
     return SimpleNamespace(
@@ -291,6 +291,7 @@ def _keys() -> Any:
         create=keys.create,
         delete=keys.delete,
         test=keys.test,
+        forget_choice=choice.forget,
         has_opt_outs=has_suppressions,
         refused=keys.KeyRefused,
         store_error=keys.KeyStoreError,

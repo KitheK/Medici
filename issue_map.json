@@ -2945,7 +2945,7 @@
         "The choice is kept without any key in it, and a setting in the terminal wins",
         "No key, prompt or answer is in an error, a log or a repr (tested, privacy)"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },

@@ -9,13 +9,17 @@ from contextlib import contextmanager
 from typing import Any
 
 from medici.api.schemas import ApiError, not_available
+from medici.model.providers import IN_APP, PROVIDERS
 
 ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/api/data", "summary"),
     ("GET", "/api/data/export", "export"),
     ("POST", "/api/data/delete", "delete"),
 )
-_KEYS = {"anthropic": "the Anthropic key", "logos": "the Logo.dev key"}  # never the opt-out key
+# Never the opt-out key.
+_KEYS = {name: f"the {PROVIDERS[name].label} key" for name in IN_APP} | {
+    "logos": "the Logo.dev key"
+}
 
 
 def _data(service: Any) -> Any:
@@ -99,6 +103,10 @@ def _delete_files(service: Any) -> list[str]:
             keys.delete(name)
         except keys.store_error:
             left.append(words)
+    try:
+        keys.forget_choice()
+    except keys.store_error:
+        left.append("the choice of provider")
     try:
         if _logos_for(service).clear():
             left.append("some company logos")
