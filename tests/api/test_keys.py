@@ -35,7 +35,9 @@ def code(reply):
 
 def test_a_key_is_added_and_removed(real):
     none = ("not_set", None)
-    assert states(real) == {"anthropic": none, "logos": none, "opt_outs": none}
+    assert states(real) == dict.fromkeys(
+        ("anthropic", "openai", "gemini", "logos", "opt_outs"), none
+    )
     reply = real.put("/api/keys/logos", {"value": VALUE})
     assert (reply.status, reply.json) == (
         200,

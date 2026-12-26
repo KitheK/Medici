@@ -37,7 +37,7 @@ from medici.resume.schema.facts import (
     ResumeDocument,
     UserFacts,
 )
-from medici.settings.keys import NAMES, OPT_OUTS, Key, KeyRefused
+from medici.settings.keys import ANTHROPIC, NAMES, OPT_OUTS, Key, KeyRefused
 from medici.settings.keystore import KeyStoreError
 from medici.store.contacts import StoredContact, expires_at_for
 from medici.store.db import init_schema
@@ -361,7 +361,7 @@ class DemoKeys:
     store_error = KeyStoreError
 
     def __init__(self) -> None:
-        self._set = set(NAMES) - {"logos"}  # one is left to add, to try the page
+        self._set = {ANTHROPIC, OPT_OUTS}  # the others are left to add, to try the page
 
     def state(self, name: str, *, opt_outs_exist: bool = False) -> Key:
         if name not in NAMES:
@@ -381,6 +381,9 @@ class DemoKeys:
 
     def is_kept(self, name: str) -> bool:
         return name in self._set
+
+    def forget_choice(self) -> None:
+        """The demo asks no provider, so nothing was chosen."""
 
     def create(self, name: str, *, opt_outs_exist: bool) -> Key:
         if name == OPT_OUTS:
