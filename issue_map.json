@@ -2931,7 +2931,11 @@
         "src/medici/discovery/**",
         "tests/model/**",
         "tests/settings/**",
-        "tests/discovery/**"
+        "tests/discovery/**",
+        "src/medici/api/data.py",
+        "src/medici/api/stages.py",
+        "src/medici/api/demo.py",
+        "tests/api/**"
       ],
       "acceptance": [
         "$ pytest tests/model tests/settings tests/discovery -q",
@@ -2965,7 +2969,6 @@
       ],
       "files_allowed": [
         "src/medici/model/openai_client.py",
-        "src/medici/model/providers.py",
         "src/medici/discovery/**",
         "tests/model/**",
         "tests/discovery/**"
@@ -3001,14 +3004,13 @@
       ],
       "files_allowed": [
         "src/medici/model/gemini_client.py",
-        "src/medici/model/providers.py",
         "tests/model/**"
       ],
       "acceptance": [
         "$ pytest tests/model -q",
         "Every request says store: false and never turns on Google Search (tested, privacy)",
         "The model's own steps go back unchanged between tool calls",
-        "Gemini needs the user to say that billing is on before it can be chosen"
+        "A refusal, a cut answer and a wrong tool call are each a ModelError"
       ],
       "status": "todo",
       "passes": false,
@@ -3020,6 +3022,8 @@
       "epic": "E17",
       "depends_on": [
         "E17-1",
+        "E17-2",
+        "E17-3",
         "E0-1",
         "E1-1",
         "E1-2",
