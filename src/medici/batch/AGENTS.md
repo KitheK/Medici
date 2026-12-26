@@ -1,6 +1,6 @@
 # Batch runner and report
 
-Issues: E9-1, E9-3, E14-4, E14-7. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E9-1, E9-3, E14-4, E14-7, E17-4. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 

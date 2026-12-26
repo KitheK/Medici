@@ -2907,6 +2907,303 @@
       "status": "done",
       "passes": true,
       "notes": "Workstream L, frontend polish (docs/workstreams.md). Covers #216, #218, #219, #227, #228, #234, #235."
+    },
+    {
+      "id": "E17-1",
+      "title": "One interface for every AI provider, with keys and a choice",
+      "epic": "E17",
+      "depends_on": [
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:providers"
+      ],
+      "files_allowed": [
+        "src/medici/model/**",
+        "src/medici/settings/**",
+        "src/medici/discovery/**",
+        "tests/model/**",
+        "tests/settings/**",
+        "tests/discovery/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/model tests/settings tests/discovery -q",
+        "Text, structured answers and tool calls go through one interface, and one set of contract tests holds for every client",
+        "Adding a provider is one client file, one entry in the list and one test case",
+        "Nothing falls back to another provider when one fails",
+        "The choice is kept without any key in it, and a setting in the terminal wins",
+        "No key, prompt or answer is in an error, a log or a repr (tested, privacy)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
+    },
+    {
+      "id": "E17-2",
+      "title": "OpenAI: writing, tool calls and web search",
+      "epic": "E17",
+      "depends_on": [
+        "E17-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:providers"
+      ],
+      "files_allowed": [
+        "src/medici/model/openai_client.py",
+        "src/medici/model/providers.py",
+        "src/medici/discovery/**",
+        "tests/model/**",
+        "tests/discovery/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/model tests/discovery -q",
+        "Every request says store: false",
+        "A person's quote is checked against the snippet the search returned, never the model's words (tested, privacy)",
+        "At most 5 searches for a listing, held by the request itself",
+        "A search that returns no snippets says so instead of finding nobody in silence"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
+    },
+    {
+      "id": "E17-3",
+      "title": "Gemini: writing and tool calls",
+      "epic": "E17",
+      "depends_on": [
+        "E17-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:providers"
+      ],
+      "files_allowed": [
+        "src/medici/model/gemini_client.py",
+        "src/medici/model/providers.py",
+        "tests/model/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/model -q",
+        "Every request says store: false and never turns on Google Search (tested, privacy)",
+        "The model's own steps go back unchanged between tool calls",
+        "Gemini needs the user to say that billing is on before it can be chosen"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
+    },
+    {
+      "id": "E17-4",
+      "title": "The app uses the chosen provider everywhere, and the Keys page sets it",
+      "epic": "E17",
+      "depends_on": [
+        "E17-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:providers"
+      ],
+      "files_allowed": [
+        "src/medici/api/**",
+        "src/medici/research/**",
+        "src/medici/batch/**",
+        "src/medici/agent/**",
+        "src/medici/cli/**",
+        "src/medici/profile/ready.py",
+        "web/src/profile/**",
+        "web/src/app/**",
+        "web/styles/**",
+        "web/tests/**",
+        "web/DESIGN.md",
+        "tests/api/**",
+        "tests/research/**",
+        "tests/batch/**",
+        "tests/agent/**",
+        "tests/cli/**",
+        "tests/profile/**",
+        "tests/e2e/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/api tests/research tests/batch tests/agent tests/cli -q",
+        "Finding people, emails, resumes and sorting an uploaded resume use the chosen provider, with no restart",
+        "On the Keys page each key can be added, tested, replaced and removed, and the provider chosen for writing and for web search",
+        "With no web search chosen, Medici reads the company's site only, and the page says so",
+        "A missing key is named by its provider, with a link to it",
+        "The budget uses each provider's own prices"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
+    },
+    {
+      "id": "E17-5",
+      "title": "Compare the providers on the same postings",
+      "epic": "E17",
+      "depends_on": [
+        "E17-2",
+        "E17-3",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:providers"
+      ],
+      "files_allowed": [
+        "src/medici/compare/**",
+        "tests/compare/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/compare -q",
+        "One command runs the owner's 10 postings through every provider that has a key",
+        "It shows hits, reasons for rejection, time and estimated cost for each, in counts only",
+        "Names stay in one private file outside the repository, and the output says so (tested, privacy)",
+        "It stops at a cost cap, and a rehearsal costs nothing"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
+    },
+    {
+      "id": "E17-6",
+      "title": "Privacy page, notice, data map and setup guide for providers and MCP",
+      "epic": "E17",
+      "depends_on": [
+        "E17-4",
+        "E18-2",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:providers"
+      ],
+      "files_allowed": [
+        "docs/**",
+        "README.md",
+        "AGENTS.md",
+        "web/src/legal/**",
+        "web/tests/legal/**",
+        "tests/privacy/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/privacy -q",
+        "Each provider is named with what it gets, whether it stores or trains on it, and how to choose none",
+        "The page says that an AI app connected through MCP sees what the tools return, and passes it to its own provider",
+        "The setup guide shows how to connect Claude Desktop, Claude Code, Cursor and VS Code on Windows"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
+    },
+    {
+      "id": "E18-1",
+      "title": "The shared tools, with every rule enforced in one place",
+      "epic": "E18",
+      "depends_on": [
+        "E17-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:mcp"
+      ],
+      "files_allowed": [
+        "src/medici/tools/**",
+        "tests/tools_shared/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/tools_shared -q",
+        "At most 3 people for a role in any result, each with a source link and the exact stored quote (tested, privacy)",
+        "Someone who opted out is in no result, also when they opted out after they were saved (tested, privacy)",
+        "The user's name, email, phone, city and links are in no result (tested, privacy)",
+        "A tool that deletes or replaces something does nothing until the user has said yes",
+        "There is no tool that sends, applies, or reads or changes a key (tested, privacy)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
+    },
+    {
+      "id": "E18-2",
+      "title": "A local MCP server for any AI app",
+      "epic": "E18",
+      "depends_on": [
+        "E18-1",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:mcp"
+      ],
+      "files_allowed": [
+        "src/medici/mcp/**",
+        "tests/mcp/**",
+        "pyproject.toml"
+      ],
+      "acceptance": [
+        "$ pytest tests/mcp -q",
+        "It works with protocol 2026-07-28 and with apps that still start with initialize",
+        "It talks over standard input and output only, and opens no port (tested)",
+        "A tool that deletes or replaces asks through the app; when the app cannot ask, nothing is changed and the answer says where to do it",
+        "No key, name or address is on standard error, and only protocol messages are on standard output (tested, privacy)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     }
   ]
 }

@@ -193,5 +193,25 @@
     "name": "stream:frontend-polish",
     "color": "1d76db",
     "description": "Workstream L: fixes from the frontend audit of 2026-12-25"
+  },
+  {
+    "name": "epic:E17",
+    "color": "d4c5f9",
+    "description": "AI providers"
+  },
+  {
+    "name": "epic:E18",
+    "color": "d4c5f9",
+    "description": "Local MCP server"
+  },
+  {
+    "name": "stream:providers",
+    "color": "1d76db",
+    "description": "Workstream M: Anthropic, OpenAI and Gemini"
+  },
+  {
+    "name": "stream:mcp",
+    "color": "1d76db",
+    "description": "Workstream N: the local MCP server"
   }
 ]
