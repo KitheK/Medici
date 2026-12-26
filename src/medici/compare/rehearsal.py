@@ -21,8 +21,8 @@ _EMAIL = (
     " Quillmark Logistics I built a Python service that cut route planning time by a third. I also"
     " moved 14 nightly reports from spreadsheets to PostgreSQL, so people could check the numbers"
     " before the morning meeting.\n\nI'd like to do more work like that, and this role looks close"
-    " to it. I've used Linux and Python in most of my course projects too, mostly for small tools that"
-    " other students asked for.\n\nCould you tell me who I should talk to about it?"
+    " to it. I've used Linux and Python in most of my course projects too, mostly for small tools"
+    " that other students asked for.\n\nCould you tell me who I should talk to about it?"
 )
 
 
