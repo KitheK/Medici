@@ -16,6 +16,8 @@ from medici.mcp.server import MODERN
 from medici.resume.schema.facts import UserFacts
 from medici.store.db import connect, init_schema
 
+pytestmark = pytest.mark.integration  # they start the server as a program of its own
+
 META = "io.modelcontextprotocol/"
 KEY = "invented-anthropic-key-0001"
 OPT_OUT_KEY = "invented opt-out key, 32 bytes or more"

@@ -2945,8 +2945,8 @@
         "The choice is kept without any key in it, and a setting in the terminal wins",
         "No key, prompt or answer is in an error, a log or a repr (tested, privacy)"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },
     {
@@ -2980,8 +2980,8 @@
         "At most 5 searches for a listing, held by the request itself",
         "A search that returns no snippets says so instead of finding nobody in silence"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },
     {
@@ -3012,8 +3012,8 @@
         "The model's own steps go back unchanged between tool calls",
         "A refusal, a cut answer and a wrong tool call are each a ModelError"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },
     {
@@ -3065,8 +3065,8 @@
         "A missing key is named by its provider, with a link to it",
         "The budget uses each provider's own prices"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },
     {
@@ -3099,8 +3099,8 @@
         "Names stay in one private file outside the repository, and the output says so (tested, privacy)",
         "It stops at a cost cap, and a rehearsal costs nothing"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },
     {
@@ -3137,8 +3137,8 @@
         "The page says that an AI app connected through MCP sees what the tools return, and passes it to its own provider",
         "The setup guide shows how to connect Claude Desktop, Claude Code, Cursor and VS Code on Windows"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },
     {
@@ -3171,8 +3171,8 @@
         "A tool that deletes or replaces something does nothing until the user has said yes",
         "There is no tool that sends, applies, or reads or changes a key (tested, privacy)"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },
     {
@@ -3205,8 +3205,8 @@
         "A tool that deletes or replaces asks through the app; when the app cannot ask, nothing is changed and the answer says where to do it",
         "No key, name or address is on standard error, and only protocol messages are on standard output (tested, privacy)"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     }
   ]
