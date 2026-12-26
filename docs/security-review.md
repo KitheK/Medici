@@ -1,7 +1,8 @@
 # Security review (E8-1)
 
 Reviewed 2026-12-23 against `setup/phase-0` at 9cbbc1a, and brought up to date on 2026-12-24 for
-the `saved_contact_checks` table (E6-2) and the profile, keys and logos (E15). This covers how Medici stores personal data and secrets,
+the `saved_contact_checks` table (E6-2) and the profile, keys and logos (E15), and on 2026-12-26 for the
+choice of AI services and the local MCP server (E17, E18). This covers how Medici stores personal data and secrets,
 the checks that hold it to that, and the move to Postgres: what is built, and what waits for
 hosting. Each check names its test. `tests/security/test_review_doc.py` fails if a
 named test is missing, or if a test in `tests/security/` is not named here.
@@ -39,6 +40,9 @@ accounts. `owner_id` keeps saved contacts apart in code, but nothing signs anyon
   the details of saved people, never a key. The page tells the user to keep it private.
 - **A pasted resume** (E15-9) is kept nowhere. It leaves the computer only after its contact details are
   taken out and the user has seen the result. Cleaning is by pattern and can miss an unusual detail.
+- **The choice of AI services** is in `providers.json` beside the keys. It holds names of services and no key.
+- **The comparison** (`python -m medici.compare`) writes one page that names real people to the user's home
+  folder. A folder inside a repository is refused, and the counts file holds no names.
 - **The demo** has a database in memory and a key store that keeps nothing. It never reads, changes or
   tests a real key, and never opens the logos folder (`tests/api/test_demo.py`).
 
@@ -80,6 +84,23 @@ SQL:
   - `tests/security/test_repo_hygiene.py::test_the_check_catches_built_sql`
   - `tests/security/test_repo_hygiene.py::test_fixed_text_may_name_a_table`
   - `tests/security/test_repo_hygiene.py::test_every_other_way_of_rebinding_a_name_unfixes_it`
+
+AI services and the local MCP server:
+
+- A key goes only to its own service, in a header over HTTPS. It is in no answer, error, log or tool result.
+  - `tests/mcp/test_mcp_command.py::test_no_key_name_or_address_is_ever_written_out`
+  - `tests/compare/test_compare_command.py::test_names_are_only_in_the_private_file_and_no_key_is_anywhere`
+- Nothing leaves for Gemini until the user has accepted the note on its free tier, and Medici never falls back
+  to another service.
+- The MCP server talks to the app that started it and opens no port. That app runs as the user and is as trusted
+  as the user makes it: it sees what the tools return, and its provider does too.
+  - `tests/mcp/test_mcp_command.py::test_it_opens_no_port`
+- The model behind that app is not trusted. It may be steered by a posting, so a tool that replaces or deletes
+  asks the user through the app. A yes counts once, for ten minutes, and only for what was asked.
+  - `tests/mcp/test_mcp_server.py::test_nothing_is_deleted_without_a_yes`
+  - `tests/mcp/test_mcp_server.py::test_a_yes_counts_only_for_what_was_asked`
+  - `tests/mcp/test_mcp_server.py::test_a_signed_yes_cannot_be_changed_moved_kept_or_used_twice`
+  - `tests/mcp/test_mcp_server.py::test_an_app_that_cannot_ask_changes_nothing_and_the_model_never_sees_the_question`
 
 Data on disk:
 
@@ -177,6 +198,12 @@ no real contacts in fixtures (`tests/privacy/test_no_real_contacts.py`), owner s
    `listings`, `network`, `optout`, `api`, `refresh`, `research` and `sources`. Moving the running app to
    Postgres means porting them as well. The migrations and the connection above are the schema
    and connection half. Porting the callers is E14-7.
+
+7. **A connected AI app is outside Medici's control.** Medici cannot make it show a question honestly, or stop it
+   answering one by itself. What it has seen stays with it and its provider, also after an opt-out. The setup guide
+   (`docs/mcp.md`) says to connect only an app the user trusts.
+8. **The web app and the MCP server are two programs.** Each keeps its own limit of one request a second for a
+   site, so together they can reach two.
 
 ## The Postgres move: working choices
 

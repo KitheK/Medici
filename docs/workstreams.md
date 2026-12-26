@@ -26,7 +26,7 @@ have to be pasted in. Pasting one still works.
 | Life | 14 days from the day Medici adds it. The same posting does not come back afterwards |
 | Accurate guess | Only the user can confirm one, for example after a reply. Medici never contacts a mailbox |
 | When research runs | When a listing is opened, never for all listings, to limit cost and personal data |
-| Search | Anthropic web search with Haiku 5.5, at most 5 searches a listing (US$10 per 1,000 searches, plus tokens) |
+| Search | Anthropic or OpenAI web search, as the user chooses, at most 5 searches a listing (US$10 per 1,000 searches, plus tokens). Gemini cannot search: `docs/providers-plan.md` |
 | Where it runs | On the owner's computer. Personal data stays in the local database, never in GitHub Actions or this public repository |
 | Web app | Python standard library server on 127.0.0.1 and plain HTML, CSS and JavaScript. Replaces the earlier FastAPI and Next.js idea, so there is nothing extra to install |
 

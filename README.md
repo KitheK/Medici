@@ -23,13 +23,17 @@ python -m medici.refresh        # fetch new listings now
 python -m medici.batch --budget 2.50 --limit 20               # research the newest listings
 python -m medici.agent "Research listing 12" --budget 0.50    # asks before every save
 python -m medici.network        # check your saved people's pages again
+python -m medici.compare run_test.py --rehearse    # compare the AI services on your postings; free without a key
+python -m medici.mcp --show-setup                  # connect an AI app on this computer: docs/mcp.md
 ```
 
 Add your keys in the app, under Profile, then Keys: no restart is needed. They are kept in your
-account's settings folder, never in the database. Finding people needs an Anthropic key and the opt-out
-key, which Medici makes for you; a missing one is named before anything is fetched. You can set
-`ANTHROPIC_API_KEY`, `MEDICI_SUPPRESSION_KEY` and `MEDICI_LOGO_KEY` in the terminal instead, and those
-win. Your profile also holds the facts and preferences Medici uses, with a download and a delete button
+account's settings folder, never in the database. On the same page
+you choose which AI service writes and which searches the web: Anthropic, OpenAI, or Gemini for writing only.
+Finding people needs a key for each service you chose and the opt-out key, which Medici makes for you; a missing
+one is named before anything is fetched. You can set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`,
+`MEDICI_SUPPRESSION_KEY`, `MEDICI_LOGO_KEY`, `MEDICI_MODEL_PROVIDER` and `MEDICI_SEARCH_PROVIDER` in the terminal
+instead, and those win. Your profile also holds the facts and preferences Medici uses, with a download and a delete button
 for all of it. The demo keeps no keys and contacts nobody.
 
 The budget is Medici's own estimate, not the real bill. `refresh` and

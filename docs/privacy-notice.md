@@ -1,7 +1,7 @@
 # Medici privacy notice
 
 > **Draft — awaiting legal review (E0-2).** This is not the final notice. It describes what the
-> code does on 2026-12-24 and is written for the legal read in E0-2. A qualified reader must check
+> code does on 2026-12-26 and is written for the legal read in E0-2. A qualified reader must check
 > it, and the retention design behind it, before anyone relies on it. The app shows the same draft
 > on its Privacy page (`web/src/legal/privacy.js`) and its Opt out page (`web/src/legal/optout.js`).
 > Both pages say "Draft — awaiting legal review (E0-2)".
@@ -31,6 +31,7 @@ work email, and a one-page resume. Two groups of people are affected:
 | The user's own facts (for drafts and resumes) | `user_facts` table, and as typed on the Profile page in `user_profile` | `src/medici/listings/schema.py`, `src/medici/profile/store.py` |
 | The user's preferences: places, remote work, words to show or hide in the role list, how their emails end, and the theme | `user_profile` table | `src/medici/profile/sections.py`, `src/medici/profile/store.py` |
 | Keys the user adds, and the opt-out key Medici can create | one file for each in the account's settings folder: encrypted with DPAPI on Windows, readable only by its owner elsewhere. Never in the database | `src/medici/settings/keystore.py`, `src/medici/settings/keys.py` |
+| Which AI service writes, which one searches, and whether the user accepted the note on Gemini | `providers.json` beside the keys; it holds no key | `src/medici/settings/choice.py` |
 | Company logos, only with a Logo.dev key | image files in the account's own folder, named by hash | `src/medici/logos/folder.py` |
 | Opt-outs | `suppressions` table, keyed hashes only | `src/medici/store/suppression.py` |
 | In the browser: light or dark theme, a copy of the saved theme preference, time of last visit, saved listings and how far each application got (listing numbers only) | the browser's `localStorage` | `web/src/app/theme.js`, `web/src/app/marks.js` |
@@ -43,11 +44,16 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
 - **Public web pages.** Medici fetches postings and company pages. It obeys each site's
   `robots.txt` (`src/medici/fetch/fetcher.py`, `src/medici/fetch/robots.py`). The browser itself
   never fetches third-party pages (`web/AGENTS.md`).
-- **Anthropic's model service.** Medici sends Anthropic the posting, text from the pages it read,
-  and, for drafts and resumes, the user's facts. Anthropic also runs Medici's web searches.
-  - Approved providers: `src/medici/model/config.py` (`APPROVED_PROVIDERS`). Anthropic is the only
-    real one; the `local` provider is marked "Synthetic tests only".
-  - Searches: `src/medici/discovery/search.py` ("Anthropic runs the searches").
+- **The AI services the user chose.** One writes and reads: Medici sends it the posting, text from the
+  pages it read, and, for drafts and resumes, the user's facts without their name, email, phone, links or
+  city. One searches the web: it gets the company's name and website, the job's title and the team. The user
+  chooses both on the Keys page, and can choose no web search. Without a key, nothing is sent. Medici never
+  moves to another service by itself when one fails. Section 3a says what each service does with what it gets.
+  - The services: `src/medici/model/providers.py` (`PROVIDERS`): Anthropic, OpenAI and Gemini. The `local`
+    one is for tests with invented data and is not offered in the app.
+  - The choice: `src/medici/settings/choice.py`, `src/medici/api/providers.py`.
+  - Searches: `src/medici/discovery/search.py` (Anthropic), `src/medici/discovery/openai_search.py`
+    (OpenAI). Gemini never searches.
   - People found on a page: `src/medici/contacts/extractor.py`.
   - Drafts: `src/medici/drafts/email.py`.
   - Resumes: `src/medici/resume/prompt/generate.py`.
@@ -55,7 +61,7 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
   - The text of a resume the user pastes or uploads to fill their profile, in two steps. First Medici takes out their name,
     email addresses, phone numbers and links, and shows the user what is left
     (`src/medici/profile/resume_text.py`). Nothing has been sent yet. Only when the user agrees does
-    that text go to Anthropic, and the server refuses to send text that cleaning would still change
+    that text go to the service chosen for writing and reading, and the server refuses to send text that cleaning would still change
     (`src/medici/api/profile.py`, `suggest`). The text is never stored or logged. Suggestions that
     are not word for word in it are dropped (`src/medici/profile/suggest.py`), and only what the user
     ticks is saved. The city saved in the profile is taken out only from the top of the text and from
@@ -74,11 +80,45 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
   has answered (`src/medici/drafts/email.py`).
 - **Logo.dev**, only when the user has added a key for it. Medici sends the company's
   name for each live listing whose logo the page asks for, and nothing about a person, a role or the user (`src/medici/logos/source.py`).
-- **Key tests.** Pressing Test asks Anthropic or Logo.dev one fixed question with that key. It sends
+- **Key tests.** Pressing Test asks that key's own service one fixed question with that key. It sends
   nothing about the user and runs no model (`src/medici/settings/keys.py`, `test`).
 - **DNS.** To judge an email guess, Medici asks DNS whether the company's domain takes mail. It
   never contacts a mail server or the person (`src/medici/email/mx.py`: "DNS only: this never
   contacts a mail server").
+
+- **An AI app the user connects through MCP.** See section 3b.
+
+### 3a. What each AI service does with it
+
+Read on each service's own pages on 2026-12-26. They can change, and the user's own account terms apply.
+
+| | Anthropic | OpenAI | Gemini |
+| --- | --- | --- | --- |
+| Used for | writing, reading, web search | writing, reading, web search | writing and reading only |
+| Keeps requests | says prompts and answers are not kept by default; some models are kept 30 days, and Medici's default is not named as one | Medici sends `store: false`. Logs to check for abuse are kept up to 30 days | Medici sends `store: false`; otherwise it keeps them 55 days on the paid tier and 1 day on the free one |
+| Trains on them | not without the user's permission | not unless the user opts in | not on the paid tier; **yes on the free tier, where people may read them** |
+| Source | [data retention](https://platform.claude.com/docs/en/build-with-claude/zero-data-retention) | [your data](https://developers.openai.com/api/docs/guides/your-data) | [terms](https://ai.google.dev/gemini-api/terms) |
+
+- **Gemini needs a yes.** The user must accept a note about the free tier before Gemini can be chosen, in the
+  app and in the terminal alike (`src/medici/settings/choice.py`). Medici cannot see whether billing is on.
+- **Gemini never searches the web.** Google's terms do not allow keeping its search results or collecting their
+  links by program, and it returns no text to check a quote against.
+
+### 3b. An AI app connected through MCP
+
+`python -m medici.mcp` offers Medici's tools to an AI app on the same computer (`src/medici/mcp`,
+`docs/mcp.md`). Nothing is connected until the user puts it in that app's settings. It talks over standard
+input and output and opens no port.
+
+- **The app sees what the tools return:** roles and postings, at most three people for a role with their name,
+  role, source, quote and unverified email guess, and new drafts. **It passes that to its own provider**, under
+  that provider's terms and not those in section 3a. Medici cannot call it back, also after an opt-out.
+- **It never sees** a key, or the user's own name, email, phone, links or city: those are taken out of every result
+  (`src/medici/tools/own.py`). A person whose quote holds one of those is left out.
+- **The same rules hold as in the app:** opt-outs are checked for each result, every address is labelled
+  unverified, and there is no tool that sends or applies (`src/medici/tools/view.py`).
+- **To replace or delete, Medici asks the user** through that app. If the app cannot ask, nothing is changed. A
+  server cannot make an app show the question honestly, so the user should connect only an app they trust.
 
 Medici **never sends** an email, a message or a connection request. The web app has copy buttons
 only and no send, connect or message button (`web/AGENTS.md`, `web/src/review/AGENTS.md`). No
@@ -184,7 +224,10 @@ These points need a decision or a check. They are not settled here.
    `medici.research`, outside E8-2.
 4. **Notice to the people found.** They are not told when Medici finds them. Whether this needs a
    notice, and on what lawful basis their public details are processed, is for the legal read.
-5. **Anthropic's handling** of what Medici sends (retention, region, training) follows the user's
-   own Anthropic account terms. The notice does not describe those terms. The same goes for Logo.dev.
-6. **Backups.** No backup feature exists yet. A later issue says backups must follow the same 14,
+5. **The AI services' handling** of what Medici sends follows the user's own account terms. Section 3a sums up
+   their public pages and is not a check of those terms, nor of the region where data is handled. The same goes
+   for Logo.dev, whose terms this notice does not describe.
+6. **A connected AI app** (section 3b) can receive names and guessed addresses of people who were never told. Decide
+   whether the page's warning is enough.
+7. **Backups.** No backup feature exists yet. A later issue says backups must follow the same 14,
    30 and 180 day rules and that opt-outs must reach them (`issue_map.json`).

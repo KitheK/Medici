@@ -11,12 +11,14 @@ company domain ─► src/medici/fetch ──┘        (E3-1)         (E2-4)   
 profile ─► resume/schema ─► resume/prompt ─► resume/render ─► resume/compile ─► web/src/resume
                 (E5-1)           (E5-2)           (E5-3)           (E5-4)            (E5-5)
 profile (E15-5, E15-8, E15-9): facts, preferences, download, deletion · settings (E15-3): keys · logos (E15-4)
+one list of AI services (E17-1) ─► model: anthropic, openai, gemini ─► discovery: web search (not gemini)
+web app and terminal ─► the stages above · any AI app ─► mcp (E18-2) ─► tools (E18-1) ─► the same stages
 store (E2-5) · optout (E3-4) · network (E6-x) · logging (E3-3) · batch (E9-x) · agent (E9-2)
 ```
 
 | Area | Folder | Issues | Owner |
 |---|---|---|---|
-| Model client | `src/medici/model` | E2-1, E2-7 | Claude Code |
+| Model client and the AI services | `src/medici/model` | E2-1, E2-7, E17-1 to E17-3 | Claude Code |
 | Posting parser | `src/medici/posting` | E2-2 | Claude Code |
 | Fetch wrapper | `src/medici/fetch` | E2-3 | Claude Code |
 | Contact extractor | `src/medici/contacts` | E2-4 | Claude Code |
@@ -38,5 +40,7 @@ store (E2-5) · optout (E3-4) · network (E6-x) · logging (E3-3) · batch (E9-x
 | Refresh and schedule | `src/medici/refresh` | E10-4 | Claude Code |
 | People search | `src/medici/discovery`, `src/medici/research` | E11-1, E11-2 | Claude Code |
 | Drafts | `src/medici/drafts`, `src/medici/resume/edit`, `web/src/editor` | E12-1 to E12-3 | Claude Code |
+| Shared tools and local MCP server | `src/medici/tools`, `src/medici/mcp` | E18-1, E18-2 | Claude Code |
+| Compare the AI services | `src/medici/compare` | E17-5 | Claude Code |
 | Batch and agent | `src/medici/batch`, `src/medici/agent` | E9-1 to E9-3 | Claude Code |
 | Decisions, data map, legal | `docs/` | E0-1, E0-2, E1-1, E1-2, E8-3 | You |

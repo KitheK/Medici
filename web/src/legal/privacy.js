@@ -51,11 +51,11 @@ export function mountPrivacy(element) {
         ),
         item(
           "lock",
-          "To search the web, read those pages and write drafts, it sends the posting, text from those pages and, for drafts, your facts to Anthropic's model service.",
+          "To search the web, read those pages and write drafts, it sends the posting, text from those pages and, for drafts, your facts to the AI services you choose. The next part says more.",
         ),
         item(
           "facts",
-          "If you fill your profile from a resume, you can paste its text or choose a file. A file is turned into text on this computer: the file itself is never sent anywhere or kept. Medici then takes out your name, email addresses, phone numbers and links, and shows you what is left. Only after you agree does that text go to Anthropic, to be sorted into sections. The city in your profile is taken out only at the top of the text and on lines with other contact details, because elsewhere it is usually where a school or a job is. Read it first: a detail written in an unusual way can be missed. Medici does not keep the text, and saves only the suggestions you tick.",
+          "If you fill your profile from a resume, you can paste its text or choose a file. A file is turned into text on this computer: the file itself is never sent anywhere or kept. Medici then takes out your name, email addresses, phone numbers and links, and shows you what is left. Only after you agree does that text go to the AI service you chose for writing and reading, to be sorted into sections. The city in your profile is taken out only at the top of the text and on lines with other contact details, because elsewhere it is usually where a school or a job is. Read it first: a detail written in an unusual way can be missed. Medici does not keep the text, and saves only the suggestions you tick.",
         ),
         item("filters", "Your preferences never leave this computer. Medici adds the end of an email itself."),
         item(
@@ -66,6 +66,36 @@ export function mountPrivacy(element) {
           "no",
           "To guess an address it asks DNS whether the company's domain takes mail. It never contacts a mail server or the person.",
         ),
+      ),
+      h("h2", { class: "with-icon" }, icon("lock"), "The AI services you choose"),
+      h(
+        "p",
+        {},
+        "You choose one service to write and read, and one to search the web, or none, under ",
+        h("a", { href: "#/profile/keys" }, "Keys"),
+        ". Without a key, nothing goes to any of them. Medici never moves to another service by itself. Medici never adds your name, email, phone, links or city to what it sends. What each service does with what it gets, as its own pages said on 26 December 2026:",
+      ),
+      h(
+        "ul",
+        {},
+        item(
+          "facts",
+          "Anthropic: says it does not keep what is sent by default for the model Medici uses, and does not train on it without your permission. It can also search the web.",
+        ),
+        item(
+          "facts",
+          "OpenAI: Medici tells it not to store requests. It may still keep them for up to a month to check for abuse. It does not train on them unless you allow it. It can also search the web.",
+        ),
+        item(
+          "caution",
+          "Gemini: Medici tells it not to store requests, and never searches the web with it. On the free tier Google uses what is sent to improve its products, and people may read it. So Medici asks you to use a key from a project with billing on, and cannot check that itself.",
+        ),
+      ),
+      h("h2", { class: "with-icon" }, icon("people"), "An AI app you connect"),
+      h(
+        "p",
+        {},
+        "Medici can offer its tools to another AI app on this computer, through MCP. Nothing is connected until you set it up in that app. The app then sees what Medici's tools return: roles, the people found with their names, quotes and unverified email guesses, and drafts. It passes it to its own provider, under that provider's rules, not Medici's. It is never given a key, and your own name and contact details are taken out. Opt-outs are checked there too, but what the app has already seen is out of Medici's reach.",
       ),
       h("h2", { class: "with-icon" }, icon("time"), "What is kept, and for how long"),
       h(

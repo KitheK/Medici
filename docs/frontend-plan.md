@@ -61,9 +61,9 @@ drop-down on a phone) opens one section at a time, each with its own Save button
 
   | Line | Needs |
   |---|---|
-  | Finding people | Anthropic key and opt-out key |
-  | Writing emails | Anthropic key, your name, one school or job, and one project, job point or tool |
-  | Making a resume | Your name, an email or phone, one school with a degree and dates, and one job or project with at least one point |
+  | Finding people | The keys of the services chosen for reading and for web search, and the opt-out key |
+  | Writing emails | The key of the service chosen for writing, your name, one school or job, and one project, job point or tool |
+  | Making a resume | The key of the service chosen for writing, your name, an email or phone, one school with a degree and dates, and one job or project with at least one point |
 
 - **Counts:** schools, jobs, projects and tools. No percentages, as `web/DESIGN.md` requires.
 - **Preview my resume:** a PDF of your facts exactly as entered, made on your computer with no model
