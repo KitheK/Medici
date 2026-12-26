@@ -43,9 +43,7 @@ def search(monkeypatch):
     fake = RecordingSearch()
     monkeypatch.setenv(SUPPRESSION_KEY_ENV, KEY)
     monkeypatch.setattr("medici.model.config.client_from_env", lambda: FakeModelClient([]))
-    monkeypatch.setattr(
-        "medici.discovery.search.AnthropicSearchClient.from_env", staticmethod(lambda: fake)
-    )
+    monkeypatch.setattr("medici.discovery.choose.search_from_env", lambda: fake)
     monkeypatch.setattr("medici.email.mx.lookup_mx", lambda _host: None)
     monkeypatch.setattr("medici.fetch.ratelimit.time.sleep", lambda _seconds: None)
     return fake

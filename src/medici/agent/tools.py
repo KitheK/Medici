@@ -79,6 +79,7 @@ class _Session:
     make_tools: MakeTools
     pool: FetcherPool
     client: ModelClient | None
+    metered: MeteredClient | None = None
     tools: dict[int, Tools] = field(default_factory=dict)
     pages: dict[int, Sequence[Page]] = field(default_factory=dict)
     contacts: dict[int, list[Contact]] = field(default_factory=dict)
@@ -104,11 +105,11 @@ class _Session:
         return self.tools[listing_id]
 
     def parse_client(self) -> ModelClient:
-        if self.client is None:
+        if self.metered is None:
             from medici.model.config import client_from_env
 
-            self.client = client_from_env()
-        return MeteredClient(self.client, self.budget)
+            self.metered = MeteredClient(self.client or client_from_env(), self.budget)
+        return self.metered
 
 
 def _posting_fields(posting: Posting) -> Result:

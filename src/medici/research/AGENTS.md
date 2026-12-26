@@ -8,7 +8,8 @@ Run every people stage for one listing.
 
 ## Produce
 
-- `run.py`: site, search, choose, guess, save.
+- `run.py`: site, search, choose, guess, save. With no web search chosen it reads the site only, and with
+  no site either it raises `NoWebSearchError`, whose message is for the user (as is `WebSearchError`'s).
 
 ## Rules for this area
 

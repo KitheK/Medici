@@ -524,3 +524,16 @@ test("a quote is shown exactly as it is stored", async () => {
   const quotes = all(root, "blockquote").map((el) => el.textContent);
   assert.deepEqual([...new Set(quotes)], [excerpt]);
 });
+
+test("with nowhere to look the reason is said, with a link to Keys, and not that nobody was found", async () => {
+  const { api } = fakeApi({
+    listing: detail(),
+    research: new Problem("No web search is chosen. Add an Anthropic or OpenAI key.", { code: "no_web_search" }),
+  });
+  mount(api);
+  await settle();
+  await click(root, "Find contacts");
+  assert.match(text(root), /No web search is chosen\. Add an Anthropic or OpenAI key\./);
+  assert.doesNotMatch(text(root), /Nobody found/);
+  assert.equal(button(root, "Open Keys").getAttribute("href"), "#/profile/keys");
+});

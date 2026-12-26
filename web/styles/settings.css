@@ -57,3 +57,42 @@
     grid-column: 2;
   }
 }
+.service-body,
+.service-form,
+.service-notes {
+  display: grid;
+  gap: 0.9rem;
+}
+.service-form > * {
+  max-width: 34rem;
+}
+.service-body,
+.service-notes,
+.service-note {
+  min-width: 0;
+}
+.service-form > div:empty,
+.service-notes:empty,
+.service .status:empty {
+  display: none;
+}
+.service-note {
+  display: grid;
+  gap: 0.5rem;
+}
+.service-set {
+  display: grid;
+  gap: 0.35rem;
+  list-style: none;
+}
+/* Beside the text, not in its middle, when a caution runs over several lines. */
+.settings p.with-icon {
+  align-items: flex-start;
+}
+.settings p.with-icon > .icon {
+  flex: none;
+  margin-top: 0.2rem;
+}
+.service-note .field-error {
+  grid-column: 1 / -1; /* under the box and its words, not beside them */
+}

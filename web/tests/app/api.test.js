@@ -120,6 +120,19 @@ test("keys, the profile and your data use the agreed addresses", async () => {
   );
 });
 
+test("the choice of service has one address, and null means no web search", async () => {
+  const { api, calls } = recorder(reply(200, {}));
+  await api.providers();
+  await api.saveProviders("gemini", null, ["gemini"]);
+  assert.deepEqual(
+    calls.map((call) => [call.method, call.path, call.body]),
+    [
+      ["GET", "/api/providers", undefined],
+      ["PUT", "/api/providers", '{"writing":"gemini","search":null,"agreed":["gemini"]}'],
+    ],
+  );
+});
+
 test("what fits a role is read from the role's own address", async () => {
   const { api, calls } = recorder(reply(200, {}));
   await api.fit(7);

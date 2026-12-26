@@ -158,10 +158,14 @@ test("a missing key points to the Keys section and keeps the text", async () => 
   const { screen } = await suggested({
     suggestProfile: (_text, _name, options) =>
       options?.send
-        ? new Problem("The model is not set up.", { code: "model_not_set_up" })
+        ? new Problem("Under Keys in your profile, add your OpenAI key.", {
+            code: "model_not_set_up",
+            fields: { openai: "Add your OpenAI key" },
+          })
         : { will_send: CLEAN },
   });
-  assert.equal(button(root, "Add your Anthropic key").getAttribute("href"), "#/profile/keys");
+  assert.match(text(root), /add your OpenAI key/);
+  assert.equal(button(root, "Open Keys").getAttribute("href"), "#/profile/keys");
   assert.equal(screen.unsaved(), true);
 });
 
