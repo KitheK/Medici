@@ -202,7 +202,10 @@ def _research() -> Callable[..., Any]:
             message = f"The web search gave nothing Medici can use: {error}. Nothing was changed."
             raise ApiError(502, "search_failed", message) from None
         if not (people or had_people or searches):
-            message = f"The company's own site names nobody for this role. {ADD_SEARCH}"
+            message = (
+                "The company's own site names nobody for this role, or Medici could not read it."
+                f" {ADD_SEARCH}"
+            )
             raise ApiError(409, "no_web_search", message)
         return people
 

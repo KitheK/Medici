@@ -241,6 +241,7 @@ def test_a_site_that_names_nobody_is_told_apart_when_nothing_else_was_searched(
     reply = real.post(f"/api/listings/{listing}/research")
     assert error(reply) == (409, "no_web_search")
     assert "own site names nobody" in reply.json["error"]["message"]
+    assert "or Medici could not read it" in reply.json["error"]["message"]  # it could not here
     assert asked == []
 
 
