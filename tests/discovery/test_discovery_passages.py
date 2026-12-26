@@ -98,7 +98,7 @@ def test_the_company_must_be_in_the_passage_and_not_only_somewhere_in_the_text()
         "Mara Quill, Recruiter, Kestrel Labs.\nLarkspur Imaging",
         "Mara Quill\nRecruiter\nKestrel Labs\nLarkspur Imaging",
         "Mara Quill, Recruiter. Larkspur Imaging opened an office.",
-        "Mara Quill\nLarkspur Imaging\nRecruiter",  # reads like the company "Quill Larkspur Imaging"
+        "Mara Quill\nLarkspur Imaging\nRecruiter",  # may be "Quill Larkspur Imaging"
     ],
 )
 def test_a_company_named_in_the_next_sentence_is_not_their_employer(near):
