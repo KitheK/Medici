@@ -1,10 +1,13 @@
-"""Keep the user's own name, email, phone, city and links out of everything the tools return.
+"""Keep the user's own name, email, phone and links out of everything the tools return.
+
+Their city stays where it is already public, in a posting or in the words about a person (owner,
+2026-12-26, E18-3). It goes from what is written from their own facts.
 
 The matching is that of ``medici.profile.resume_text``, which takes the same details out of a
 pasted resume. Three kinds of text need three measures:
 
 - ``public``: a posting. The full name goes, not each part of it: "May" is a month there.
-- ``mine``: an email the user is to send. Each part of the name goes too.
+- ``mine``: an email the user is to send. Each part of the name and the city go too.
 - ``resume``: the user's own facts. Every address, number and link goes, whoever's it is.
 """
 
@@ -45,7 +48,7 @@ class Own:
         self._city = _city(self._contact.city)
 
     def identifies(self, text: str) -> bool:
-        """Whether this holds the user's full name, email, phone, city or a link."""
+        """Whether this holds the user's full name, email, phone or a link."""
         text = plain._plain(text)
         return self._identity(text) != text
 
@@ -72,7 +75,7 @@ class Own:
         text = self.public(text)
         if plain.is_name(self._contact.name):
             text = plain._without(text, plain._name_pattern([self._contact.name]))
-        return text
+        return plain._without(text, self._city) if self._city else text
 
     def resume(self, text: str) -> str:
         names = [self._contact.name] if plain.is_name(self._contact.name) else [_NO_NAME]
@@ -84,9 +87,7 @@ class Own:
     def _identity(self, text: str) -> str:
         for pattern in self._details:
             text = pattern.sub(MARK, text)
-        for pattern in filter(None, (self._name, self._city)):
-            text = plain._without(text, pattern)
-        return text
+        return plain._without(text, self._name) if self._name else text
 
 
 def _details(contact: ContactFact, links: list[str]) -> Iterator[re.Pattern[str]]:

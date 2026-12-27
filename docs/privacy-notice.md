@@ -113,8 +113,11 @@ input and output and opens no port.
 - **The app sees what the tools return:** roles and postings, at most three people for a role with their name,
   role, source, quote and unverified email guess, and new drafts. **It passes that to its own provider**, under
   that provider's terms and not those in section 3a. Medici cannot call it back, also after an opt-out.
-- **It never sees** a key, or the user's own name, email, phone, links or city: those are taken out of every result
+- **It never sees** a key, or the user's own name, email, phone or links: those are taken out of every result
   (`src/medici/tools/own.py`). A person whose quote holds one of those is left out.
+- **The user's city stays where it is already public,** in a posting or in the words about a person. Nothing
+  says that it is the user's, though an app could guess it from the roles they save. It is taken out of emails
+  and resumes, which are written from the user's own facts (owner, 2026-12-26).
 - **The same rules hold as in the app:** opt-outs are checked for each result, every address is labelled
   unverified, and there is no tool that sends or applies (`src/medici/tools/view.py`).
 - **To replace or delete, Medici asks the user** through that app. If the app cannot ask, nothing is changed. A

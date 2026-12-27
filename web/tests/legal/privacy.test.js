@@ -64,6 +64,8 @@ test("the notice says what an AI app connected through MCP sees", () => {
   assert.match(words, /sees what Medici's tools return.*names.*unverified email/s);
   assert.match(words, /passes it to its own provider/);
   assert.match(words, /never given a key/);
+  assert.match(words, /your own name, email, phone and links are taken out/);
+  assert.match(words, /Your city stays where a posting or a quote already names it, and nothing says that it is yours/);
   assert.match(words, /Nothing is connected until you set it up/);
 });
 

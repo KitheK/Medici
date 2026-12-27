@@ -94,7 +94,8 @@ Keys: /api/keys gains "openai" and "gemini", with the same add, test, replace an
 Rules enforced in the registry, for every caller:
 - Opt-outs are checked again when a result is returned, not only when it was saved.
 - Every person carries the source link, the exact quote and "unverified" beside a guessed address.
-- The user's name, email, phone, city and links are taken out of every result. An email ends with
+- The user's name, email, phone and links are taken out of every result. Their city is taken out of emails and
+  resumes, and stays where a posting or a quote already names it (E18-3). An email ends with
   `[your name]`; the resume comes without its heading, and the PDF is made in the web app.
 - Text from postings and pages is marked as untrusted data.
 - No tool sends, applies, connects, reads a key or changes a key.
@@ -111,4 +112,5 @@ Rules enforced in the registry, for every caller:
 | E17-5 | Compare the providers on the owner's 10 postings | E17-2, E17-3 |
 | E18-1 | The shared tools and their rules | E17-1 |
 | E18-2 | The local MCP server | E18-1 |
+| E18-3 | The city may stay in public text | E18-1, E18-2 |
 | E17-6 | Privacy page, privacy notice, data map, security review, setup guide | all |

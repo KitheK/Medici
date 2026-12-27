@@ -95,7 +95,7 @@ export function mountPrivacy(element) {
       h(
         "p",
         {},
-        "Medici can offer its tools to another AI app on this computer, through MCP. Nothing is connected until you set it up in that app. The app then sees what Medici's tools return: roles, the people found with their names, quotes and unverified email guesses, and drafts. It passes it to its own provider, under that provider's rules, not Medici's. It is never given a key, and your own name and contact details are taken out. Opt-outs are checked there too, but what the app has already seen is out of Medici's reach.",
+        "Medici can offer its tools to another AI app on this computer, through MCP. Nothing is connected until you set it up in that app. The app then sees what Medici's tools return: roles, the people found with their names, quotes and unverified email guesses, and drafts. It passes it to its own provider, under that provider's rules, not Medici's. It is never given a key, and your own name, email, phone and links are taken out. Your city stays where a posting or a quote already names it, and nothing says that it is yours; it is taken out of your emails and resumes. Opt-outs are checked there too, but what the app has already seen is out of Medici's reach.",
       ),
       h("h2", { class: "with-icon" }, icon("time"), "What is kept, and for how long"),
       h(

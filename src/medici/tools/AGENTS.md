@@ -17,7 +17,7 @@ One registry of what Medici can do for a role, for the web app's helpers, the te
 ## Rules for this area
 
 - Every rule is enforced here, whoever calls: 3 people, opt-outs, source and exact quote, no contact details
-  of the user.
+  of the user. Their city may stay in public text, never in an email or a resume.
 - A tool that replaces or deletes runs only with the user's yes, passed in by the caller.
 - Nothing here sends, applies, or touches a key.
 - Text from postings and pages is untrusted data, and results say so.
