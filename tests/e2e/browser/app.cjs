@@ -4,6 +4,18 @@ const { chromium } = require("playwright");
 
 const [origin, key, person, writingKey] = process.argv.slice(2);
 const seen = { problems: [], outside: [], scrolled: {}, screens: 0 };
+const jobOpen = (page) => page.locator(".jobs li .job-open, .jobs li h2 a");
+
+async function waitMainReady(page) {
+  await page.waitForFunction(() => {
+    const main = document.getElementById("main");
+    if (!main || /Loading roles|Loading this role|Counting/.test(main.innerText)) return false;
+    if (main.querySelector("h1")) return true;
+    const board = main.querySelector(".job-board");
+    if (board) return Boolean(document.querySelector(".jobs li") || main.querySelector(".detail-empty"));
+    return false;
+  });
+}
 
 async function open(browser, width, height, colorScheme = "light") {
   const page = await browser.newPage({ viewport: { width, height }, colorScheme });
@@ -79,12 +91,9 @@ async function everyScreen(browser, width, height, theme) {
   const page = await open(browser, width, height, theme);
   for (const screen of SCREENS) {
     await page.goto(`${origin}/#/${screen}`);
-    await page
-      .waitForFunction(() => {
-        const main = document.getElementById("main");
-        return main.querySelector("h1") && !/Loading|Counting/.test(main.innerText);
-      }, undefined, { timeout: 5000 })
-      .catch(() => seen.problems.push(`${screen} did not finish loading at ${width} ${theme}`));
+    await waitMainReady(page).catch(() =>
+      seen.problems.push(`${screen} did not finish loading at ${width} ${theme}`),
+    );
     const wide = await sideways(page);
     const now = await page.evaluate(() => document.documentElement.dataset.theme);
     const place = `${screen || "home"} ${width} ${theme}`;
@@ -100,7 +109,7 @@ async function scrolling(browser, width, height) {
   await page.goto(`${origin}/#/`);
   await page.locator(".jobs li").first().waitFor();
   if (width < 600) await wheel(page, `${width} list`, width / 2, height / 2);
-  await page.locator(".jobs li a").first().click();
+  await jobOpen(page).first().click();
   await page.locator(".listing-head").waitFor();
   await page.locator(".editor").waitFor({ state: "attached" });
   const box = await page.locator("#main").boundingBox();
@@ -128,7 +137,7 @@ async function keyThenResearch(browser) {
   const page = await open(browser, 1440, 900);
   await page.goto(`${origin}/#/`);
   await page.evaluate(() => (window.sameVisit = true));
-  await page.locator(".jobs li a").first().click();
+  await jobOpen(page).first().click();
   await page.getByRole("button", { name: "Find contacts" }).click();
   const refused = page.locator(".notice.problem").filter({ hasText: "Anthropic key" });
   await refused.waitFor();
@@ -143,7 +152,9 @@ async function keyThenResearch(browser) {
   await page.getByRole("button", { name: "Create key" }).click();
   await page.getByText("Key created.").waitFor();
   seen.keyLeftInPage = (await page.content()).includes(key);
-  await page.locator(".jobs li a").first().click();
+  await page.goto(`${origin}/#/`);
+  await page.locator(".jobs li").first().waitFor();
+  await jobOpen(page).first().click();
   await page.getByRole("button", { name: "Find contacts" }).click();
   await page.getByRole("heading", { name: person }).first().waitFor();
   seen.found = true;
@@ -179,6 +190,7 @@ async function writeWithAnother(browser) {
 async function roleOnAPhone(browser) {
   const page = await open(browser, 375, 760);
   await page.goto(`${origin}/#/listing/1`);
+  await page.getByRole("tab", { name: "People & proof" }).click();
   await page.getByRole("heading", { name: person }).first().waitFor();
   await page.getByRole("button", { name: "Stage: Not applied" }).click();
   const stage = await page.evaluate(() => {
@@ -205,7 +217,7 @@ async function roleOnAPhone(browser) {
 async function backOnAPhone(browser) {
   const page = await open(browser, 375, 760);
   await page.goto(`${origin}/#/`);
-  const role = page.locator(".jobs li a").nth(9);
+  const role = jobOpen(page).nth(9);
   await role.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 120));
   const [before] = await tops(page);
@@ -217,7 +229,7 @@ async function backOnAPhone(browser) {
   const [back] = await tops(page);
   await role.click();
   await page.locator(".listing-head").waitFor();
-  await page.getByRole("link", { name: "All listings" }).click();
+  await page.getByRole("link", { name: "Back to jobs" }).click();
   await page.locator(".jobs li").first().waitFor();
   const [link] = await tops(page);
   seen.phone = { before, onRole, back, link };
@@ -230,12 +242,12 @@ async function frame(browser) {
   await page.goto(`${origin}/#/saved`);
   await page.getByRole("heading", { name: "Saved people" }).waitFor();
   await page.evaluate(() => (location.hash = "#/nowhere"));
-  await page.locator(".spotlight-card").first().waitFor();
+  await page.locator(".jobs li").first().waitFor();
   const wrong = await page.evaluate(() => location.hash);
   await page.goBack();
   const back = await page.evaluate(() => location.hash);
   await page.goto(`${origin}/#/`);
-  await page.locator(".spotlight-card .bookmark-btn").first().click();
+  await page.locator(".jobs li .bookmark-btn").first().click();
   const tracked = await page.locator("#applications-link").innerText();
   await page.goto(`${origin}/#/profile/preferences`);
   const theme = page.getByLabel("Theme", { exact: true });
@@ -254,12 +266,14 @@ async function frame(browser) {
   await page.goto(`${origin}/#/`);
   await page.locator(".jobs li").first().waitFor();
   const small = await page.evaluate(() =>
-    [...document.querySelectorAll(".top a, .top button, .rail button, .rail summary, .rail select, .job")]
+    [...document.querySelectorAll(
+      ".nav-rail a, .nav-rail button, .rail button, .rail summary, .rail select, .job-open, .job .bookmark-btn",
+    )]
       .filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 40)
       .map((el) => `${el.tagName}.${el.className} ${el.textContent.trim()}`),
   );
   const thin = await page.evaluate(() =>
-    [...document.querySelectorAll(".rail a")]
+    [...document.querySelectorAll(".job-open")]
       .filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 24)
       .map((el) => el.textContent.trim()),
   );
@@ -271,7 +285,7 @@ async function frame(browser) {
 async function darkHover(browser) {
   const page = await open(browser, 1440, 900, "dark");
   await page.goto(`${origin}/#/`);
-  const card = page.locator(".spotlight-card").first();
+  const card = page.locator(".jobs li.job").first();
   await card.waitFor();
   const edge = () => card.evaluate((el) => getComputedStyle(el).borderTopColor);
   await page.mouse.move(2, 2);
@@ -324,7 +338,7 @@ async function oldLink(browser) {
   const page = await open(browser, 1440, 900);
   await page.goto(`${origin}/#/facts`);
   await page.getByRole("heading", { name: "Ready for" }).waitFor();
-  const tab = () => page.locator('.top nav [aria-current="page"]').innerText();
+  const tab = () => page.locator('.nav-rail nav [aria-current="page"]').innerText();
   seen.oldLink = { title: await page.title(), tab: await tab(), at: new URL(page.url()).hash };
   await page.goto(`${origin}/#/profile/skills`);
   await page.getByRole("heading", { name: "Skills", exact: true }).waitFor();

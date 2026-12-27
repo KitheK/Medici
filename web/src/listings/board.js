@@ -17,6 +17,8 @@ export function mountJobBoard(
   let listingScreen = null;
   let chosen = null;
   let listings = [];
+  let feedScroll = 0;
+  let pageScroll = 0;
   const phone = onPhone();
   const detail = h("section", { class: "job-detail", "aria-label": "Role details" });
   const feedMount = h("div", { class: "feed-inner" });
@@ -54,22 +56,31 @@ export function mountJobBoard(
     });
   }
 
-  function pick(id, { updateHash = true } = {}) {
+  function pick(id, { updateHash = true, replaceHash = false } = {}) {
     chosen = id;
     rail.select(id);
     if (phone.matches) {
+      if (id) {
+        feedScroll = feed.scrollTop;
+        pageScroll = window.scrollY;
+      }
       split.classList.toggle("shows-detail", Boolean(id));
       if (!id) {
         listingScreen?.destroy();
         listingScreen = null;
         detail.replaceChildren();
+        window.scrollTo(0, pageScroll);
+        feed.scrollTop = feedScroll;
         return;
       }
     }
     openDetail(id);
     if (updateHash) {
       const want = id ? `#/listing/${id}` : "#/";
-      if (location.hash !== want) history.replaceState(null, "", want);
+      if (location.hash !== want) {
+        if (replaceHash) history.replaceState(null, "", want);
+        else location.hash = want;
+      }
     }
   }
 
@@ -91,7 +102,10 @@ export function mountJobBoard(
       warmFit(list);
       if (chosen === null && !phone.matches && list.length > 0) {
         const fromHash = LISTING.exec(location.hash)?.[1];
-        pick(fromHash ? Number(fromHash) : list[0].id, { updateHash: !fromHash });
+        pick(fromHash ? Number(fromHash) : list[0].id, {
+          updateHash: !fromHash,
+          replaceHash: true,
+        });
       }
     },
     onPick(id) {
@@ -142,7 +156,7 @@ export function mountJobBoard(
     redraw: () => rail.redraw(),
     preferencesSaved: (preferences) => rail.preferencesSaved(preferences),
     show(id) {
-      if (id === chosen) return;
+      if (id === chosen && id !== null) return;
       if (id) pick(id, { updateHash: false });
       else if (!phone.matches && listings[0]) pick(listings[0].id, { updateHash: false });
       else pick(null, { updateHash: false });

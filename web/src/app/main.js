@@ -141,8 +141,11 @@ function open() {
     history.replaceState(null, "", shown || "#/");
     return;
   }
-  screen?.destroy();
-  screen = null;
+  const stayOnBoard = isJobRoute(hash) && isJobRoute(shown ?? "#/");
+  if (!stayOnBoard) {
+    screen?.destroy();
+    screen = null;
+  }
   const first = shown === null;
   shown = hash;
 

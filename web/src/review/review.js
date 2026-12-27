@@ -595,7 +595,7 @@ export function mountListing(
         ? h(
             "p",
             { class: "back board-back" },
-            h("a", { href: "#/", class: "quiet small with-icon" }, icon("back"), "Back to jobs"),
+            h("a", { href: "#/", class: "quiet small with-icon board-back-link" }, icon("back"), "Back to jobs"),
           )
         : back;
     element.replaceChildren(
@@ -607,7 +607,7 @@ export function mountListing(
         { class: "role-layout-shell" },
         h("div", { class: `lanes role-layout layout-${layout}` }, overviewPart, peoplePart, draftsPart),
       ),
-      layout === "board" ? null : bar.el,
+      bar.el,
       legalFooter(),
     );
     element.classList.toggle("detail-board", layout === "board");

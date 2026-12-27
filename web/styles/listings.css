@@ -66,14 +66,13 @@
 .job-main .company {
   font-weight: 600;
 }
-.job:hover {
-  border-color: var(--control);
-  box-shadow: var(--shadow);
-}
 .job.is-selected {
   border-color: color-mix(in oklab, var(--accent) 55%, var(--line));
   background: color-mix(in oklab, var(--accent-soft) 70%, var(--surface));
   box-shadow: 0 4px 18px color-mix(in oklab, var(--accent) 14%, transparent);
+}
+.job:hover {
+  border-color: var(--accent);
 }
 .job-open {
   all: unset;
