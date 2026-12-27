@@ -3208,6 +3208,44 @@
       "status": "done",
       "passes": true,
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
+    },
+    {
+      "id": "E18-3",
+      "title": "Connected apps may see the user's city in public postings and quotes",
+      "epic": "E18",
+      "depends_on": [
+        "E18-1",
+        "E18-2",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:S",
+        "stream:mcp"
+      ],
+      "files_allowed": [
+        "src/medici/tools/**",
+        "tests/tools_shared/**",
+        "docs/**",
+        "web/src/legal/**",
+        "web/tests/legal/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/tools_shared -q",
+        "$ npm test --prefix web",
+        "The user's city stays as written in a posting, its places and link, and a person's name, role, quote and link, and nobody is left out because of it (tested, privacy)",
+        "The user's city is still taken out of every email and resume the tools return, and no result, question or error says that it is the user's (tested, privacy)",
+        "The user's name, email, phone and links are still in no result (tested, privacy)",
+        "The privacy page and notice say so"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Owner, 2026-12-26: allow the city where it is already public. This replaces the word \"city\" in E18-1's acceptance for postings and quotes only."
     }
   ]
 }
