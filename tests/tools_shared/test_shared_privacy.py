@@ -342,7 +342,12 @@ def test_a_quote_that_holds_the_users_details_is_not_changed_but_left_out(bench)
 def test_a_public_city_is_shown_as_written_and_never_called_the_users(bench):
     bench.save_facts()
     role_id = bench.role(
-        someone("Dov Harkness", label="team", role_text="Engineer, Sampleton"),
+        someone(
+            "Dov Sampleton",
+            label="team",
+            role_text="Engineer, Sampleton",
+            source_url="https://people.example.test/sampleton/dov",
+        ),
         title="Intern, Sampleton",
         locations=("Sampleton, ON",),
         description="Work in Sampleton.",
@@ -357,7 +362,10 @@ def test_a_public_city_is_shown_as_written_and_never_called_the_users(bench):
         "places": ["Sampleton, ON"],
         "posting": "Work in Sampleton.",
     }
-    assert found["people"][0]["untrusted"]["role"] == "Engineer, Sampleton"
+    (card,) = found["people"]
+    assert card["untrusted"]["role"] == "Engineer, Sampleton"
+    assert card["untrusted"]["name"] == "Dov Sampleton"
+    assert card["source_url"] == "https://people.example.test/sampleton/dov"
     assert "[removed]" not in told(found)
     listed = bench.run("list_roles", search="sampleton")
     assert listed["roles"][0]["untrusted"]["places"] == ["Sampleton, ON"]
