@@ -41,6 +41,6 @@ store (E2-5) · optout (E3-4) · network (E6-x) · logging (E3-3) · batch (E9-x
 | People search | `src/medici/discovery`, `src/medici/research` | E11-1, E11-2 | Claude Code |
 | Drafts | `src/medici/drafts`, `src/medici/resume/edit`, `web/src/editor` | E12-1 to E12-3 | Claude Code |
 | Shared tools and local MCP server | `src/medici/tools`, `src/medici/mcp` | E18-1 to E18-3 | Claude Code |
-| Compare the AI services | `src/medici/compare` | E17-5 | Claude Code |
+| Compare the AI services | `src/medici/compare` | E17-5, E17-7 | Claude Code |
 | Batch and agent | `src/medici/batch`, `src/medici/agent` | E9-1 to E9-3 | Claude Code |
 | Decisions, data map, legal | `docs/` | E0-1, E0-2, E1-1, E1-2, E8-3 | You |

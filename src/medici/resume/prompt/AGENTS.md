@@ -17,6 +17,7 @@ System prompt and call that tailor wording of the user's facts to one posting.
 - An injected posting must leave the output unchanged (tested).
 - The prompt lists the facts that share most words with the posting (`fits_best`). It holds only
   the user's own facts and the shared words, never a skill the user lacks. It changes no check.
+- Two tries. The second prompt says what was wrong with the first, as untrusted data.
 - 10 sample fact sets pass.
 
 ## Neighbours

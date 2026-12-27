@@ -13,6 +13,7 @@ Write a short first draft the user edits.
 ## Rules for this area
 
 - Never sends. Only the user's own facts.
+- Two tries, and a third only when a stock phrase is all that is left to put right.
 
 ## Tests
 

@@ -114,3 +114,4 @@ Rules enforced in the registry, for every caller:
 | E18-2 | The local MCP server | E18-1 |
 | E18-3 | The city may stay in public text | E18-1, E18-2 |
 | E17-6 | Privacy page, privacy notice, data map, security review, setup guide | all |
+| E17-7 | Retries that say what was wrong; the comparison says why and keeps its results | E17-4, E17-5 |

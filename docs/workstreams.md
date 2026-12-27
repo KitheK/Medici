@@ -46,7 +46,7 @@ The human gates E0-1, E1-1 and E1-2 stay open. Tests use invented data only.
 | K. Web app | E7-1, E7-2, E12-3 | `api`, `web` | Now, against the interfaces below |
 | D. Privacy | E12-4, E3-3 | `optout`, `logging`, `tests/privacy` | After E10-1 and E3-2 merge |
 | F. Join | E11-2, E2-8 | `research`, `cli` | After A, B, G and I merge |
-| M. AI providers | E17-1 to E17-6 | `model`, `settings`, `discovery`, `compare`, and their use in `api`, `web` | Now (`docs/providers-plan.md`) |
+| M. AI providers | E17-1 to E17-7 | `model`, `settings`, `discovery`, `compare`, and their use in `api`, `web` | Now (`docs/providers-plan.md`) |
 | N. Local MCP server | E18-1, E18-2 | `tools`, `mcp` | After E17-1 |
 | L. Frontend polish | E16-1, E16-2, E16-3 | `web`, and the parts of `api` and `profile` they need | Now, one after the other |
 
