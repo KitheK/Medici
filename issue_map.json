@@ -3243,7 +3243,7 @@
         "The user's name, email, phone and links are still in no result (tested, privacy)",
         "The privacy page and notice say so"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Owner, 2026-12-26: allow the city where it is already public. This replaces the word \"city\" in E18-1's acceptance for postings and quotes only."
     }

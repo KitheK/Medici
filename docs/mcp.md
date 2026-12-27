@@ -5,8 +5,8 @@ draft emails, make resumes and record opt-outs. The app starts Medici itself and
 is opened, and nobody outside your computer can reach it.
 
 **Know this first.** The app sees what the tools return, including the names, quotes and unverified email guesses of
-people Medici found. It passes that to its own AI provider. It is never given a key, or your own name and contact
-details. Connect only an app you trust.
+people Medici found. It passes that to its own AI provider. It is never given a key, or your own name, email,
+phone or links. Your city stays where a posting or a quote already names it. Connect only an app you trust.
 
 ## Before you start (Windows)
 

@@ -175,13 +175,13 @@ def test_without_the_opt_out_key_no_person_is_shown_at_all(bench):
 
 # --- the user's own details ----------------------------------------------------------------------
 
-MINE = f"{NAME} {ME.email} {ME.phone} {' '.join(ME.links)} Sampleton https://my-demo.example.test"
+MINE = f"{NAME} {ME.email} {ME.phone} {' '.join(ME.links)} https://my-demo.example.test"
+MY_CITY = "Sampleton"  # may be shown where it is already public (E18-3)
 SECRETS = (
     "wren",
     "talbot",
     "416",
     "0143",
-    "sampleton",
     "my-demo",
     "Cheers from",
 )
@@ -189,6 +189,7 @@ SECRETS = (
 
 def _everywhere() -> UserFacts:
     """The user's details in every field of the profile that takes text."""
+    MINE = f"{globals()['MINE']} {MY_CITY}"
     return UserFacts(
         contact=ME,
         employers=(
@@ -224,12 +225,13 @@ def test_the_users_details_are_in_no_result_question_error_or_log(bench, caplog,
     )
     bench.save_draft(role_id, "email", {"subject": MINE, "body": MINE, "person_id": 1})
     bench.save_draft(role_id, "resume", {"skills": [MINE]})
-    bench.model.email = {"subject": f"The Intern role {MINE}", "message": f"{GOOD} {MINE}"}
+    written = f"{MINE} {MY_CITY}"
+    bench.model.email = {"subject": f"The Intern role {written}", "message": f"{GOOD} {written}"}
     # The checks of a draft would refuse most of this. Here the tools are on their own.
     monkeypatch.setattr("medici.drafts.email.check_draft", lambda *_a, **_k: [])
     monkeypatch.setattr("medici.tools.drafts.generate_resume", _facts_as_resume)
     to = {"role_id": role_id, "person_id": bench.people(role_id)[0].id}
-    who = {"name": f"Pat {NAME}", "company": MINE[:150], "email": ME.email}
+    who = {"name": f"Pat {NAME}", "company": MINE.rsplit(" ", 1)[0], "email": ME.email}
     found = [
         bench.run("list_roles", search="wren"),
         bench.run("open_role", role_id=role_id),
@@ -247,6 +249,9 @@ def test_the_users_details_are_in_no_result_question_error_or_log(bench, caplog,
     for n, result in enumerate(found):
         assert _leaks(told(result)) == [], n
         assert _leaks(repr(result)) == [], n
+    # What is written from the user's own facts never says where they live.
+    for n in (6, 8):
+        assert MY_CITY.casefold() not in told(found[n]).casefold(), n
     assert found[6]["email"]["body"].endswith("Thanks,\n[your name]")
     assert "Loominary" in found[8]["text"] and "Python" in found[8]["text"]
 
@@ -290,14 +295,21 @@ def _facts_as_resume(facts, _client, _posting):
         "github.com/wq-talbot",
         "http://www.github.com/WQ-Talbot/",
         "https://wrentalbot.example.test/work/cv.pdf",
-        "Sampleton",
-        "SAMPLETON,  ON",
     ],
 )
 def test_each_way_to_write_a_detail_is_found_in_a_posting(written):
     shown = Own(MY_FACTS).public(f"Join us: {written} is here")
     assert shown.startswith("Join us: ") and shown.endswith(" is here") and "[removed]" in shown
     assert _leaks(shown) == [] and "wq" not in shown.casefold()
+
+
+@pytest.mark.parametrize("written", ["Sampleton", "SAMPLETON,  ON", "Samp\u200bleton"])
+def test_the_city_is_kept_in_public_text_and_taken_out_of_the_users_own(written):
+    own, text = Own(MY_FACTS), f"Join us: {written} is here"
+    assert "[removed]" not in own.public(text) and not own.identifies(text)
+    for clean in (own.mine, own.resume):
+        assert _leaks(clean(text)) == [] and "leton" not in clean(text).casefold()
+        assert "[removed]" in clean(text)
 
 
 def test_a_posting_keeps_what_is_not_the_users():
@@ -316,22 +328,53 @@ def test_a_quote_that_holds_the_users_details_is_not_changed_but_left_out(bench)
     quoted = someone(excerpt=f"Marisol Quenby, Recruiter, hired {NAME}")
     role_id = bench.brightloom(
         quoted,
+        # The user's city is public here, and the same first name is no detail of the user.
         someone("Dov Harkness", label="team", excerpt="Dov Harkness, Engineer, Sampleton"),
-        # The same first name as the user is no detail of the user.
         someone("Wren Oakhaven", label="team", excerpt="Wren Oakhaven, Engineer"),
     )
     found = bench.run("open_role", role_id=role_id)
-    (card,) = found["people"]
-    assert card["untrusted"]["quote"] == "Wren Oakhaven, Engineer"
-    assert found["people_note"].startswith("2 not shown here")
+    quotes = [card["untrusted"]["quote"] for card in found["people"]]
+    assert quotes == ["Dov Harkness, Engineer, Sampleton", "Wren Oakhaven, Engineer"]
+    assert found["people_note"].startswith("1 not shown here")
     assert len(bench.people(role_id)) == 3
 
 
-def test_a_link_that_holds_the_users_city_is_left_out(bench):
+def test_a_public_city_is_shown_as_written_and_never_called_the_users(bench):
+    bench.save_facts()
+    role_id = bench.role(
+        someone("Dov Harkness", label="team", role_text="Engineer, Sampleton"),
+        title="Intern, Sampleton",
+        locations=("Sampleton, ON",),
+        description="Work in Sampleton.",
+        url="https://jobs.example.test/sampleton/7",
+    )
+    found = bench.run("open_role", role_id=role_id)
+    role = found["role"]
+    assert role["url"] == "https://jobs.example.test/sampleton/7"
+    assert role["untrusted"] == {
+        "company": role["untrusted"]["company"],
+        "title": "Intern, Sampleton",
+        "places": ["Sampleton, ON"],
+        "posting": "Work in Sampleton.",
+    }
+    assert found["people"][0]["untrusted"]["role"] == "Engineer, Sampleton"
+    assert "[removed]" not in told(found)
+    listed = bench.run("list_roles", search="sampleton")
+    assert listed["roles"][0]["untrusted"]["places"] == ["Sampleton, ON"]
+    # The same answer for someone who lives elsewhere: nothing gives the user's city away.
+    bench.save_facts(replace(MY_FACTS, contact=replace(ME, city="Elsewhere, ON")))
+    assert bench.run("open_role", role_id=role_id) == found
+
+
+def test_a_link_with_the_users_city_is_kept(bench):
     bench.save_facts(replace(MY_FACTS, contact=replace(ME, city="New Sampleton, ON")))
     bench.role(url="https://jobs.example.test/New-Sampleton/7")
     bench.role(url="https://jobs.example.test/new%20sampleton/8")
-    assert [role["url"] for role in bench.run("list_roles")["roles"]] == [None, None]
+    urls = {role["url"] for role in bench.run("list_roles")["roles"]}
+    assert urls == {
+        "https://jobs.example.test/New-Sampleton/7",
+        "https://jobs.example.test/new%20sampleton/8",
+    }
 
 
 def test_a_quote_that_could_close_its_block_is_left_out_with_its_person(bench):
