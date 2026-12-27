@@ -39,7 +39,7 @@ const EMPTY = {
   },
 };
 
-const OPEN_ROLES = () => h("a", { href: "#/", class: "quiet small with-icon" }, icon("roles"), "Roles");
+const OPEN_ROLES = () => h("a", { href: "#/", class: "quiet small with-icon" }, icon("roles"), "Jobs");
 
 function untrack(id, marks) {
   if (marks.has("saved", id)) marks.toggle("saved", id);
@@ -246,7 +246,7 @@ export function mountApplications(element, { api, marks = createMarks(), onChang
           "div",
           {},
           h("p", { class: "eyebrow with-icon" }, icon("board"), "Tracker"),
-          h("h1", { tabindex: "-1" }, "Your applications"),
+          h("h1", { tabindex: "-1" }, "Application tracker"),
           summary,
         ),
       ),

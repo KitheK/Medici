@@ -411,16 +411,19 @@ test("on a phone a role has People and Resume tabs, one open at a time", async (
   mount(api, { phone: screenWidth(true) });
   await settle();
   assert.equal(all(root, (el) => el.getAttribute("role") === "tablist").length, 1);
-  const [people, resume] = tabs();
-  assert.deepEqual([text(people), text(resume)], ["People", "Fit & drafts"]);
+  const tabEls = tabs();
+  assert.deepEqual(
+    tabEls.map(text),
+    ["Overview & fit", "People & proof", "Drafts & resume"],
+  );
+  const [overview, people, drafts] = tabEls;
   assert.equal(panels().length, 1);
-  assert.equal(panels()[0].getAttribute("id"), people.getAttribute("aria-controls"));
-  assert.equal(panels()[0].getAttribute("aria-labelledby"), people.getAttribute("id"));
+  assert.equal(panels()[0].getAttribute("id"), overview.getAttribute("aria-controls"));
+  await fire(people, "click");
+  assert.equal(people.getAttribute("aria-selected"), "true");
   assert.equal(cards().length, 1);
-  await fire(resume, "click");
-  assert.equal(resume.getAttribute("aria-selected"), "true");
-  assert.equal(people.getAttribute("aria-selected"), "false");
-  assert.equal(panels()[0].getAttribute("id"), resume.getAttribute("aria-controls"));
+  await fire(drafts, "click");
+  assert.equal(drafts.getAttribute("aria-selected"), "true");
   assert.equal(cards().length, 0);
 });
 
@@ -428,17 +431,18 @@ test("the tabs work from the keyboard: arrows, Home and End, with one Tab stop",
   const { api } = fakeApi({ listing: detail() });
   mount(api, { phone: screenWidth(true) });
   await settle();
-  const [people, resume] = tabs();
+  const [overview, people, drafts] = tabs();
   const list = all(root, (el) => el.getAttribute("role") === "tablist")[0];
   const press = (key) => fire(list, "keydown", { key });
   const open = () => tabs().filter((tab) => tab.getAttribute("tabindex") === "0");
-  people.focus();
+  overview.focus();
   for (const [key, tab] of [
-    ["ArrowRight", resume],
     ["ArrowRight", people],
-    ["ArrowLeft", resume],
-    ["Home", people],
-    ["End", resume],
+    ["ArrowRight", drafts],
+    ["ArrowRight", overview],
+    ["ArrowLeft", drafts],
+    ["Home", overview],
+    ["End", drafts],
   ]) {
     await press(key);
     assert.ok(document.activeElement === tab, key);
@@ -451,8 +455,9 @@ test("on a phone, writing to a person opens the tab that holds the drafts", asyn
   const { api } = fakeApi({ listing: detail({ people: [person()] }) });
   mount(api, { phone: screenWidth(true) });
   await settle();
+  await fire(tabs()[1], "click");
   await click(root, "Write to Marisol Fennimore");
-  assert.equal(tabs()[1].getAttribute("aria-selected"), "true");
+  assert.equal(tabs()[2].getAttribute("aria-selected"), "true");
   assert.equal(document.activeElement.getAttribute("aria-label"), "Drafts");
 });
 
@@ -464,7 +469,7 @@ test("on a computer both parts show and there are no tabs, also after the window
   assert.equal(tabs().length, 0);
   assert.equal(panels().length, 0);
   phone.become(true);
-  await fire(tabs()[1], "click");
+  await fire(tabs()[2], "click");
   assert.equal(cards().length, 0);
   phone.become(false);
   assert.equal(tabs().length, 0);

@@ -334,7 +334,7 @@ function roleTabs(parts, id, phone) {
   return { el, open, destroy: () => phone?.removeEventListener("change", draw) };
 }
 
-const DRAFTS_TAB = 1; // the second of the two parts given to roleTabs (fit, drafts, description)
+const DRAFTS_TAB = 2; // Drafts & resume
 
 export function mountListing(
   element,
@@ -350,6 +350,7 @@ export function mountListing(
     onPeople,
     loadProfile = async () => null,
     phone = onePhoneColumn(),
+    layout = "page",
   },
 ) {
   let alive = true;
@@ -564,8 +565,8 @@ export function mountListing(
         h(
           "div",
           { class: "section-titles" },
-          h("p", { class: "eyebrow with-icon" }, icon("people"), "Step 1"),
-          h("h2", { class: "with-icon" }, icon("recruiter"), "People to contact"),
+          h("p", { class: "eyebrow with-icon" }, icon("people"), "Insider connections"),
+          h("h2", { class: "with-icon" }, icon("recruiter"), "People & proof"),
           peopleIntro,
         ),
         find,
@@ -575,27 +576,41 @@ export function mountListing(
       map,
     );
     drawPeopleIntro();
-    const resumePart = h(
-      "div",
-      { class: "lane" },
+    const overviewPart = h(
+      "section",
+      { class: "lane lane-fit", "aria-label": "Overview and fit" },
       fit.problem ? fitProblem(fit.problem) : fitPanel(fit, { profile, listing }),
-      drafts,
       descriptionPanel(listing),
     );
+    const draftsPart = h("section", { class: "lane lane-drafts", "aria-label": "Drafts and resume" }, drafts);
     const parts = [
-      ["People", "people", peoplePart],
-      ["Fit & drafts", "draft", resumePart],
+      ["Overview & fit", "match", overviewPart],
+      ["People & proof", "people", peoplePart],
+      ["Drafts & resume", "draft", draftsPart],
     ];
     tabs = roleTabs(parts, id, phone);
     bar = stageBar(listing, marks, onMark, savers);
+    const backControl =
+      layout === "board"
+        ? h(
+            "p",
+            { class: "back board-back" },
+            h("a", { href: "#/", class: "quiet small with-icon" }, icon("back"), "Back to jobs"),
+          )
+        : back;
     element.replaceChildren(
-      back,
+      backControl,
       head,
       tabs.el,
-      h("div", { class: "role-layout-shell" }, h("div", { class: "lanes role-layout" }, peoplePart, resumePart)),
-      bar.el,
+      h(
+        "div",
+        { class: "role-layout-shell" },
+        h("div", { class: `lanes role-layout layout-${layout}` }, overviewPart, peoplePart, draftsPart),
+      ),
+      layout === "board" ? null : bar.el,
       legalFooter(),
     );
+    element.classList.toggle("detail-board", layout === "board");
     drawPeople();
     await openEditor(people[0]?.id ?? null);
     if (data.researching) await follow();

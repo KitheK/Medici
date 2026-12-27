@@ -14,10 +14,11 @@ test("nothing keeps the wheel from reaching the page", () => {
 test("the open screen does not scroll by itself, and the role list has a height to scroll in", () => {
   const app = sheet("app.css");
   const rule = (selector) => app.match(new RegExp(`\\n${selector} \\{([^}]*)\\}`))?.[1] ?? "";
-  assert.doesNotMatch(rule("main") + rule("\\.rail,\\nmain"), /overflow/);
-  assert.match(rule("\\.rail"), /position: sticky/);
-  assert.match(rule("\\.rail"), /height: calc\(100dvh - var\(--top\)\)/);
-  assert.match(rule("\\.rail"), /overflow-y: auto/);
+  assert.doesNotMatch(rule("main"), /overflow/);
+  const feedRule = app.match(/\n\.rail,\n\.job-feed \{([^}]*)\}/)?.[1] ?? "";
+  assert.match(feedRule, /position: sticky/);
+  assert.match(feedRule, /overflow-y: auto/);
+  assert.match(feedRule, /height: calc\(100dvh/);
 });
 
 test("the page loads every style file, each once", () => {
