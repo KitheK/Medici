@@ -1,6 +1,6 @@
 # Compare providers
 
-Issues: E17-5. Read the issue's `acceptance` list in `issue_map.json` and `docs/providers-plan.md`.
+Issues: E17-5, E17-7. Read the issue's `acceptance` list in `issue_map.json` and `docs/providers-plan.md`.
 
 ## Purpose
 
