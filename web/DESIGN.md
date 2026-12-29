@@ -22,8 +22,8 @@ unverified, no third-party fetches) override anything here.
 - The five places are a bar along the bottom, always in reach. Paste a job and the theme are at the top.
 - The list and the open role are never both shown. An open role hides the search. Going back returns to the same place in
   the list.
-- The places, the three views, the filters, refresh, the theme, Save on a card and the parts of a role show **only their
-  icon**. Wrap such a word in `word()` from `src/app/dom.js`: phone.css takes it off the screen and a screen reader still
+- The places, the three views, the filters, refresh, the theme, Save and the parts of a role show **only their icon**, and
+  a count where there is one. Wrap such a word in `word()` from `src/app/dom.js`: phone.css takes it off the screen and a screen reader still
   reads it. Never leave the word out, and never use `display: none` on it.
 - What is pressed is at least 44px high, set in px: a `rem` is 14px here.
 
@@ -44,7 +44,7 @@ Tokens are in `styles/app.css` under `[data-theme="light"]` and `[data-theme="da
 | Take care | `--warn` (vermilion) | `tone-warn`, `.tag.warn` | Little overlap, low confidence, unverified, last 3 days |
 
 - Primary buttons, links, rings and what is selected are blue (`--ink` and `--accent`, the same colour today).
-- Every pair of text and background has a contrast of at least 4.5 to 1, in both themes (`tests/app/styles.test.js`).
+- Every pair of text and background has a contrast of at least 4.5 to 1, in both themes (`web/tests/app/styles.test.js`).
 - Don't add a fourth signal colour. Don't use colour alone: every signal also has a word.
 
 ## Numbers

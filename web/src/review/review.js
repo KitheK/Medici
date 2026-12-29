@@ -48,7 +48,7 @@ function saveToggle(listing, marks, onMark, savers, where) {
   const draw = () => {
     const on = marks.has("saved", listing.id);
     control.classList.toggle("is-on", on);
-    control.replaceChildren(icon("saved", { filled: on }), on ? "Saved" : "Save");
+    control.replaceChildren(icon("saved", { filled: on }), word(on ? "Saved" : "Save"));
     control.setAttribute("aria-pressed", on ? "true" : "false");
     control.setAttribute("aria-label", on ? `Saved — ${listing.title}` : `Save ${listing.title}`);
   };

@@ -268,7 +268,7 @@ async function phoneLayout(browser) {
     // A word may be there for a screen reader, but it must take no room.
     const words = () =>
       page.evaluate(() =>
-        [...document.querySelectorAll(".nav-rail nav .word, #theme .word, #nav-paste .word, .feed-tabs .word, .role-tab .word")]
+        [...document.querySelectorAll(".nav-rail nav .word, #theme .word, #nav-paste .word, .feed-tabs .word, .role-tab .word, .bookmark-btn .word")]
           .filter((el) => el.checkVisibility() && el.getBoundingClientRect().width > 1)
           .map((el) => el.textContent),
       );
@@ -291,6 +291,7 @@ async function phoneLayout(browser) {
     for (const name of [/^Jobs/, /^Tracker/, "Saved people", "Profile", "Privacy"]) {
       named.push(await page.getByRole("link", { name }).first().isVisible());
     }
+    const listWide = await sideways(page);
     const search = page.locator(".board-toolbar");
     const above = await search.isVisible();
     await jobOpen(page).first().click();
@@ -304,7 +305,14 @@ async function phoneLayout(browser) {
       named: named.every(Boolean),
       search: [above, await search.isVisible()],
       overlapping,
-      wide: await sideways(page),
+      wide: [listWide, await sideways(page)],
+      // Room in the role's header that nothing uses, in pixels: a stacked block was once measured as if it wrapped.
+      save: Math.round((await page.locator(".listing-head .bookmark-btn").boundingBox()).width),
+      empty: await page.locator(".listing-head .tally").evaluate((el) => {
+        const boxes = [...el.children].map((child) => child.getBoundingClientRect());
+        const used = Math.max(...boxes.map((box) => box.bottom)) - Math.min(...boxes.map((box) => box.top));
+        return Math.round(el.getBoundingClientRect().height - used);
+      }),
     };
     await page.close();
   }

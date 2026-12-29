@@ -10,6 +10,7 @@ The look of the whole app, in one file for each part so that parallel work does 
 
 - `app.css`: colours, the frame, controls and everything shared. Loaded first.
 - `listings.css`, `logos.css`, `review.css`, `profile.css`, `settings.css`, `import.css`: one part each.
+- `phone.css`: everything that is different at 56rem and narrower. Loaded last.
 
 ## Rules for this area
 

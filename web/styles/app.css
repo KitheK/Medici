@@ -378,6 +378,7 @@ main {
 @container detail (max-width: 50rem) {
   .job-detail .head-slot .listing-head {
     flex-direction: column;
+    flex-wrap: nowrap; /* Allowed to wrap, a column leaves empty room around the counts. */
     align-items: stretch;
   }
   .job-detail .tally {
