@@ -1,8 +1,9 @@
 """``python -m medici.compare PATH``: the same postings through every AI provider with a key.
 
-PATH is your own ``run_test.py``, or a JSON list of ``{"company", "title"}``. Keys come from the
-Keys page of the app or from the terminal; this command never asks for one. It shows counts, and
-writes them with one private page of names to a folder outside any repository.
+PATH is a JSON list of ``{"company", "title"}``. Keys come from the Keys page of the app or from the
+terminal; this command never asks for one. It shows counts, and writes them with one private page of
+names to a folder outside any repository. Both files are saved after each posting and each piece of
+writing, marked unfinished until the end, so a run that is stopped keeps what it paid for.
 """
 
 from __future__ import annotations
@@ -15,10 +16,11 @@ from contextlib import closing
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from medici.batch.budget import Budget, budget_for
 from medici.batch.command import DATABASE_ENV, DEFAULT_DATABASE, allow_any_text
 from medici.compare import rehearsal
 from medici.compare.postings import NoPostings, read_postings
-from medici.compare.report import counts, private_page
+from medici.compare.report import UNFINISHED, counts, private_page
 from medici.compare.run import Result, measure
 from medici.contacts import Contact
 from medici.logging.safe import install
@@ -45,7 +47,9 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m medici.compare",
         description="Run the same postings through each AI provider and compare the counts.",
     )
-    parser.add_argument("postings", type=Path, help="your run_test.py, or a JSON list of postings")
+    parser.add_argument(
+        "postings", type=Path, help='a JSON file: [{"company": "...", "title": "..."}]'
+    )
     parser.add_argument(
         "--budget",
         type=_dollars,
@@ -153,6 +157,54 @@ def main(argv: Sequence[str] | None = None) -> int:
     return _compare(args, postings, providers, share, check)
 
 
+class _Files:
+    """The counts and the private page, as far as the run has come."""
+
+    def __init__(self, args: argparse.Namespace, postings: Sequence[Posting], names: bool) -> None:
+        self._folder: Path = args.out
+        self._title = "REHEARSAL: made-up answers.\n" if args.rehearse else ""
+        self._postings = postings
+        self._names = names  # False when the opt-out list could not be read
+        self._told = False
+        self.counts, self.page = self._folder / COUNTS, self._folder / PRIVATE
+
+    def table(
+        self, results: Sequence[Result], budgets: dict[str, Budget], *, finished: bool
+    ) -> str:
+        mark = "" if finished else f"UNFINISHED: {UNFINISHED}\n"
+        spent = {name: budget.spent for name, budget in budgets.items()}
+        return f"{self._title}{mark}{counts(results, spent)}"
+
+    def save(
+        self, results: Sequence[Result], budgets: dict[str, Budget], *, finished: bool = False
+    ) -> bool:
+        """Whether both were saved. A failure does not end the run: it is paid for."""
+        table = self.table(results, budgets, finished=finished)
+        try:
+            self._folder.mkdir(parents=True, exist_ok=True)
+            _replace(self.counts, table)
+            if self._names:
+                _replace(self.page, private_page(self._postings, results, finished=finished))
+            else:
+                self.page.unlink(missing_ok=True)
+        except OSError:
+            if not self._told:
+                print(f"The files in {self._folder} could not be saved. Is one of them open?")
+            self._told = True
+            return False
+        return True
+
+
+def _replace(path: Path, text: str) -> None:
+    """Write beside the file and then swap, so that being stopped leaves the old one or the new."""
+    part = path.with_name(f"{path.name}.part")
+    try:
+        part.write_text(text, encoding="utf-8")
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 def _compare(
     args: argparse.Namespace,
     postings: Sequence[Posting],
@@ -160,24 +212,32 @@ def _compare(
     share: Decimal,
     check: Callable[[Contact, Posting], bool] | None,
 ) -> int:
-    from medici.batch.budget import budget_for
-
     results: list[Result] = []
-    spent = {}
-    for provider in providers:
-        budget = budget_for(share, writing=provider.name, search=provider.name)
-        if args.rehearse:
-            client, make_search = rehearsal.clients(provider)
-        else:
-            key = keys.current(provider.name)
-            try:
-                client = provider.build(key)
-            except ModelError as error:
-                print(f"Left out. {provider.label}: {error}.")
-                continue
-            make_search = (lambda p=provider, k=key: p.build_search(k)) if provider.search else None
-        results.append(
-            measure(
+    budgets: dict[str, Budget] = {}
+    files = _Files(args, postings, names=check is not None)
+    stopped = False
+    try:
+        for provider in providers:
+            budget = budget_for(share, writing=provider.name, search=provider.name)
+            if args.rehearse:
+                client, make_search = rehearsal.clients(provider)
+            else:
+                key = keys.current(provider.name)
+                try:
+                    client = provider.build(key)
+                except ModelError as error:
+                    print(f"Left out. {provider.label}: {error}.")
+                    continue
+                make_search = (
+                    (lambda p=provider, k=key: p.build_search(k)) if provider.search else None
+                )
+            budgets[provider.name] = budget
+
+            def save(result: Result, before: tuple[Result, ...] = tuple(results)) -> None:
+                results[:] = [*before, result]
+                files.save(results, budgets)
+
+            done = measure(
                 provider.name,
                 postings,
                 client=client,
@@ -185,27 +245,25 @@ def _compare(
                 budget=budget,
                 is_suppressed=check or (lambda _contact, _posting: False),
                 tell=lambda line: print(line, flush=True),
+                save=save,
             )
-        )
-        spent[provider.name] = budget.spent
+            save(done)  # also when the cap stopped it before its first piece
+    except KeyboardInterrupt:
+        stopped = True
     if not results:
+        return 130 if stopped else 1
+    print(f"\n{files.table(results, budgets, finished=not stopped)}")
+    if not files.save(results, budgets, finished=not stopped):
         return 1
-    table = counts(results, spent)
-    title = "REHEARSAL: made-up answers.\n" if args.rehearse else ""
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / COUNTS).write_text(title + table, encoding="utf-8")
-    print(f"\n{title}{table}\nCounts, safe to share: {args.out / COUNTS}")
-    page = args.out / PRIVATE
+    print(f"Counts, safe to share: {files.counts}")
     if check is None:
-        page.unlink(missing_ok=True)
         print(
             "No names were written: the opt-out list could not be read. Give Medici's database with"
             " --db, and create the opt-out key under Profile, then Keys."
         )
     else:
-        page.write_text(private_page(postings, results), encoding="utf-8")
-        print(f"PRIVATE, names real people. Do not share it, and delete it when done: {page}")
-    return 0
+        print(f"PRIVATE, names real people. Do not share it, and delete it when done: {files.page}")
+    return 130 if stopped else 0
 
 
 if __name__ == "__main__":

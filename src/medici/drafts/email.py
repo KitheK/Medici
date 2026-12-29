@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from medici.drafts.validate import DraftRejectedError, check_draft, clean_text
+from medici.drafts.validate import DraftRejectedError, check_draft, clean_text, only_stock_phrases
 from medici.model.client import SYSTEM_PROMPT, InvalidModelOutputError, ModelClient
 from medici.posting.models import Posting
 from medici.resume.schema.facts import UserFacts
@@ -54,8 +54,9 @@ How it should sound:
   appear in the user's facts or the job data, or the draft is refused.
 - Say early which role this is about. Pick one or two of the user's facts that fit this job best and
   say what the user did. Do not list the rest. Do not repeat the posting back.
-- No praise for the reader or the company, no stock phrases ("reaching out", "passionate",
-  "excited", "great fit", "I hope this finds you well"), no exclamation marks, no em dashes.
+- No praise for the reader or the company, no stock phrases ("reach out", "reaching out",
+  "passionate", "excited", "great fit", "I hope this finds you well"), no exclamation
+  marks, no em dashes.
 - End with one small ask that takes a minute to answer. It is the only question in the message.
 - The subject is a short line in sentence case that names the role.
 
@@ -158,7 +159,8 @@ def draft_email(
     model has answered, so the model sees neither.
 
     Raises ``ValueError`` when an input cannot be used, ``DraftRejectedError`` when the model's text
-    breaks the rules twice, and lets the client's own ``ModelError`` through.
+    breaks the rules twice, and lets the client's own ``ModelError`` through. A stock phrase is easy
+    to put right, so when nothing else is left after two tries there is a third.
     """
     greeting = _greeting_name(person_name)
     if not (posting.company or "").strip() and not (posting.title or "").strip():
@@ -167,7 +169,9 @@ def draft_email(
         raise ValueError("add at least one of your own facts before drafting an email")
 
     problems: list[str] = []
-    for _ in range(2):
+    for attempt in range(3):
+        if attempt == 2 and not only_stock_phrases(problems):
+            break
         prompt = build_draft_prompt(posting, person_role, facts, problems)
         try:
             answer = client.complete_json(prompt, DRAFT_SCHEMA)

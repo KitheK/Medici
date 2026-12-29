@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from medici.drafts.words import _forms, is_ordinary
 from medici.posting.models import Posting
@@ -29,6 +29,14 @@ MAX_EXTRA_TOOLS = 4
 _WORD = re.compile(r"(?<!\w)[^\W\d_](?:[\w+#]|[.'&](?=\w))*")
 _NUMBER = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)(%|[A-Za-z]+)?")
 _PERCENT = re.compile(r"(?<=\d)\s*(?:%|per\s?cent\b)", re.IGNORECASE)
+
+
+_STOCK = "stock phrase"
+
+
+def only_stock_phrases(problems: Sequence[str]) -> bool:
+    """Whether stock phrases are all that ``check_draft`` found."""
+    return bool(problems) and all(problem.startswith(f"{_STOCK} ") for problem in problems)
 
 
 def _words(text: str) -> frozenset[str]:
@@ -257,7 +265,7 @@ _FANCY_CHARACTERS = str.maketrans({"\t": " ", "’": "'", "‘": "'", "“": '"'
 
 
 class DraftRejectedError(ValueError):
-    """The model's draft broke a rule twice. ``problems`` lists what, for the user to read.
+    """The model's last try at a draft broke a rule. ``problems`` lists what, for the user to read.
 
     The text may repeat words the model invented, so show it to the user but do not log it.
     """
@@ -625,7 +633,7 @@ def check_draft(
     if passed_on or any(_stem(match.group()) in others for match in _WORD.finditer(text)):
         problems.append("the draft must not name another person or ask to pass it on to one")
 
-    for pattern, label in ((_FALSE_CLAIMS, "claim"), (_STOCK_PHRASES, "stock phrase")):
+    for pattern, label in ((_FALSE_CLAIMS, "claim"), (_STOCK_PHRASES, _STOCK)):
         problems += [
             f"{label} that must not be made: {match.group()!r}"
             for match in pattern.finditer(text)
