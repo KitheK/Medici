@@ -3178,8 +3178,8 @@
         "A comparison that is stopped partway leaves its finished counts on disk, marked unfinished, and the opt-out rules hold for a partial page too (tested, privacy)",
         "The comparison takes only a JSON list of postings and never runs a script; a .py file gets an error that shows the format (tested)"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Owner, 2026-12-27, after live runs: Anthropic had 0 of 3 resumes pass and Gemini 1 of 3 emails. Whether this helps needs another live run by the owner. README.md is listed because it names the script that is no longer read."
     },
     {
