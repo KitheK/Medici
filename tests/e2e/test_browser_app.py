@@ -252,7 +252,9 @@ def test_the_app_works_in_a_browser(app):
             "named": True,
             "search": [True, False],
             "overlapping": False,
-            "wide": [],
+            "wide": [[], []],
+            "empty": 0,
+            "save": 44,
         }, width
     assert seen["failedSave"] == {
         "asked": ["Leave without saving your changes?"] * 2,

@@ -13,7 +13,7 @@
   .feed-tabs .word,
   .toolbar-button .word,
   .role-tab .word,
-  .job .bookmark-btn .word {
+  .bookmark-btn .word {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -183,18 +183,17 @@
     border: 0;
     background: none;
   }
-  .rail button,
-  .job-open,
-  .job .bookmark-btn {
+  .rail button {
     min-height: 44px;
   }
   .job-open {
     display: flex;
     align-items: center;
-    min-height: 28px;
   }
+  .bookmark-btn,
   .job .bookmark-btn {
     width: 44px;
+    min-height: 44px;
     padding: 0;
     font-size: 16px;
   }
