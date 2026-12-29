@@ -1,7 +1,7 @@
 // One listing: its contacts, then the drafts.
 
 import { daysLeft, postedOrAdded } from "../app/dates.js";
-import { failed, h, link, loading, wait } from "../app/dom.js";
+import { failed, h, link, loading, wait, word } from "../app/dom.js";
 import { createMarks, STAGES } from "../app/marks.js";
 import { companyMonogram } from "../app/monogram.js";
 import { icon } from "../app/icons.js";
@@ -288,7 +288,7 @@ function roleTabs(parts, id, phone) {
         onclick: () => open(index),
       },
       icon(iconName),
-      name,
+      word(name),
     );
   });
   const el = h("div", { class: "role-tabs", role: "tablist", "aria-label": "This role" }, tabs);

@@ -40,6 +40,7 @@
 }
 .jobs {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   gap: 0.6rem;
   list-style: none;
 }
@@ -89,7 +90,6 @@
 }
 .job-overlap {
   grid-column: 3;
-  grid-row: 1 / span 2;
   align-self: center;
 }
 .job-meta {
@@ -271,9 +271,18 @@
 .job-foot .bookmark-btn {
   min-height: 2rem;
 }
+.job-fresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+}
 /* One line at every width the list has; it wraps rather than hides when text is enlarged. */
+.job-tags:not(:has(> :not([hidden]))) {
+  display: none;
+}
 .job-tags {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

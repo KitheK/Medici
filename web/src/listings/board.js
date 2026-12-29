@@ -22,8 +22,7 @@ export function mountJobBoard(
   const detail = h("section", { class: "job-detail", "aria-label": "Role details" });
   const feedMount = h("div", { class: "feed-inner" });
   const feed = h("aside", { class: "job-feed rail", id: "rail", "aria-label": "Open roles" }, feedMount);
-  const toolbarSlot = h("div", { class: "board-toolbar-inner" });
-  const toolbar = h("header", { class: "board-toolbar", "aria-label": "Search and filters" }, toolbarSlot);
+  const toolbar = h("header", { class: "board-toolbar", role: "search", "aria-label": "Search and filters" });
   const split = h("div", { class: "board-split" }, feed, detail);
   const shell = h("div", { class: "job-board screen" }, toolbar, split);
 
@@ -102,26 +101,10 @@ export function mountJobBoard(
     }
   }
 
-  function mountToolbar(parts) {
-    toolbarSlot.replaceChildren(
-      h(
-        "div",
-        { class: "board-toolbar-row" },
-        parts.searchRow,
-        h(
-          "div",
-          { class: "board-toolbar-actions" },
-          parts.refreshButton,
-          h("a", { class: "button main board-paste", href: "#/add" }, icon("plus"), "Paste a job"),
-        ),
-      ),
-      parts.feedTabs,
-      parts.filtersRow,
-      parts.activeFilters,
-    );
-  }
-
-  rail.attachToolbar(mountToolbar);
+  // One row that wraps: what fits stands side by side, and a phone puts it in its own order.
+  rail.attachToolbar(({ searchRow, refreshButton, views, filterPills, filtersButton, more, activeFilters }) =>
+    toolbar.replaceChildren(searchRow, refreshButton, views, filterPills, filtersButton, more, activeFilters),
+  );
 
   if (!phone.matches) showDetailEmpty("Pick a role from the list to see fit, people, and drafts.");
 

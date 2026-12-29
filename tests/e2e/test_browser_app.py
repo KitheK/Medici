@@ -245,6 +245,15 @@ def test_the_app_works_in_a_browser(app):
     phone = seen["phone"]
     assert phone["before"] > 200 and phone["onRole"] == 0
     assert phone["back"] == phone["link"] == phone["before"]
+    for width, layout in seen["layout"].items():
+        assert layout == {
+            "places": 5,
+            "words": [],
+            "named": True,
+            "search": [True, False],
+            "overlapping": False,
+            "wide": [],
+        }, width
     assert seen["failedSave"] == {
         "asked": ["Leave without saving your changes?"] * 2,
         "at": "#/listing/1",
