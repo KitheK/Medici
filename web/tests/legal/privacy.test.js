@@ -41,7 +41,7 @@ test("the notice says what leaves this computer", () => {
   assert.match(words, /public web pages/);
   assert.match(words, /robots\.txt/);
   assert.match(words, /Anthropic/);
-  assert.match(words, /add a Logo\.dev key.*company's name.*Never a person, a role or your facts/s);
+  assert.match(words, /icon from that company's own site, once.*nothing about you, a person or the role.*MEDICI_LOGOS to off/s);
   assert.match(words, /never contacts a mail server/);
 });
 
@@ -73,7 +73,7 @@ test("the notice says where keys and logos are kept", () => {
   mountPrivacy(root);
   const words = text(root);
   assert.match(words, /keys you add stay in your account's own settings folder/);
-  assert.match(words, /logo is kept while a listing names that company/);
+  assert.match(words, /logo stays on this computer until you delete everything/);
 });
 
 test("the notice covers the profile: preferences, filling it in, download and deletion", () => {

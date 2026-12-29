@@ -22,6 +22,7 @@ from medici.api.app import make_server
 from medici.api.stages import load_stages
 from medici.listings.models import RawListing
 from medici.listings.store import add_listings, save_draft, write_profile
+from medici.logos.source import NoLogo
 from medici.model import providers
 from medici.resume.schema.facts import ContactFact, ProjectFact, SchoolFact, UserFacts
 
@@ -117,7 +118,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("MEDICI_LOGOS_DIR", str(tmp_path / "logos"))
     for name in (
         "ANTHROPIC_API_KEY",
-        "MEDICI_LOGO_KEY",
+        "MEDICI_LOGOS",
         "MEDICI_SUPPRESSION_KEY",
         "MEDICI_SUPPRESSION_KEY_FILE",
         "MEDICI_MODEL_PROVIDER",
@@ -146,6 +147,16 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(
         providers, "_load", lambda where: OpenAI if "openai_client" in where else load(where)
     )
+    # One company's site has a logo and the others have none. No site is really asked.
+    image = (Path(__file__).parents[2] / "web/assets/logo-96.png").read_bytes()
+
+    def find(_self, company, _sites, *, still_listed):
+        assert still_listed()
+        if company != COMPANY:
+            raise NoLogo
+        return "brightwater.example", image
+
+    monkeypatch.setattr("medici.logos.source.Sites.find", find)
     # The resume's PDF is made up too, so the test is the same with and without LaTeX.
     monkeypatch.setattr("medici.resume.edit.edit.compile_pdf", lambda _tex: b"%PDF-1.4 invented")
     stages = replace(load_stages(tmp_path / "medici.db"), refresh=None)
@@ -196,6 +207,10 @@ def test_the_app_works_in_a_browser(app):
     assert quote == ANSWER["content"][2]["citations"][0]["cited_text"]
     assert not seen["role"]["outside"], "the map runs past its card on a phone"
     assert asked and {key for _url, key in asked} == {KEY}
+
+    # A logo comes from Medici alone. Elsewhere the letters stay, and no error is written.
+    where = "/api/logo?domain=brightwater.example"
+    assert seen["logo"] == {"src": where, "drawn": True, "others": 0}
 
     # A second service, chosen in the page for writing only. The search stays with the first.
     written = seen["written"]

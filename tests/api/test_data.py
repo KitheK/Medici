@@ -13,15 +13,16 @@ import pytest
 from medici.api.stages import load_stages
 from medici.listings.models import RawListing
 from medici.listings.store import add_listings, list_live, save_draft
-from medici.logos.folder import file_name
-from medici.settings import choice, keys
+from medici.logos.folder import logo_name
+from medici.settings import choice, keys, keystore
 from medici.settings.choice import Choice
+from tests.logos.test_logo_source import png
 from tests.profile.profile_samples import SECTIONS, section
 
 pytestmark = pytest.mark.integration
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 40
-VALUES = {"anthropic": "invented-key-value-0008", "logos": "sk_invented_000008"}
+PNG = png(64)
+VALUES = {"anthropic": "invented-key-value-0008", "openai": "invented-key-value-0009"}
 COMPANY = "Brightloom Robotics"
 OPTED_OUT = {"name": "Dorian Pellwick", "company": COMPANY}
 NOTHING_LEFT = {"facts": 0, "drafts": 0, "saved_people": 0, "keys": 1, "opt_outs": 1}
@@ -33,7 +34,7 @@ def stages(tmp_path, monkeypatch):
     monkeypatch.setenv("MEDICI_LOGOS_DIR", str(tmp_path / "logos"))
     for name in (
         "ANTHROPIC_API_KEY",
-        "MEDICI_LOGO_KEY",
+        "OPENAI_API_KEY",
         "MEDICI_SUPPRESSION_KEY",
         "MEDICI_SUPPRESSION_KEY_FILE",
     ):
@@ -70,7 +71,7 @@ def full(start, stages, tmp_path):
         )
         conn.commit()
     (tmp_path / "logos").mkdir()
-    (tmp_path / "logos" / file_name(COMPANY)).write_bytes(PNG)
+    (tmp_path / "logos" / logo_name("brightloom.example")).write_bytes(PNG)
     return client
 
 
@@ -131,6 +132,8 @@ def test_deleting_facts_leaves_preferences_drafts_people_keys_and_logos(full, tm
 def test_deleting_everything_keeps_only_opt_outs_and_their_key(full, tmp_path):
     hashes = opt_outs_in(tmp_path)
     key = keys.stored("opt_outs")
+    # A key for Logo.dev, which Medici no longer uses, may still be there from before.
+    keystore.KeyStore(tmp_path / "keys").write("logos", "sk_invented_000008")
     assert remove(full, "everything").json == {"deleted": True}
     assert full.get("/api/data").json == NOTHING_LEFT
     assert keys.stored("opt_outs") == key
@@ -162,7 +165,7 @@ def test_a_key_set_in_the_terminal_is_not_counted_and_stays(full, monkeypatch):
 
 @pytest.mark.privacy
 def test_a_file_that_cannot_be_deleted_is_named_and_the_rest_goes(full, tmp_path, monkeypatch):
-    stuck, unlink = {"anthropic.key", file_name(COMPANY)}, Path.unlink
+    stuck, unlink = {"anthropic.key", logo_name("brightloom.example")}, Path.unlink
 
     def refuse(self, *args, **options):
         if self.name in stuck:

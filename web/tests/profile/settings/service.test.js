@@ -8,7 +8,7 @@ import { all, button, click, field, fire, installDom, settle, text, type } from 
 import { providers } from "./providers.js";
 
 const key = (name, state = "not_set") => ({ name, state, from: state === "set" ? "medici" : null });
-const ALL = ["anthropic", "openai", "gemini", "logos", "opt_outs"];
+const ALL = ["anthropic", "openai", "gemini", "opt_outs"];
 
 let root;
 beforeEach(() => {

@@ -17,9 +17,7 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/api/data/delete", "delete"),
 )
 # Never the opt-out key.
-_KEYS = {name: f"the {PROVIDERS[name].label} key" for name in IN_APP} | {
-    "logos": "the Logo.dev key"
-}
+_KEYS = {name: f"the {PROVIDERS[name].label} key" for name in IN_APP}
 
 
 def _data(service: Any) -> Any:
@@ -103,6 +101,10 @@ def _delete_files(service: Any) -> list[str]:
             keys.delete(name)
         except keys.store_error:
             left.append(words)
+    try:
+        keys.forget_retired()
+    except keys.store_error:
+        left.append("an old key")
     try:
         keys.forget_choice()
     except keys.store_error:

@@ -60,7 +60,7 @@ export function mountPrivacy(element) {
         item("filters", "Your preferences never leave this computer. Medici adds the end of an email itself."),
         item(
           "roles",
-          "If you add a Logo.dev key, here or in the terminal, Medici sends Logo.dev the company's name for each role it shows, to find the logo. Never a person, a role or your facts. Without the key it asks nothing.",
+          "To show a company's logo, Medici reads the icon from that company's own site, once. When a job has no address for the company, Medici tries the likely one, such as its name with .com, and uses it only if that page names the company. It sends nothing about you, a person or the role. To turn logos off, set MEDICI_LOGOS to off in the terminal.",
         ),
         item(
           "no",
@@ -116,7 +116,7 @@ export function mountPrivacy(element) {
         ),
         item(
           "roles",
-          "A company's logo is kept while a listing names that company, and deleted within an hour of Medici next showing roles after that.",
+          "A company's logo stays on this computer until you delete everything, so that its site is asked only once. This browser may keep its own copy for up to a month.",
         ),
         item(
           "lock",

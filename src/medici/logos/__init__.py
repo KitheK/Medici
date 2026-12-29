@@ -1,1 +1,1 @@
-"""Company logos: `worker.Logos` finds them, `source` asks Logo.dev, `folder` keeps the files."""
+"""Company logos: `worker` finds them, `source` asks the company's site, `folder` keeps them."""

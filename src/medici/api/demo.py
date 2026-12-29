@@ -415,6 +415,9 @@ class DemoKeys:
     def forget_choice(self) -> None:
         self._choice.forget()
 
+    def forget_retired(self) -> None:
+        """The demo never kept one."""
+
     def create(self, name: str, *, opt_outs_exist: bool) -> Key:
         if name == OPT_OUTS:
             raise KeyRefused("already_set", "There is already an opt-out key.")

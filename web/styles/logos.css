@@ -1,6 +1,6 @@
-/* A company's logo, or its letters. */
+/* A company's logo, or its letters on a colour made from its name (monogram.js).
 
-/* The letters are drawn here. A logo comes from Medici's own server and covers them. */
+   A logo comes from Medici's own server and covers them. */
 
 .company-logo {
   position: relative;
@@ -32,6 +32,39 @@
   border-radius: 12px;
   font-size: 1.05rem;
 }
+/* Eight calm colours. The letters reach 4.5 to 1 on each, in both themes. */
+.company-logo[data-colour="0"] {
+  --hue: 225;
+}
+.company-logo[data-colour="1"] {
+  --hue: 262;
+}
+.company-logo[data-colour="2"] {
+  --hue: 300;
+}
+.company-logo[data-colour="3"] {
+  --hue: 340;
+}
+.company-logo[data-colour="4"] {
+  --hue: 20;
+}
+.company-logo[data-colour="5"] {
+  --hue: 50;
+}
+.company-logo[data-colour="6"] {
+  --hue: 170;
+}
+.company-logo[data-colour="7"] {
+  --hue: 200;
+}
+.company-logo[data-colour] {
+  background: hsl(var(--hue) 55% 92%);
+  color: hsl(var(--hue) 65% 27%);
+}
+[data-theme="dark"] .company-logo[data-colour] {
+  background: hsl(var(--hue) 32% 24%);
+  color: hsl(var(--hue) 70% 86%);
+}
 /* Logos are made for a white page, so they keep one in the dark theme. */
 .company-logo img {
   position: absolute;
@@ -41,10 +74,4 @@
   padding: 2px;
   object-fit: contain;
   background: #ffffff;
-}
-.logo-credit {
-  padding-block: 0.75rem;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  text-align: center;
 }

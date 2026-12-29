@@ -49,6 +49,8 @@ export function createApi(request = (path, options) => fetch(path, options)) {
     listings: () => get("/api/listings"),
     listing: (id) => get(`/api/listings/${id}`),
     fit: (id) => get(`/api/listings/${id}/fit`),
+    /** `{logo, looking}`: where the company's logo is, or null, and whether to ask again. */
+    logo: (id) => get(`/api/logos/${id}`),
     addListing: (job) => post("/api/listings", job),
     research: (id) => post(`/api/listings/${id}/research`),
     markGuess: (personId, status) => post(`/api/people/${personId}/guess`, { status }),

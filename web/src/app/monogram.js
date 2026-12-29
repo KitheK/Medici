@@ -1,19 +1,14 @@
-import { h, link } from "./dom.js";
+import { createApi } from "./api.js";
+import { h } from "./dom.js";
 
-/** Seconds until a missing logo is asked for again: Medici fetches them one by one. */
+const api = createApi();
+
+/** Seconds until a logo that is being looked for is asked about again: they come one by one. */
 export const RETRY_AFTER = [4, 10, 20, 40, 80];
+const COLOURS = 8; // .company-logo[data-colour] in styles/logos.css
 
-// For each listing without a logo so far: how often it was asked for, and when to ask again.
+// For each listing whose logo is being looked for: how often it was asked, and when to ask again.
 const missing = new Map();
-
-/** The credit Logo.dev asks for. It shows from the first logo on. */
-function showCredit() {
-  const credit = document.getElementById("logo-credit");
-  if (!credit?.hidden) return;
-  credit.replaceChildren(link("https://logo.dev", "Logos provided by Logo.dev"));
-  credit.hidden = false;
-}
-
 const waiting = new WeakMap(); // the logos on the page still without an image: which listing each is
 let watcher = null;
 
@@ -40,32 +35,45 @@ function askLater(logo, id) {
   }, at - Date.now());
 }
 
-function ask(logo, id) {
+/** Medici says where the logo is, or that there is none: a missing image would be an error. */
+async function ask(logo, id) {
   if (missing.get(id)?.at > Date.now()) {
     askLater(logo, id);
     return;
   }
-  const image = h("img", {
-    alt: "",
-    // The image joins the page only once it has loaded, so there is never a broken one.
-    onload: () => {
-      missing.delete(id);
-      logo.append(image);
-      showCredit();
-    },
-    onerror: () => {
-      const tries = (missing.get(id)?.tries ?? 0) + 1;
-      const wait = RETRY_AFTER[Math.min(tries, RETRY_AFTER.length) - 1];
-      missing.set(id, { tries, at: Date.now() + wait * 1000 });
-      askLater(logo, id);
-    },
-    src: `/api/logos/${id}`,
-  });
+  let answer = null;
+  try {
+    answer = await api.logo(id);
+  } catch {
+    // Medici is not running: the page says so elsewhere, and the letters stay.
+  }
+  if (typeof answer?.logo === "string" && answer.logo.startsWith("/api/logo?")) {
+    missing.delete(id);
+    show(logo, answer.logo);
+  } else if (answer?.looking) {
+    const tries = (missing.get(id)?.tries ?? 0) + 1;
+    const wait = RETRY_AFTER[Math.min(tries, RETRY_AFTER.length) - 1];
+    missing.set(id, { tries, at: Date.now() + wait * 1000 });
+    askLater(logo, id);
+  }
+}
+
+function show(logo, src) {
+  // The image joins the page only once it has loaded, so there is never a broken one.
+  const image = h("img", { alt: "", onload: () => logo.append(image), src });
+}
+
+/** The same colour for the same name, on every screen and every visit. */
+function colourOf(name) {
+  let sum = 7;
+  for (const letter of name.toLowerCase()) sum = (sum * 31 + letter.codePointAt(0)) % 100_003;
+  return sum % COLOURS;
 }
 
 /**
  * A company's letters, with its logo over them once Medici has one. `id` is the listing. The logo
- * comes from Medici's own server: the browser never asks any other site.
+ * comes from Medici's own server: the browser never asks any other site. The company's name stands
+ * beside it wherever it is used, so it says nothing to a screen reader.
  */
 export function companyMonogram(company, { size = "sm", id = null } = {}) {
   const text = (company ?? "?").trim();
@@ -76,7 +84,7 @@ export function companyMonogram(company, { size = "sm", id = null } = {}) {
       : text.slice(0, 2).toUpperCase();
   const logo = h(
     "span",
-    { class: `company-logo company-logo-${size}`, "aria-hidden": "true" },
+    { class: `company-logo company-logo-${size}`, "data-colour": String(colourOf(text)), "aria-hidden": "true" },
     h("span", { class: "company-logo-monogram" }, mono),
   );
   if (id !== null) watch(logo, id);

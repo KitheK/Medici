@@ -1,6 +1,7 @@
-"""Logo files on this computer, one for each company, outside the repository and the database.
+"""Logo files on this computer, outside the repository and the database.
 
-A company's name comes from an untrusted posting, so a file is named after a hash of it.
+``.logo`` is the image of one web address, and ``.site`` a note of what is known about one company.
+Both names come from an untrusted posting, so a file is named after a hash.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ DIRECTORY_ENV = "MEDICI_LOGOS_DIR"
 MAX_NAME = 100
 _HALF_WRITTEN = ".new-logo-"
 # Only files with these names are ever deleted, in case the folder holds anything else.
-_OURS = re.compile(rf"[0-9a-f]{{64}}\.logo|{re.escape(_HALF_WRITTEN)}.*")
+_OURS = re.compile(rf"[0-9a-f]{{64}}\.(?:logo|site)|{re.escape(_HALF_WRITTEN)}.*")
 
 
 def default_directory() -> Path:
@@ -43,11 +44,17 @@ def clean_name(company: object) -> str:
     return name if len(name) <= MAX_NAME and any(c.isalnum() for c in name) else ""
 
 
-def file_name(company: object) -> str | None:
+def _hashed(text: str, ending: str) -> str:
+    return hashlib.sha256(text.casefold().encode("utf-8", "replace")).hexdigest() + ending
+
+
+def note_name(company: object) -> str | None:
     name = clean_name(company)
-    if not name:
-        return None
-    return hashlib.sha256(name.casefold().encode("utf-8", "replace")).hexdigest() + ".logo"
+    return _hashed(name, ".site") if name else None
+
+
+def logo_name(domain: str) -> str:
+    return _hashed(domain, ".logo")
 
 
 class Folder:
@@ -66,6 +73,16 @@ class Folder:
         kind = image_type(data)
         return None if kind is None else (kind, data)
 
+    def read_note(self, name: str) -> bytes | None:
+        try:
+            return (self._directory / name).read_bytes()
+        except OSError:
+            return None
+
+    def names(self, ending: str) -> list[str]:
+        found = self._directory.iterdir() if self.exists() else ()
+        return [path.name for path in found if _OURS.fullmatch(path.name) and path.suffix == ending]
+
     def write(self, name: str, data: bytes) -> None:
         self._directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         handle, temporary = tempfile.mkstemp(prefix=_HALF_WRITTEN, dir=self._directory)
@@ -77,16 +94,13 @@ class Folder:
             Path(temporary).unlink(missing_ok=True)
             raise
 
-    def keep_only(self, names: set[str]) -> None:
-        """Delete every logo but these, and anything a crash left half written."""
-        if not self.exists():
-            return
-        for path in self._directory.iterdir():
-            if _OURS.fullmatch(path.name) and path.name not in names:
-                path.unlink(missing_ok=True)
+    def drop_logos_but(self, wanted: set[str]) -> None:
+        for name in self.names(".logo"):
+            if name not in wanted:
+                (self._directory / name).unlink(missing_ok=True)
 
     def clear(self) -> int:
-        """Delete every logo, and anything half written. Returns how many could not be deleted."""
+        """Delete every file of Medici's here. Returns how many could not be deleted."""
         left = 0
         for path in self._directory.iterdir() if self.exists() else ():
             if _OURS.fullmatch(path.name):

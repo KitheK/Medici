@@ -88,10 +88,10 @@ test("the PDF comes back as a file", async () => {
 test("keys, the profile and your data use the agreed addresses", async () => {
   const { api, calls } = recorder(reply(200, {}));
   await api.keys();
-  await api.saveKey("logos", "invented");
-  await api.testKey("logos");
+  await api.saveKey("openai", "invented");
+  await api.testKey("openai");
   await api.createKey("opt_outs");
-  await api.deleteKey("logos");
+  await api.deleteKey("openai");
   await api.profile();
   await api.saveProfile("education", 7, []);
   await api.suggestProfile("Oakmoss Labs", "Wren");
@@ -104,10 +104,10 @@ test("keys, the profile and your data use the agreed addresses", async () => {
     calls.map((call) => [call.method, call.path, call.body]),
     [
       ["GET", "/api/keys", undefined],
-      ["PUT", "/api/keys/logos", '{"value":"invented"}'],
-      ["POST", "/api/keys/logos/test", "{}"],
+      ["PUT", "/api/keys/openai", '{"value":"invented"}'],
+      ["POST", "/api/keys/openai/test", "{}"],
       ["POST", "/api/keys/opt_outs/create", "{}"],
-      ["POST", "/api/keys/logos/delete", "{}"],
+      ["POST", "/api/keys/openai/delete", "{}"],
       ["GET", "/api/profile", undefined],
       ["PUT", "/api/profile/education", '{"version":7,"value":[]}'],
       ["POST", "/api/profile/suggest", '{"text":"Oakmoss Labs","name":"Wren","send":false}'],

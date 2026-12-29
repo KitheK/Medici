@@ -17,11 +17,11 @@ from medici.model.providers import IN_APP, PROVIDERS
 from medici.settings import keystore
 from medici.settings.keystore import KeyStore, KeyStoreError
 
-ANTHROPIC, LOGOS, OPT_OUTS = "anthropic", "logos", "opt_outs"
+ANTHROPIC, OPT_OUTS = "anthropic", "opt_outs"
+_RETIRED = ("logos",)  # for Logo.dev, which Medici no longer asks
 # Any of these being set means the key comes from the terminal.
 _VARIABLES = {
     **{name: (PROVIDERS[name].key_variable,) for name in IN_APP},
-    LOGOS: ("MEDICI_LOGO_KEY",),
     OPT_OUTS: ("MEDICI_SUPPRESSION_KEY", "MEDICI_SUPPRESSION_KEY_FILE"),
 }
 NAMES = tuple(_VARIABLES)
@@ -70,7 +70,7 @@ def in_terminal(name: str) -> bool:
 
 
 def current(name: str) -> str:
-    """The provider or logo key to use now, or "" when there is none that can be read."""
+    """The provider key to use now, or "" when there is none that can be read."""
     if in_terminal(name):
         return os.environ[_VARIABLES[name][0]].strip()
     try:
@@ -149,6 +149,12 @@ def delete(name: str) -> Key:
     return state(name)
 
 
+def forget_retired() -> None:
+    """Delete keys that an earlier Medici kept here and this one has no use for."""
+    for name in _RETIRED:
+        _store().delete(name)
+
+
 def test(name: str, *, ask: Ask | None = None) -> str:
     """Ask the service whether it accepts the key: accepted, refused or unreachable.
 
@@ -162,20 +168,14 @@ def test(name: str, *, ask: Ask | None = None) -> str:
     key = current(name)
     if not key:
         raise KeyRefused("not_set", "Add the key first.")
-    refused = (401, 403)
-    if name in PROVIDERS:
-        url, headers = PROVIDERS[name].check(key)
-        refused = PROVIDERS[name].refused
-    else:
-        url = "https://api.logo.dev/v2/search?q=logo.dev"
-        headers = {"Authorization": f"Bearer {key}"}
+    url, headers = PROVIDERS[name].check(key)
     try:
         status = (ask or get_status)(url, headers)
     except TransportError:
         return "unreachable"
     if 200 <= status < 300:
         return "accepted"
-    return "refused" if status in refused else "unreachable"
+    return "refused" if status in PROVIDERS[name].refused else "unreachable"
 
 
 def get_status(url: str, headers: dict[str, str]) -> int:

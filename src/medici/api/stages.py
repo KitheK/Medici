@@ -331,6 +331,7 @@ def _keys() -> Any:
         delete=keys.delete,
         test=keys.test,
         forget_choice=choice.forget,
+        forget_retired=keys.forget_retired,
         has_opt_outs=has_suppressions,
         refused=keys.KeyRefused,
         store_error=keys.KeyStoreError,

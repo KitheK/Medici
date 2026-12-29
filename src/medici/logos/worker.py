@@ -1,94 +1,114 @@
 """Hand out the logos kept here at once, and fetch missing ones one by one in the background.
 
-The page asks for a logo for each role it shows, so a question must never wait for Logo.dev. It
-answers "none" and puts the company in a short queue; the page asks again a little later.
+The page asks for a logo for each role it shows, so a question must never wait for a company's
+site. It answers "looking" and puts the company in a short queue; the page asks again a little
+later. What was found, or that nothing was, is noted beside the logos, so it is asked only once.
 """
 
 from __future__ import annotations
 
+import json
 import math
 import queue
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any
 
-from medici.logos.folder import Folder, clean_name, file_name
-from medici.logos.source import DAY, HOUR, MINUTE, Gone, LogoDev, NoLogo, NotReady, Stopped
+from medici.logos.domains import Site, site_of, sites_for
+from medici.logos.folder import Folder, clean_name, logo_name, note_name
+from medici.logos.source import Gone, Later, NoLogo, Sites
 
 WORKER_NAME = "medici-logos"  # the thread
 MAX_WAITING = 100
-TIDY_EVERY = HOUR
+HOUR = 3600.0
+NONE_FOR = 7 * 24 * HOUR
+
+
+@dataclass(frozen=True, slots=True)
+class Role:
+    """What a live listing says about its company."""
+
+    company: str
+    link: str
+    domain: str | None  # the web address the user gave, if any
 
 
 class Logos:
-    """``company_of`` gives a live listing's company, or None once the listing is gone.
-
-    ``companies`` gives the company of every live listing, and ``key`` the key to use now, or "".
-    """
+    """``role_of`` gives a live listing's company, or None once the listing is gone."""
 
     def __init__(
         self,
         folder: Folder,
         *,
-        company_of: Callable[[int], str | None],
-        companies: Callable[[], Iterable[str]],
-        key: Callable[[], str],
-        source: LogoDev | None = None,
-        clock: Callable[[], float] = time.monotonic,
+        role_of: Callable[[int], Role | None],
+        source: Sites | None = None,
+        clock: Callable[[], float] = time.time,
         start: bool = True,
     ) -> None:
         self._folder = folder
-        self._company_of = company_of
-        self._companies = companies
-        self._key = key
-        self._source = source or LogoDev()
+        self._role_of = role_of
+        self._source = source or Sites()
         self._clock = clock
         self._may_start = start
         self._lock = threading.Lock()
         self._queue: queue.Queue[tuple[int, str]] = queue.Queue(MAX_WAITING)
         self._names: set[str] = set()  # what is in the queue, or being looked up
         self._leave_until: dict[str, float] = {}
-        self._preparing: set[str] = set()
-        self._stopped_until = -math.inf
-        self._last_key = ""
-        self._next_tidy = -math.inf
         self._cleared = 0  # how many times everything was deleted
 
     @property
     def waiting(self) -> int:
         return len(self._names)
 
-    def get(self, listing_id: int, company: str) -> tuple[str, bytes] | None:
-        """The logo and its type if it is here. If not, it may be later. Never waits."""
-        name, key = file_name(company), self._key()
-        if key or self._folder.exists():  # without a key there may still be old files to delete
-            self._start()
-        if not name or not key:
-            return None
-        image = self._folder.read(name)
-        if image is None and self._may_ask(name, key):
-            with self._lock:
-                if name not in self._names:
-                    try:
-                        self._queue.put_nowait((listing_id, name))
-                        self._names.add(name)
-                    except queue.Full:
-                        pass  # the page asks again
-        return image
+    def get(self, listing_id: int, role: Role) -> tuple[str | None, bool]:
+        """The domain whose logo is kept here, and whether one is being looked for. Never waits."""
+        name = note_name(role.company)
+        if not name:
+            return None, False
+        note = self._note(name)
+        domain = note.get("domain")
+        if domain and self.kept(domain):
+            return domain, False
+        sites = _sites(role)
+        if not self._may_ask(name, note, sites):
+            return None, name in self._names
+        self._start()
+        with self._lock:
+            if name not in self._names:
+                try:
+                    self._queue.put_nowait((listing_id, name))
+                    self._names.add(name)
+                except queue.Full:
+                    pass  # the page asks again
+            return None, True
+
+    def kept(self, domain: object) -> tuple[str, bytes] | None:
+        """The logo of this domain and its type, if it is here. Asks nobody."""
+        own = site_of(domain)
+        return self._folder.read(logo_name(own)) if own else None
 
     def clear(self) -> int:
         """Delete every logo here, and never save one that is being fetched now.
 
-        Returns how many could not be deleted.
+        Returns how many files could not be deleted.
         """
         with self._lock:
             self._cleared += 1
+            self._leave_until.clear()
             while not self._queue.empty():
                 try:
                     self._names.discard(self._queue.get_nowait()[1])
                 except queue.Empty:  # the worker took it first
                     break
             return self._folder.clear()
+
+    def tidy(self) -> None:
+        """Delete logos that no note names: those of the old service, or left by a crash."""
+        with self._lock:
+            notes = [self._note(name) for name in self._folder.names(".site")]
+            self._folder.drop_logos_but({logo_name(n["domain"]) for n in notes if n.get("domain")})
 
     def _start(self) -> None:
         with self._lock:
@@ -97,81 +117,76 @@ class Logos:
                 threading.Thread(target=self._run, name=WORKER_NAME, daemon=True).start()
 
     def _run(self) -> None:
+        try:
+            self.tidy()
+        except OSError:
+            pass  # a file is in use: it is tried again when Medici next starts
         while True:
             self.step()
 
-    def step(self, wait: float = TIDY_EVERY) -> None:
+    def step(self) -> None:
         """Do one thing: the worker's loop, also used by tests."""
-        self._tidy()
-        try:
-            listing_id, name = self._queue.get(timeout=wait)
-        except queue.Empty:
-            return
+        listing_id, name = self._queue.get()
         try:
             self._look_up(listing_id, name)
         except Exception:
             # Say nothing: the message could hold a company's name. The letters stay.
-            self._leave(name, HOUR)
+            self._leave(name)
         finally:
             with self._lock:
                 self._names.discard(name)
 
-    def _may_ask(self, name: str, key: str) -> bool:
-        with self._lock:
-            if key != self._last_key:  # what the old key was told says nothing about this one
-                self._last_key = key
-                self._leave_until.clear()
-                self._preparing.clear()
-                self._stopped_until = -math.inf
-            now = self._clock()
-            return now >= max(self._stopped_until, self._leave_until.get(name, -math.inf))
-
-    def _leave(self, name: str, seconds: float) -> None:
-        with self._lock:
-            self._leave_until[name] = self._clock() + seconds
-
     def _look_up(self, listing_id: int, name: str) -> None:
-        cleared, key = self._cleared, self._key()
-        company = self._company_of(listing_id)
-        if not key or company is None or file_name(company) != name or not self._may_ask(name, key):
+        cleared, role = self._cleared, self._role_of(listing_id)
+        if role is None or note_name(role.company) != name:
             return
-        if self._folder.read(name) is not None:  # saved while the page was asking: paid for once
-            return
+        sites = _sites(role)
+        note: dict[str, Any] = {"at": self._clock(), "tried": [site.domain for site in sites]}
+        image = None
         try:
-            image = self._source.find(
-                clean_name(company),
-                key,
-                still_listed=lambda: self._company_of(listing_id) is not None,
+            note["domain"], image = self._source.find(
+                clean_name(role.company),
+                sites,
+                still_listed=lambda: self._role_of(listing_id) is not None,
             )
         except Gone:
             return
-        except NotReady:
-            # Ask once more. After that Logo.dev has settled it, or this is not worth more tries.
-            self._leave(name, DAY if name in self._preparing else MINUTE)
-            self._preparing.add(name)
-        except NoLogo as none:
-            self._leave(name, none.seconds)
-        except Stopped as stopped:
-            with self._lock:
-                self._stopped_until = self._clock() + stopped.seconds
-            # If it was this company's fault, the others must not wait behind it again.
-            self._leave(name, 10 * MINUTE)
-        else:
-            with self._lock:
-                if cleared == self._cleared:
-                    self._folder.write(name, image)
-
-    def _tidy(self) -> None:
-        """Delete the logos of companies that no live listing names, once an hour."""
-        now = self._clock()
-        if now < self._next_tidy:
+        except Later:
+            self._leave(name)
             return
-        self._next_tidy = now + TIDY_EVERY
-        try:
-            if self._folder.exists():
-                live = {file_name(company) for company in self._companies()}
-                self._folder.keep_only({name for name in live if name})
-        except Exception:
-            pass  # the listings could not be read, or a file is in use: try again in an hour
+        except NoLogo:
+            pass
         with self._lock:
-            self._leave_until = {n: at for n, at in self._leave_until.items() if at > now}
+            if cleared != self._cleared:
+                return
+            if image is not None:
+                self._folder.write(logo_name(note["domain"]), image)
+            self._folder.write(name, json.dumps(note).encode())
+
+    def _note(self, name: str) -> dict[str, Any]:
+        """What is known about a company, or {} when nothing is, or the file is damaged."""
+        try:
+            note = json.loads(self._folder.read_note(name) or b"{}")
+        except (ValueError, RecursionError):
+            return {}
+        if not isinstance(note, dict):
+            return {}
+        domain = note.get("domain")
+        return note if domain is None or site_of(domain) == domain else {}
+
+    def _may_ask(self, name: str, note: dict[str, Any], sites: Sequence[Site]) -> bool:
+        if not sites or self._clock() < self._leave_until.get(name, -math.inf):
+            return False
+        at, tried = note.get("at"), note.get("tried")
+        if note.get("domain") or not isinstance(at, int | float) or not isinstance(tried, list):
+            return True  # nothing is known, or the logo's file is gone
+        # A role may link to the company's own site where the last one did not.
+        return self._clock() - at > NONE_FOR or any(site.domain not in tried for site in sites)
+
+    def _leave(self, name: str) -> None:
+        with self._lock:
+            self._leave_until[name] = self._clock() + HOUR
+
+
+def _sites(role: Role) -> list[Site]:
+    return sites_for(clean_name(role.company), role.link, role.domain)

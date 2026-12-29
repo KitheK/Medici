@@ -24,7 +24,7 @@ def clean(monkeypatch, tmp_path):
         "ANTHROPIC_API_KEY",
         "OPENAI_API_KEY",
         "GEMINI_API_KEY",
-        "MEDICI_LOGO_KEY",
+        "OPENAI_API_KEY",
         "MEDICI_SUPPRESSION_KEY",
         "MEDICI_SUPPRESSION_KEY_FILE",
         "MEDICI_MODEL_PROVIDER",
@@ -62,21 +62,21 @@ def test_a_given_environment_is_all_that_is_read():
 
 
 def test_the_state_says_where_a_key_comes_from(monkeypatch):
-    assert keys.state("logos") == Key("logos", "not_set", None)
-    assert keys.save("logos", f"  {STORED}\n") == Key("logos", "set", "medici")
-    monkeypatch.setenv("MEDICI_LOGO_KEY", TERMINAL)
-    assert keys.state("logos") == Key("logos", "set", "terminal")
-    assert keys.delete("logos") == Key("logos", "set", "terminal")
-    monkeypatch.delenv("MEDICI_LOGO_KEY")
-    assert keys.state("logos") == Key("logos", "not_set", None)
+    assert keys.state("openai") == Key("openai", "not_set", None)
+    assert keys.save("openai", f"  {STORED}\n") == Key("openai", "set", "medici")
+    monkeypatch.setenv("OPENAI_API_KEY", TERMINAL)
+    assert keys.state("openai") == Key("openai", "set", "terminal")
+    assert keys.delete("openai") == Key("openai", "set", "terminal")
+    monkeypatch.delenv("OPENAI_API_KEY")
+    assert keys.state("openai") == Key("openai", "not_set", None)
 
 
 @pytest.mark.parametrize("value", ["", "  ", "short", "two words here", "x" * 501, "ключ-ключ", 5])
 @pytest.mark.privacy
 def test_a_value_that_cannot_be_a_key_is_refused_without_repeating_it(value):
-    message = refused("invalid", keys.save, "logos", value)
+    message = refused("invalid", keys.save, "openai", value)
     assert not str(value).strip() or str(value) not in message
-    assert keys.state("logos").state == "not_set"
+    assert keys.state("openai").state == "not_set"
 
 
 def test_the_opt_out_key_is_made_once_and_then_left_alone():
@@ -124,7 +124,7 @@ def test_a_bad_opt_out_key_in_the_terminal_is_not_hidden(monkeypatch):
 
 
 def test_only_the_opt_out_key_can_be_created_and_names_are_fixed():
-    refused("fixed", keys.create, "logos", opt_outs_exist=False)
+    refused("fixed", keys.create, "openai", opt_outs_exist=False)
     for call in (keys.state, keys.delete, keys.test):
         refused("unknown", call, "other")
 
@@ -149,7 +149,6 @@ def test_only_the_opt_out_key_can_be_created_and_names_are_fixed():
             "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
             "x-goog-api-key",
         ),
-        ("logos", "https://api.logo.dev/v2/search?q=logo.dev", "Authorization"),
     ],
 )
 @pytest.mark.privacy
@@ -175,10 +174,10 @@ def test_gemini_answers_400_to_a_wrong_key():
 
 
 def test_testing_needs_a_key_and_survives_no_network():
-    refused("not_set", keys.test, "logos")
-    keys.save("logos", STORED)
+    refused("not_set", keys.test, "openai")
+    keys.save("openai", STORED)
 
     def offline(_url, _headers):
         raise TransportError("no network")
 
-    assert keys.test("logos", ask=offline) == "unreachable"
+    assert keys.test("openai", ask=offline) == "unreachable"
