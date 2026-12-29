@@ -2777,6 +2777,56 @@
       "notes": "Plan and agreed API answers: docs/frontend-plan.md (owner, 2026-12-24)."
     },
     {
+      "id": "E15-11",
+      "title": "Company logos from the company's own site, in place of Logo.dev",
+      "epic": "E15",
+      "depends_on": [
+        "E15-3",
+        "E15-8",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:frontend"
+      ],
+      "files_allowed": [
+        "src/medici/logos/**",
+        "src/medici/api/**",
+        "src/medici/settings/**",
+        "tests/logos/**",
+        "tests/api/**",
+        "tests/settings/**",
+        "tests/e2e/**",
+        "web/src/app/**",
+        "web/src/profile/**",
+        "web/src/legal/**",
+        "web/tests/**",
+        "web/index.html",
+        "web/styles/logos.css",
+        "docs/**",
+        "README.md"
+      ],
+      "acceptance": [
+        "$ pytest tests/logos tests/api tests/settings -q",
+        "$ npm test --prefix web",
+        "A logo is taken from the company's own site only: its largest icon in the page, then /favicon.ico; robots.txt, public addresses, one request a second and the size and type checks hold (tested)",
+        "Known hiring sites such as Workday or Greenhouse are never taken for the company; an address that was guessed, or that does not carry the company's name, is used only when its home page names the same company (tested)",
+        "A logo is fetched once and kept until the user deletes everything; finding none is remembered for 7 days, also after a restart (tested)",
+        "GET /api/logo?domain= answers with a kept logo and lets the browser keep it for 30 days, and never makes Medici fetch anything (tested, privacy)",
+        "The page asks only Medici, shows initials on a colour made from the name until a logo is there, and writes no error to the console (tested)",
+        "No Logo.dev key, request, credit or text is left, and deleting everything also deletes an old Logo.dev key (tested)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Owner, 2026-12-29: replaces Logo.dev, inside Medici and not as a Cloudflare Worker; guess an address, then check it. Google's favicon address is closed to programs by its robots.txt (Disallow: /s2), so it is not used. Needs a try on real sites by the owner."
+    },
+    {
       "id": "E16-1",
       "title": "Frame: addresses, theme, top bar and phone tap sizes",
       "epic": "E16",
@@ -2907,6 +2957,43 @@
       "status": "done",
       "passes": true,
       "notes": "Workstream L, frontend polish (docs/workstreams.md). Covers #216, #218, #219, #227, #228, #234, #235."
+    },
+    {
+      "id": "E16-4",
+      "title": "Blue again, and a layout made for a phone",
+      "epic": "E16",
+      "depends_on": [
+        "E16-1",
+        "E16-2",
+        "E16-3",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "size:M",
+        "stream:frontend"
+      ],
+      "files_allowed": [
+        "web/**",
+        "tests/e2e/**",
+        "docs/**"
+      ],
+      "acceptance": [
+        "$ npm test --prefix web",
+        "$ pytest tests/e2e -q",
+        "Buttons, links, rings and what is selected are blue in both themes, and text on every colour has a contrast of at least 4.5 to 1 (tested)",
+        "On a phone the five places are always in reach at the bottom, and the menus, tabs and theme button show icons only, each with a name for screen readers (tested)",
+        "On a phone an open role takes the whole screen, without the search above it, and nothing is wider than the window from 320 pixels up (tested)",
+        "The search, the cards and the open role follow the room they have, not fixed widths; no label runs into another",
+        "web/DESIGN.md describes the layout as it is"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Owner, 2026-12-29, after seeing the job board: keep the blue, rework the phone view, icons in place of words for its toggles."
     },
     {
       "id": "E17-1",
