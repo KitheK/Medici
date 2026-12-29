@@ -147,6 +147,7 @@ function open() {
     screen = null;
   }
   const first = shown === null;
+  const from = LISTING.exec(shown ?? "")?.[1];
   shown = hash;
 
   if (isJobRoute(hash)) {
@@ -154,10 +155,11 @@ function open() {
     document.title = `Jobs · Medici`;
     const board = ensureJobBoard();
     const id = LISTING.exec(hash)?.[1];
-    board.show(id ? Number(id) : null);
+    const place = board.show(id ? Number(id) : null);
     screen = board;
     setNav("Jobs");
-    window.scrollTo(0, 0);
+    window.scrollTo(0, place);
+    if (!id && from && board.focusRole(Number(from))) return;
     if (!first && onPhone.matches) main.focus({ preventScroll: true });
     return;
   }

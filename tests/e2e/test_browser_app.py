@@ -217,8 +217,7 @@ def test_the_app_works_in_a_browser(app):
     assert board["columns"]["1440"] >= 2 and board["columns"]["1024"] >= 2
     assert board["columns"]["375"] == 1
     frame = seen["frame"]
-    assert frame["back"] == "#/saved"
-    assert frame["wrong"] in ("#/", "#/listing/1")
+    assert (frame["wrong"], frame["back"]) == ("#/listing/1", "#/saved")
     assert frame["tracked"] == "Tracker (1)"
     assert frame["themes"] == ["dark", "dark"]
     assert not frame["small"], f"too small to tap on a phone: {frame['small']}"
@@ -234,15 +233,20 @@ def test_the_app_works_in_a_browser(app):
 
     for width in (1440, 1024, 375):
         for place in ("list", "page", "margin"):
-            moved = seen["scrolled"].get(f"{width} {place}", {})
-            assert moved.get("page") or moved.get("list"), f"the wheel did nothing over the {place}"
-        assert seen["scrolled"].get(f"{width} page", {}).get("page")
-        assert seen["scrolled"].get(f"{width} margin", {}).get("page")
+            moved = seen["scrolled"][f"{width} {place}"]
+            assert moved["page"] or moved["list"], f"the wheel did nothing over the {place}"
+        assert seen["scrolled"][f"{width} page"]["page"]
+        assert seen["scrolled"][f"{width} margin"]["page"]
         if width > 600:
-            assert seen["scrolled"].get(f"{width} list") == {"page": False, "list": True}
+            assert seen["scrolled"][f"{width} list"] == {"page": False, "list": True}
+            assert seen["scrolled"][f"{width} list at its end"]["page"]
 
     assert seen["resume"] == "Larkspur Scholarship"
     phone = seen["phone"]
-    assert phone["onRole"] == 0
-    assert phone["before"] > 200
-    assert phone["back"] == phone["link"]
+    assert phone["before"] > 200 and phone["onRole"] == 0
+    assert phone["back"] == phone["link"] == phone["before"]
+    assert seen["failedSave"] == {
+        "asked": ["Leave without saving your changes?"] * 2,
+        "at": "#/listing/1",
+        "text": "Typed and not saved",
+    }

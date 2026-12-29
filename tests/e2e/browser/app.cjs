@@ -118,15 +118,23 @@ async function scrolling(browser, width, height) {
   if (width > 600) {
     const rail = await page.locator("#rail").boundingBox();
     await wheel(page, `${width} list`, rail.x + rail.width / 2, height / 2);
-    // At its end the list hands the wheel on to the page.
-    await page.evaluate(() => {
-      const rail = document.getElementById("rail");
-      rail.scrollTop = rail.scrollHeight;
-    });
-    await page.mouse.move(rail.x + rail.width / 2, height / 2 + 5);
-    await page.waitForTimeout(400);
-    await page.mouse.wheel(0, 400);
-    await page.waitForTimeout(400);
+    // At its end the list hands the wheel on to the page. The wheel is turned all the way: a jump
+    // to the end by script leaves part of a pixel, and that swallows the next turn.
+    const left = () =>
+      page.evaluate(() => {
+        const rail = document.getElementById("rail");
+        return rail.scrollHeight - rail.clientHeight - rail.scrollTop;
+      });
+    for (let turn = 0; turn < 60 && (await left()) > 1; turn += 1) {
+      await page.mouse.wheel(0, 120);
+      await page.waitForTimeout(40);
+    }
+    await page.waitForTimeout(500); // A new turn, not the rest of the last one.
+    for (let turn = 0; turn < 3; turn += 1) {
+      await page.mouse.wheel(0, 120);
+      await page.waitForTimeout(40);
+    }
+    await page.waitForTimeout(300);
     seen.scrolled[`${width} list at its end`] = { page: (await tops(page))[0] > 0 };
   }
   await page.close();
@@ -236,13 +244,46 @@ async function backOnAPhone(browser) {
   await page.close();
 }
 
+/** A draft that could not be saved is not dropped by a click on another role. */
+async function failedSave(browser) {
+  const page = await open(browser, 1440, 900);
+  const asked = [];
+  let answer = false;
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    return answer ? dialog.accept() : dialog.dismiss();
+  });
+  await page.goto(`${origin}/#/listing/1`);
+  const awards = page.locator(".resume-form").getByLabel("Awards");
+  await awards.waitFor();
+  await page.route("**/drafts/resume", (route) =>
+    route.request().method() === "PUT"
+      ? route.fulfill({ status: 500, json: { error: { code: "x", message: "Not now." } } })
+      : route.continue(),
+  );
+  await awards.fill("Typed and not saved");
+  await page.waitForResponse((response) => response.status() === 500);
+  await page.waitForTimeout(100);
+  const other = jobOpen(page).nth(1);
+  await other.click();
+  await page.waitForTimeout(300);
+  const stayed = { at: new URL(page.url()).hash, text: await awards.inputValue().catch(() => null) };
+  answer = true;
+  await other.click();
+  await page.waitForFunction(() => location.hash !== "#/listing/1");
+  seen.failedSave = { asked, ...stayed };
+  // The browser notes the refusals made here itself.
+  seen.problems = seen.problems.filter((text) => !/status of 500/.test(text));
+  await page.close();
+}
+
 /** The number of roles, the theme and a wrong address, as the frame shows them. */
 async function frame(browser) {
   const page = await open(browser, 1440, 900);
   await page.goto(`${origin}/#/saved`);
   await page.getByRole("heading", { name: "Saved people" }).waitFor();
   await page.evaluate(() => (location.hash = "#/nowhere"));
-  await page.locator(".jobs li").first().waitFor();
+  await page.locator(".listing-head").waitFor(); // The board opens its first role by itself.
   const wrong = await page.evaluate(() => location.hash);
   await page.goBack();
   const back = await page.evaluate(() => location.hash);
@@ -351,6 +392,7 @@ async function oldLink(browser) {
   try {
     await keyThenResearch(browser);
     await writeWithAnother(browser);
+    await failedSave(browser);
     await frame(browser);
     await darkHover(browser);
     await board(browser);

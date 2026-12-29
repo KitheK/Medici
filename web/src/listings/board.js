@@ -17,8 +17,7 @@ export function mountJobBoard(
   let listingScreen = null;
   let chosen = null;
   let listings = [];
-  let feedScroll = 0;
-  let pageScroll = 0;
+  let listPlace = 0; // Where the list was on a phone, where it is a screen of its own.
   const phone = onPhone();
   const detail = h("section", { class: "job-detail", "aria-label": "Role details" });
   const feedMount = h("div", { class: "feed-inner" });
@@ -56,38 +55,20 @@ export function mountJobBoard(
     });
   }
 
-  function pick(id, { updateHash = true, replaceHash = false } = {}) {
+  function pick(id) {
+    if (phone.matches && id && chosen === null) listPlace = window.scrollY;
     chosen = id;
     rail.select(id);
     if (phone.matches) {
-      if (id) {
-        feedScroll = feed.scrollTop;
-        pageScroll = window.scrollY;
-      }
       split.classList.toggle("shows-detail", Boolean(id));
       if (!id) {
         listingScreen?.destroy();
         listingScreen = null;
         detail.replaceChildren();
-        window.scrollTo(0, pageScroll);
-        feed.scrollTop = feedScroll;
         return;
       }
     }
     openDetail(id);
-    if (updateHash) {
-      const want = id ? `#/listing/${id}` : "#/";
-      if (location.hash !== want) {
-        if (replaceHash) history.replaceState(null, "", want);
-        else location.hash = want;
-      }
-    }
-  }
-
-  function backToFeed() {
-    split.classList.remove("shows-detail");
-    pick(null, { updateHash: true });
-    rail.focusList();
   }
 
   const rail = mountListings(feedMount, {
@@ -102,15 +83,13 @@ export function mountJobBoard(
       warmFit(list);
       if (chosen === null && !phone.matches && list.length > 0) {
         const fromHash = LISTING.exec(location.hash)?.[1];
-        pick(fromHash ? Number(fromHash) : list[0].id, {
-          updateHash: !fromHash,
-          replaceHash: true,
-        });
+        const id = fromHash ? Number(fromHash) : list[0].id;
+        pick(id);
+        if (!fromHash) history.replaceState(null, "", `#/listing/${id}`);
       }
     },
-    onPick(id) {
-      pick(id, { updateHash: true });
-    },
+    // Only the address changes here. The page then asks about unsaved changes, and calls `show`.
+    onPick: (id) => go(`#/listing/${id}`),
   });
 
   async function warmFit(list) {
@@ -155,13 +134,17 @@ export function mountJobBoard(
   return {
     redraw: () => rail.redraw(),
     preferencesSaved: (preferences) => rail.preferencesSaved(preferences),
+    /** Open a role, or the list. Returns how far down the page belongs. */
     show(id) {
-      if (id === chosen && id !== null) return;
-      if (id) pick(id, { updateHash: false });
-      else if (!phone.matches && listings[0]) pick(listings[0].id, { updateHash: false });
-      else pick(null, { updateHash: false });
+      if (id === chosen && id !== null) return 0;
+      const from = chosen;
+      if (id) pick(id);
+      else if (!phone.matches && listings[0]) pick(listings[0].id);
+      else pick(null);
+      return id === null && phone.matches && from !== null ? listPlace : 0;
     },
-    backToFeed,
+    /** Put the focus on a role in the list, if the list is what a phone shows. */
+    focusRole: (id) => phone.matches && chosen === null && rail.focusRole(id),
     destroy() {
       alive = false;
       listingScreen?.destroy();
