@@ -86,6 +86,23 @@ def test_a_logo_is_fetched_once_and_kept_for_good(world):
     assert len(world.source.asked) == 1
 
 
+def test_a_logo_that_arrives_while_someone_asks_is_not_fetched_again(world, monkeypatch):
+    world.ask()
+    read = world.folder.read_note
+
+    def then_the_worker_finishes(name):
+        before = read(name)
+        monkeypatch.setattr(world.folder, "read_note", read)
+        world.work()
+        return before
+
+    monkeypatch.setattr(world.folder, "read_note", then_the_worker_finishes)
+    assert world.ask() == (None, True)  # the page asks again, and then has it
+    assert world.logos.waiting == 0
+    assert world.ask() == ("brightloom.example", False)
+    assert len(world.source.asked) == 1
+
+
 def test_two_roles_of_one_company_are_one_question(world):
     for listing_id in (1, 3, 1):
         world.ask(listing_id)

@@ -76,7 +76,8 @@ class Logos:
             return None, name in self._names
         self._start()
         with self._lock:
-            if name not in self._names:
+            # The worker may have finished since the note was read: then there is nothing to queue.
+            if name not in self._names and self._note(name) == note:
                 try:
                     self._queue.put_nowait((listing_id, name))
                     self._names.add(name)
