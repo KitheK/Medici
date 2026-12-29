@@ -258,6 +258,58 @@ async function logos(browser) {
   await page.close();
 }
 
+/** The phone layout: what is in reach, what shows only an icon, and what an open role hides. */
+async function phoneLayout(browser) {
+  seen.layout = {};
+  for (const width of [320, 375, 430]) {
+    const page = await open(browser, width, 760);
+    await page.goto(`${origin}/#/`);
+    await page.locator(".jobs li").first().waitFor();
+    // A word may be there for a screen reader, but it must take no room.
+    const words = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll(".nav-rail nav .word, #theme .word, #nav-paste .word, .feed-tabs .word, .role-tab .word")]
+          .filter((el) => el.checkVisibility() && el.getBoundingClientRect().width > 1)
+          .map((el) => el.textContent),
+      );
+    const places = await page.evaluate(() =>
+      [...document.querySelectorAll(".nav-rail nav a")].filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight && box.top > innerHeight / 2;
+      }).length,
+    );
+    const overlapping = await page.evaluate(() => {
+      const row = document.querySelector(".jobs li .job-fresh");
+      const [left, tag] = [row.firstChild, row.querySelector(".tag")];
+      if (!tag) return false;
+      const range = document.createRange();
+      range.selectNode(left);
+      return range.getBoundingClientRect().right > tag.getBoundingClientRect().left - 2;
+    });
+    const listWords = await words();
+    const named = [];
+    for (const name of [/^Jobs/, /^Tracker/, "Saved people", "Profile", "Privacy"]) {
+      named.push(await page.getByRole("link", { name }).first().isVisible());
+    }
+    const search = page.locator(".board-toolbar");
+    const above = await search.isVisible();
+    await jobOpen(page).first().click();
+    await page.locator(".listing-head").waitFor();
+    for (const name of ["Overview & fit", "People & proof", "Drafts & resume"]) {
+      named.push(await page.getByRole("tab", { name }).isVisible());
+    }
+    seen.layout[width] = {
+      places,
+      words: [...listWords, ...(await words())],
+      named: named.every(Boolean),
+      search: [above, await search.isVisible()],
+      overlapping,
+      wide: await sideways(page),
+    };
+    await page.close();
+  }
+}
+
 /** A draft that could not be saved is not dropped by a click on another role. */
 async function failedSave(browser) {
   const page = await open(browser, 1440, 900);
@@ -407,6 +459,7 @@ async function oldLink(browser) {
     await keyThenResearch(browser);
     await writeWithAnother(browser);
     await logos(browser);
+    await phoneLayout(browser);
     await failedSave(browser);
     await frame(browser);
     await darkHover(browser);

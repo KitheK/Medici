@@ -2,7 +2,7 @@
 <html lang="en-CA">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>Medici</title>
     <link rel="icon" href="/assets/favicon.png" type="image/png" />
@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/styles/profile.css" />
     <link rel="stylesheet" href="/styles/settings.css" />
     <link rel="stylesheet" href="/styles/import.css" />
+    <link rel="stylesheet" href="/styles/phone.css" />
     <script type="module" src="/src/app/main.js"></script>
   </head>
   <body class="at-board">
@@ -22,16 +23,16 @@
       <aside class="nav-rail" aria-label="Main navigation">
         <div id="brand"></div>
         <nav aria-label="Main">
-          <a href="#/" id="jobs-link">Jobs</a>
-          <a href="#/applications" id="applications-link">Tracker</a>
-          <a href="#/saved">Saved people</a>
-          <a href="#/profile">Profile</a>
-          <a href="#/privacy">Privacy</a>
+          <a href="#/" id="jobs-link"><span class="word">Jobs</span></a>
+          <a href="#/applications" id="applications-link"><span class="word">Tracker</span></a>
+          <a href="#/saved"><span class="word">Saved people</span></a>
+          <a href="#/profile"><span class="word">Profile</span></a>
+          <a href="#/privacy"><span class="word">Privacy</span></a>
         </nav>
         <div class="nav-foot">
-          <a href="#/add" class="button main nav-paste" id="nav-paste">Paste a job</a>
-          <span class="local-chip badge-pill" title="Medici keeps everything on this computer">Saved locally</span>
-          <button type="button" class="quiet small theme btn-ghost" id="theme">Dark</button>
+          <a href="#/add" class="button main nav-paste" id="nav-paste"><span class="word">Paste a job</span></a>
+          <span class="local-chip badge-pill" title="Medici keeps everything on this computer"><span class="word">Saved locally</span></span>
+          <button type="button" class="quiet small theme btn-ghost" id="theme"><span class="word">Dark</span></button>
         </div>
       </aside>
       <div class="app-stage">
