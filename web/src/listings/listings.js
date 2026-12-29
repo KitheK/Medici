@@ -6,6 +6,7 @@ import { companyMonogram } from "../app/monogram.js";
 import { createMarks, STAGES } from "../app/marks.js";
 import { icon } from "../app/icons.js";
 import { ring } from "../app/ring.js";
+import { overlap } from "../review/review.js";
 import {
   activeFilterParts,
   filterListings,
@@ -97,13 +98,18 @@ function placeText(locations) {
  * One role in the list. The row is made once and `update` changes it in place, so saving or opening
  * a role never takes away the element that has the focus. `el` is the row, `open` its link.
  */
-function listingRow(listing, now, { marks, onMark }) {
+function listingRow(listing, now, { marks, onMark, onPick, fits = new Map() }) {
   const { id, title, company, locations, days_left: left } = listing;
-  const open = h("a", { href: `#/listing/${id}` }, title);
+  const open = onPick
+    ? h("button", { type: "button", class: "job-open" }, title)
+    : h("a", { href: `#/listing/${id}` }, title);
+  if (onPick) open.addEventListener("click", () => onPick(id));
   const save = h("button", { type: "button", class: "bookmark-btn", onclick: () => onMark("saved", id) });
-  const newTag = isNew(listing, now) ? h("span", { class: "tag accent" }, "New") : null;
-  const contactTag = h("span", { class: "tag good" });
+  const newTag = isNew(listing, now) ? h("span", { class: "tag good" }, "New") : null;
+  const contactTag = h("span", { class: "tag accent-soft" });
   const stageTag = h("span", { class: "tag stage" });
+  const remoteTag = h("span", { class: "tag", hidden: true });
+  const overlapSlot = h("span", { class: "job-overlap", "aria-hidden": "true" });
   const el = h(
     "li",
     { class: "job" },
@@ -113,26 +119,51 @@ function listingRow(listing, now, { marks, onMark }) {
       { class: "job-main" },
       h("h2", {}, open),
       h("p", { class: "company" }, company),
-      h("div", { class: "job-foot" }, h("p", {}, placeText(locations)), save),
+      h(
+        "div",
+        { class: "job-meta" },
+        h("span", { class: "with-icon" }, icon("place"), placeText(locations)),
+        remoteTag,
+        contactTag,
+      ),
+      h("div", { class: "job-foot" }, h("p", { class: left <= 3 ? "urgent job-fresh" : "job-fresh" }, daysLeft(left), newTag), save),
     ),
-    h(
-      "p",
-      { class: "job-tags" },
-      h("span", { class: left <= 3 ? "urgent" : "" }, daysLeft(left)),
-      newTag,
-      contactTag,
-      stageTag,
-    ),
+    overlapSlot,
+    h("p", { class: "job-tags" }, stageTag),
   );
   let drawn = null;
+
+  function drawOverlap() {
+    const match = fits.get(id);
+    if (match?.named > 0) {
+      const level = overlap(match.have, match.named);
+      overlapSlot.replaceChildren(
+        ring(match.have, match.named, {
+          text: `${match.have}/${match.named}`,
+          label: `${match.have} of ${match.named} skills in the posting are in your profile`,
+          tone: level?.tone ?? "accent",
+        }),
+      );
+      return;
+    }
+    overlapSlot.replaceChildren(
+      ring(left, LIFETIME, {
+        text: String(left),
+        label: daysLeft(left),
+        tone: left <= 3 ? "warn" : "accent",
+      }),
+    );
+  }
 
   function update(selected) {
     const saved = marks.has("saved", id);
     const stage = marks.stageOf?.(id) ?? (marks.has("applied", id) ? "applied" : null);
     const contacts = listing.contact_count;
-    const state = `${selected} ${saved} ${stage} ${contacts}`;
+    const fitKey = fits.get(id);
+    const state = `${selected} ${saved} ${stage} ${contacts} ${fitKey?.have}-${fitKey?.named}`;
     if (state === drawn) return;
     drawn = state;
+    drawOverlap();
     el.classList.toggle("is-selected", selected);
     if (selected) open.setAttribute("aria-current", "page");
     else open.removeAttribute("aria-current");
@@ -162,6 +193,9 @@ export function mountListings(
     selected = null,
     onMark,
     onForgotten,
+    feedOnly = false,
+    onPick = null,
+    onReady = null,
   },
 ) {
   let alive = true;
@@ -169,6 +203,8 @@ export function mountListings(
   let chosen = selected;
   let limit = PAGE;
   let rows = new Map();
+  const fits = new Map();
+  let paintToolbar = null;
 
   const heading = h("h1", { tabindex: "-1" }, "Open roles in Canada");
   const lastRun = h("p", { class: "muted" });
@@ -193,12 +229,23 @@ export function mountListings(
     class: "pill with-icon",
     onclick: () => only(true),
   });
-  const views = h("div", { class: "pills", role: "group", "aria-label": "Show" }, allButton, savedButton);
+  const matchesButton = h("button", {
+    type: "button",
+    class: "pill with-icon",
+    onclick: () => showMatches(),
+  });
+  const views = h(
+    "div",
+    { class: "pills feed-tabs", role: "group", "aria-label": "Show" },
+    allButton,
+    savedButton,
+    matchesButton,
+  );
   const mineButton = h(
     "button",
     { type: "button", class: "pill with-icon", "aria-pressed": "false", onclick: useMine },
     icon("filters"),
-    "Use my preferences",
+    "My fit",
   );
   const mineNews = h("div", { class: "preferences-news", role: "status" });
 
@@ -241,7 +288,35 @@ export function mountListings(
 
   function only(saved) {
     filters.saved = saved;
+    filters.matches = false;
+    if (saved) filters.preferences = null;
     drawFromTop();
+  }
+
+  async function showMatches() {
+    filters.saved = false;
+    filters.matches = true;
+    mineNews.replaceChildren();
+    try {
+      const { preferences } = await api.profile();
+      if (!alive) return;
+      const useful = preferenceParts(preferences).length > 0;
+      filters.preferences = useful ? preferences : null;
+      if (!useful) {
+        mineNews.replaceChildren(
+          h(
+            "p",
+            { class: "notice" },
+            "Add preferences to see matches. ",
+            h("a", { href: "#/profile/preferences" }, "Set your preferences"),
+            ".",
+          ),
+        );
+      }
+      drawFromTop();
+    } catch (error) {
+      if (alive) mineNews.replaceChildren(notice(error.message, "notice problem"));
+    }
   }
 
   function mark(kind, id) {
@@ -258,21 +333,20 @@ export function mountListings(
   }
   const nothing = h("div", { class: "empty", hidden: true });
 
-  element.replaceChildren(
-    h(
-      "div",
-      { class: "page-head" },
-      h("div", {}, h("p", { class: "eyebrow" }, "Open roles"), heading, lastRun, since),
+  if (feedOnly) {
+    element.replaceChildren(news, body);
+  } else {
+    element.replaceChildren(
       h(
         "div",
-        { class: "actions" },
-        refreshButton,
-        headPaste,
+        { class: "page-head" },
+        h("div", {}, h("p", { class: "eyebrow" }, "Open roles"), heading, lastRun, since),
+        h("div", { class: "actions" }, refreshButton, headPaste),
       ),
-    ),
-    news,
-    body,
-  );
+      news,
+      body,
+    );
+  }
 
   const notice = (text, style = "notice") => h("p", { class: style }, text);
 
@@ -367,14 +441,21 @@ export function mountListings(
   function draw() {
     const found = matching();
     const drawn = found.slice(0, limit);
-    allButton.replaceChildren(icon("roles"), `All (${listings.length})`);
+    const matchingCount = filterListings(listings, { preferences: filters.preferences }, now()).length;
+    allButton.replaceChildren(icon("roles"), `All jobs (${listings.length})`);
     savedButton.replaceChildren(icon("saved", { filled: filters.saved }), `Saved (${marks.count("saved")})`);
-    allButton.setAttribute("aria-pressed", filters.saved ? "false" : "true");
+    matchesButton.replaceChildren(icon("match"), `Matches (${matchingCount})`);
+    allButton.setAttribute("aria-pressed", !filters.saved && !filters.matches ? "true" : "false");
     savedButton.setAttribute("aria-pressed", filters.saved ? "true" : "false");
+    matchesButton.setAttribute("aria-pressed", filters.matches ? "true" : "false");
     mineButton.setAttribute("aria-pressed", filters.preferences ? "true" : "false");
     placeRows(
       drawn.map((listing) => {
-        if (!rows.has(listing.id)) rows.set(listing.id, listingRow(listing, now(), { marks, onMark: mark }));
+        if (!rows.has(listing.id))
+          rows.set(
+            listing.id,
+            listingRow(listing, now(), { marks, onMark: mark, onPick, fits: fits ?? new Map() }),
+          );
         const row = rows.get(listing.id);
         row.update(listing.id === chosen);
         return row.el;
@@ -421,7 +502,7 @@ export function mountListings(
       label: "Search",
       type: "search",
       value: filters.query,
-      placeholder: "Title, company or city",
+      placeholder: feedOnly ? "Search title, company, or location…" : "Title, company or city",
       oninput: () => set("query", search.input.value),
     });
     search.row.setAttribute("class", "field search");
@@ -472,6 +553,7 @@ export function mountListings(
         within: 0,
         order: "newest",
         preferences: null,
+        matches: false,
       });
       for (const { input } of [search, place, source]) input.value = "";
       within.input.value = "0";
@@ -482,25 +564,20 @@ export function mountListings(
     }
     clearAllFilters = clear;
     const narrowed = filtersAreNarrowed(filters);
-    return h(
+    const filterPills = h("div", { class: "filter-pills" }, place.row, order.row);
+    const panel = h(
       "div",
       { class: "filters", role: "search" },
-      search.row,
+      feedOnly ? null : search.row,
+      filterPills,
       h(
         "details",
         { class: "more", open: narrowed || null },
-        h("summary", { class: "filters-summary" }, icon("chevronDown"), icon("filters"), "Filters"),
-        h(
-          "div",
-          { class: "more-body" },
-          place.row,
-          source.row,
-          within.row,
-          order.row,
-          found.row,
-        ),
+        h("summary", { class: "filters-summary" }, icon("chevronDown"), icon("filters"), "More filters"),
+        h("div", { class: "more-body" }, source.row, within.row, found.row, feedOnly ? null : mineButton),
       ),
     );
+    return { panel, searchRow: search.row, filterPills };
   }
 
   function drawEmptyState() {
@@ -561,18 +638,31 @@ export function mountListings(
       : 0;
     since.hidden = fresh === 0;
     since.textContent = `${plural(fresh, "role")} added since your last visit`;
-    body.replaceChildren(
-      h("div", { class: "views" }, views, mineButton),
-      mineNews,
-      controls(),
-      activeFilters,
-      count,
-      list,
-      moreButton,
-      nothing,
-    );
+    const { panel, searchRow, filterPills } = controls();
+    if (feedOnly) {
+      body.replaceChildren(mineNews, count, list, moreButton, nothing);
+      paintToolbar?.({
+        searchRow,
+        feedTabs: h("div", { class: "toolbar-views" }, views, mineButton),
+        filtersRow: h("div", { class: "filter-pills" }, filterPills, panel),
+        activeFilters,
+        refreshButton,
+      });
+    } else {
+      body.replaceChildren(
+        h("div", { class: "views" }, views, mineButton),
+        mineNews,
+        panel,
+        activeFilters,
+        count,
+        list,
+        moreButton,
+        nothing,
+      );
+    }
     reach();
     draw();
+    onReady?.(listings);
   }
 
   async function follow() {
@@ -634,12 +724,21 @@ export function mountListings(
       within: 0,
       order: "newest",
       preferences: null,
+      matches: false,
     });
     limit = PAGE;
     if (listings.length) draw();
   }
 
   return {
+    attachToolbar(callback) {
+      paintToolbar = callback;
+    },
+    setFit(id, match) {
+      fits.set(id, match);
+      const row = rows.get(id);
+      if (row) row.update(chosen === id);
+    },
     /** Highlight the listing that is open beside the list. */
     select(id) {
       chosen = id;
@@ -688,7 +787,7 @@ export function mountListings(
       heading.focus();
     },
     focusList() {
-      heading.focus();
+      (list.querySelector(".job-open, .job h2 a") ?? heading).focus({ preventScroll: true });
     },
     destroy() {
       alive = false;

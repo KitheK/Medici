@@ -20,6 +20,12 @@
   height: 1.9rem;
   font-size: 0.72rem;
 }
+.company-logo-md,
+.job .company-logo {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 11px;
+}
 .company-logo-md {
   width: 3.25rem;
   height: 3.25rem;

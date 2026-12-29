@@ -1,60 +1,60 @@
-/* Medici, "Option C": a calm workspace. Dark navy for actions, teal for what is confirmed,
-   vermilion for what needs care. The role list stays on the left; one role opens beside it. */
+/* Medici job board: crisp SaaS shell, emerald accents, split-pane feed + detail. */
 
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --page: #f6f7fa;
+  --page: #f6f8fa;
   --surface: #ffffff;
-  --sunken: #eef1f6;
-  --line: #e1e5ec;
-  --control: #c3c9d4;
-  --text: #121520;
-  --muted: #586071;
-  --accent: #1e2d4f;
+  --sunken: #f1f5f9;
+  --line: #e2e8f0;
+  --control: #cbd5e1;
+  --text: #0f172a;
+  --muted: #64748b;
+  --accent: #059669;
   --on-accent: #ffffff;
-  --accent-soft: #e7ebf3;
-  --good: #0f766e;
-  --good-soft: #e3f5f1;
-  --warn: #c2410c;
-  --warn-soft: #fff1e6;
-  --bad: #b42318;
-  --bad-soft: #fdecea;
-  --shadow: 0 1px 2px rgb(18 21 32 / 0.04), 0 8px 24px rgb(18 21 32 / 0.05);
-  --ink: #111318;
+  --accent-soft: #ecfdf5;
+  --good: #10b981;
+  --good-soft: #ecfdf5;
+  --warn: #d97706;
+  --warn-soft: #fffbeb;
+  --bad: #dc2626;
+  --bad-soft: #fef2f2;
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 28px rgb(15 23 42 / 0.06);
+  --ink: #059669;
   --on-ink: #ffffff;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --page: #0e1117;
-  --surface: #161a22;
-  --sunken: #1e232d;
-  --line: #2a303c;
-  --control: #474f5e;
-  --text: #f1f3f7;
-  --muted: #a3abb9;
-  --accent: #b7c3dc;
-  --on-accent: #0e1117;
-  --accent-soft: #232c3f;
-  --good: #4fd1bd;
-  --good-soft: #10302c;
-  --warn: #fb923c;
-  --warn-soft: #3a2214;
-  --bad: #ff9b8f;
-  --bad-soft: #3d1c19;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px rgb(0 0 0 / 0.25);
-  --ink: #f1f3f7;
-  --on-ink: #0e1117;
+  --page: #0b101b;
+  --surface: #131a29;
+  --sunken: #0f1522;
+  --line: #232e42;
+  --control: #334155;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --accent: #34d399;
+  --on-accent: #0b101b;
+  --accent-soft: #064e3b;
+  --good: #10b981;
+  --good-soft: #052e22;
+  --warn: #fbbf24;
+  --warn-soft: #422006;
+  --bad: #f87171;
+  --bad-soft: #450a0a;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px rgb(0 0 0 / 0.35);
+  --ink: #10b981;
+  --on-ink: #0b101b;
 }
 
 :root {
   --radius: 10px;
   --card-radius: 14px;
-  --top: 4rem;
+  --top: 0px;
+  --nav-width: 13.125rem;
   --shell-fluid: min(96vw, 132rem);
   --shell-max: var(--shell-fluid);
-  --rail-width: clamp(18.5rem, 21vw, 26rem);
+  --rail-width: clamp(20rem, 32vw, 26rem);
   font-family: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: clamp(0.875rem, 0.82rem + 0.22vw, 0.9375rem);
   line-height: 1.5;
@@ -135,16 +135,65 @@ main:focus,
   top: 0.75rem;
 }
 
-/* Frame: top bar, the role rail, and the open screen */
+/* App shell: slim nav rail + scrollable stage */
 
-.top {
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--nav-width) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.nav-rail {
   position: sticky;
   top: 0;
-  z-index: 5;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 1.25rem;
+  align-content: start;
+  height: 100dvh;
+  padding: 1.35rem 1rem 1.25rem;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+.nav-rail nav {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+}
+.nav-rail nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 560;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.nav-rail nav a:hover {
+  color: var(--text);
+  background: var(--sunken);
+}
+.nav-rail nav a[aria-current] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in oklab, var(--accent) 28%, transparent);
+  font-weight: 650;
+}
+.nav-foot {
+  display: grid;
+  gap: 0.65rem;
+  align-content: end;
+  margin-top: auto;
+}
+.nav-paste {
   width: 100%;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in oklab, var(--surface) 88%, transparent);
-  backdrop-filter: blur(10px);
+  justify-content: center;
 }
 .shell-inner {
   width: var(--shell-fluid);
@@ -152,108 +201,124 @@ main:focus,
   margin-inline: auto;
   padding-inline: clamp(1rem, 2.8vw, 2.25rem);
 }
-.top-inner {
-  display: flex;
-  align-items: center;
-  gap: clamp(0.75rem, 1.5vw, 1.5rem);
-  min-height: var(--top);
-}
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
   color: var(--text);
   text-decoration: none;
 }
 .brand img {
-  width: 2.25rem;
+  width: 2.05rem;
   height: auto;
 }
 .wordmark {
   font-family: "Playfair Display", Georgia, serif;
   font-weight: 600;
-  font-size: 1.6rem;
+  font-size: 1.45rem;
   letter-spacing: -0.01em;
 }
-.tagline {
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-nav {
-  display: flex;
-  gap: 0.4rem;
-  margin-inline-start: auto;
-}
-nav a {
-  padding: 0.4rem 0.85rem;
-  white-space: nowrap;
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  color: var(--muted);
-  text-decoration: none;
-  font-weight: 550;
-  font-size: 0.875rem;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease,
-    transform 0.12s ease;
-}
-nav a:hover {
-  color: var(--text);
-  background: var(--sunken);
-  border-color: color-mix(in oklab, var(--accent) 18%, var(--line));
-}
-nav a:active {
-  transform: scale(0.98);
-}
-nav a[aria-current] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--on-ink);
-}
-nav a[aria-current] .icon {
-  color: inherit;
-}
 .local-chip {
-  padding: 0.2rem 0.65rem;
+  justify-self: start;
+  padding: 0.28rem 0.65rem;
   border-radius: 99px;
   background: var(--good-soft);
   color: var(--good);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-weight: 650;
   white-space: nowrap;
   border: 1px solid color-mix(in oklab, var(--good) 22%, transparent);
 }
 
-/* The page itself scrolls, so the wheel works wherever the pointer is. The role list stays beside
-   it and scrolls on its own; at its end the wheel carries on to the page. */
-.workspace {
-  width: 100%;
-}
-.workspace-grid {
-  display: grid;
-  grid-template-columns: var(--rail-width) minmax(0, 1fr);
-  min-height: calc(100dvh - var(--top));
-  align-items: start;
-}
-.rail,
+.app-stage,
 main {
   position: relative;
   min-width: 0;
 }
-.rail {
-  position: sticky;
-  top: var(--top);
-  height: calc(100dvh - var(--top));
-  overflow-y: auto;
-  padding: 1.25rem clamp(0.9rem, 1.5vw, 1.25rem) 3rem;
-  border-right: 1px solid var(--line);
-  background: var(--surface);
-}
 main {
   container-type: inline-size;
-  padding: clamp(1.1rem, 2.5vw, 2rem) clamp(1rem, 3vw, 2.5rem) 5rem;
+  padding: clamp(0.85rem, 1.8vw, 1.35rem) clamp(0.85rem, 2vw, 1.75rem) 3rem;
+}
+.at-page main {
+  max-width: 72rem;
+}
+.rail,
+.job-feed {
+  position: sticky;
+  top: 0;
+  height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0.75rem 0.85rem 2rem;
+}
+
+/* Job board split pane */
+
+.job-board {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.85rem;
+  min-height: calc(100dvh - 2.5rem);
+}
+.board-toolbar {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.board-toolbar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+.board-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.board-toolbar .field.search {
+  margin: 0;
+}
+.board-toolbar .field.search input {
+  min-height: 2.85rem;
+  border-radius: 12px;
+}
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: end;
+}
+.board-split {
+  display: grid;
+  grid-template-columns: minmax(18rem, var(--rail-width)) minmax(0, 1fr);
+  gap: 0;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  overflow: clip;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.job-detail {
+  min-width: 0;
+  padding: 0.85rem 1rem 2rem;
+  background: var(--page);
+}
+.detail-empty {
+  margin: 2rem auto;
+  max-width: 28rem;
+  text-align: center;
+}
+.detail-board .listing-head {
+  border-radius: 14px;
 }
 .screen {
   display: grid;
@@ -537,9 +602,9 @@ summary {
   cursor: pointer;
 }
 
-/* The role rail */
+/* The job feed list */
 
-.rail {
+.job-feed .feed-inner {
   display: grid;
   align-content: start;
   gap: 1rem;
@@ -1123,60 +1188,74 @@ blockquote::after {
   padding-inline-start: 1.25rem;
 }
 
-/* Phones and narrow windows: one column. The role list is the home screen. */
+/* Phones: nav compresses; job board toggles list vs detail */
 
 @media (max-width: 56rem) {
-  .top-inner {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+  .nav-rail {
+    position: relative;
+    height: auto;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 0.65rem 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+  .nav-rail .brand {
+    grid-column: 1;
+  }
+  .nav-rail nav {
+    grid-column: 1 / -1;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    overflow-x: auto;
+    padding-bottom: 0.15rem;
+  }
+  .nav-foot {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
     flex-wrap: wrap;
-    min-height: var(--top);
-    padding-block: 0.55rem;
-    gap: 0.5rem 0.75rem;
+    gap: 0.35rem;
+    justify-content: flex-end;
+    margin-top: 0;
   }
-  .wordmark {
-    font-size: 1.35rem;
+  .nav-paste {
+    display: none;
   }
-  nav {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    margin-inline-start: 0;
-    order: 3;
+  .board-toolbar-row {
+    grid-template-columns: 1fr;
   }
-  nav a {
-    padding-inline: 0.6rem;
+  .board-split {
+    grid-template-columns: 1fr;
   }
-  /* In pixels: the text is smaller on a phone, but fingers are not. */
-  .top nav a,
-  .top .brand,
-  .top .theme,
-  .rail button,
-  .rail .job-foot .bookmark-btn,
-  .rail .button,
-  .rail summary,
-  .rail select {
-    min-height: 40px;
+  .board-split .job-detail {
+    display: none;
   }
-  /* The whole card opens the role. Its link is made tall enough by itself too. */
-  .rail a:not(.button) {
-    display: inline-block;
-    min-height: 24px;
+  .board-split.shows-detail .job-feed {
+    display: none;
   }
-  .theme {
-    margin-inline-start: auto;
-  }
-  .workspace-grid {
+  .board-split.shows-detail .job-detail {
     display: block;
   }
-  .rail {
+  .rail,
+  .job-feed {
     position: relative;
     top: auto;
     height: auto;
     overflow: visible;
     border-right: 0;
-    background: none;
   }
-  .at-page .rail,
-  .at-home main {
-    display: none;
+  .nav-rail nav a,
+  .nav-rail button,
+  .rail button,
+  .rail .job-foot .bookmark-btn,
+  .job-open {
+    min-height: 44px;
+  }
+  .detail-board .board-back {
+    display: block;
   }
 }
 @media (max-width: 34rem) {

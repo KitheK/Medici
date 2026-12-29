@@ -51,7 +51,7 @@ test("with nothing marked, the board says how to start", async () => {
   mountApplications(root, { api, marks: memoryMarks() });
   await settle();
   assert.match(text(root), /Nothing tracked yet/);
-  assert.match(text(root), /Roles/);
+  assert.match(text(root), /Jobs/);
 });
 
 test("stage filter shows one column and updates counts on the heading", async () => {

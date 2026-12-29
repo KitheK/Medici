@@ -217,13 +217,13 @@ def test_the_app_works_in_a_browser(app):
     assert board["columns"]["1440"] >= 2 and board["columns"]["1024"] >= 2
     assert board["columns"]["375"] == 1
     frame = seen["frame"]
-    assert (frame["wrong"], frame["back"]) == ("#/", "#/saved")
-    assert frame["tracked"] == "Applications (1)"
+    assert (frame["wrong"], frame["back"]) == ("#/listing/1", "#/saved")
+    assert frame["tracked"] == "Tracker (1)"
     assert frame["themes"] == ["dark", "dark"]
     assert not frame["small"], f"too small to tap on a phone: {frame['small']}"
     assert not frame["thin"], f"links too thin to tap on a phone: {frame['thin']}"
     assert frame["chip"] == {
-        "375": [False, True],
+        "375": [True, True],
         "768": [True, True],
         "1024": [True, True],
         "1280": [True, True],
@@ -245,3 +245,8 @@ def test_the_app_works_in_a_browser(app):
     phone = seen["phone"]
     assert phone["before"] > 200 and phone["onRole"] == 0
     assert phone["back"] == phone["link"] == phone["before"]
+    assert seen["failedSave"] == {
+        "asked": ["Leave without saving your changes?"] * 2,
+        "at": "#/listing/1",
+        "text": "Typed and not saved",
+    }
