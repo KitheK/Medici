@@ -23,7 +23,7 @@ python -m medici.refresh        # fetch new listings now
 python -m medici.batch --budget 2.50 --limit 20               # research the newest listings
 python -m medici.agent "Research listing 12" --budget 0.50    # asks before every save
 python -m medici.network        # check your saved people's pages again
-python -m medici.compare run_test.py --rehearse    # compare the AI services on your postings; free without a key
+python -m medici.compare postings.json --rehearse  # compare the AI services on your postings; free without a key
 python -m medici.mcp --show-setup                  # connect an AI app on this computer: docs/mcp.md
 ```
 

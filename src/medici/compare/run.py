@@ -11,14 +11,17 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from medici.batch.budget import Budget, BudgetExhausted, MeteredClient, MeteredSearch
+from medici.compare.reasons import NETWORK, NO_ANSWER, OTHER, kinds
 from medici.contacts import Contact
 from medici.discovery.people import doubted, find_people, suggestable
 from medici.discovery.search import SearchClient
-from medici.drafts import draft_email
+from medici.drafts import DraftRejectedError, draft_email
 from medici.model import ModelClient, ModelError
+from medici.model.client import TransportError
 from medici.posting import Posting
 from medici.resume.prompt.generate import generate_resume
 from medici.resume.schema.facts import UserFacts
+from medici.resume.schema.validate import ValidationError
 from medici.scoring.score import ScoredContact, choose_people
 
 WRITING_POSTINGS = 3  # an email and a resume for each of the first few
@@ -58,13 +61,26 @@ class Row:
 
 
 @dataclass(slots=True)
+class Writing:
+    """How often one kind of writing passed, was refused by the checks or failed, and why."""
+
+    passed: int = 0
+    refused: int = 0
+    failed: int = 0
+    reasons: Counter[str] = field(default_factory=Counter)  # kinds, each once for each piece
+
+    def total(self) -> int:
+        return self.passed + self.refused + self.failed
+
+
+@dataclass(slots=True)
 class Result:
     provider: str
     searched: bool
     rows: list[Row] = field(default_factory=list)
     why: Counter[str] = field(default_factory=Counter)  # what the people search logged
-    emails: Counter[str] = field(default_factory=Counter)
-    resumes: Counter[str] = field(default_factory=Counter)
+    emails: Writing = field(default_factory=Writing)
+    resumes: Writing = field(default_factory=Writing)
     writing_seconds: float = 0.0
     stopped: bool = False  # the cost cap was reached
 
@@ -104,9 +120,13 @@ def measure(
     budget: Budget,
     is_suppressed: Callable[[Contact, Posting], bool],
     tell: Callable[[str], None] = lambda _line: None,
+    save: Callable[[Result], None] = lambda _result: None,
     clock: Callable[[], float] = time.monotonic,
 ) -> Result:
-    """Everything is in counts, except ``Row.people``. ``make_search`` None: it cannot search."""
+    """Everything is in counts, except ``Row.people``. ``make_search`` None: it cannot search.
+
+    ``save`` is given the result so far after each posting and each piece of writing.
+    """
     result = Result(provider, searched=make_search is not None)
     try:
         if make_search is not None:
@@ -116,18 +136,22 @@ def measure(
                     result.rows.append(
                         _search(posting, make_search(), budget, is_suppressed, clock)
                     )
+                    save(result)
         began = clock()
         metered = MeteredClient(client, budget)
         for number, posting in enumerate(postings[:WRITING_POSTINGS], 1):
             tell(f"{provider}: writing, {number} of {len(postings[:WRITING_POSTINGS])}")
-            result.emails[
-                _outcome(
-                    lambda p=posting: draft_email(p, "Robin Example", "Recruiter", FACTS, metered)
-                )
-            ] += 1
             text = "\n".join(filter(None, (posting.title, posting.company)))
-            result.resumes[_outcome(lambda t=text: generate_resume(FACTS, metered, t))] += 1
-        result.writing_seconds = clock() - began
+            for writing, write in (
+                (
+                    result.emails,
+                    lambda p=posting: draft_email(p, "Robin Example", "Recruiter", FACTS, metered),
+                ),
+                (result.resumes, lambda t=text: generate_resume(FACTS, metered, t)),
+            ):
+                _add(writing, write)
+                result.writing_seconds = clock() - began
+                save(result)
     except BudgetExhausted:
         result.stopped = True
     return result
@@ -161,13 +185,21 @@ def _search(
     )
 
 
-def _outcome(write: Callable[[], object]) -> str:
+def _add(writing: Writing, write: Callable[[], object]) -> None:
+    """Write one piece and count how it went. No text of it is kept, only the kinds of problem."""
     try:
         write()
-    except BudgetExhausted:
-        raise
+    except TransportError:
+        writing.failed += 1
+        writing.reasons[NETWORK] += 1
     except ModelError:
-        return "failed"
-    except ValueError:  # the checks on facts or wording refused it twice
-        return "refused by the checks"
-    return "passed"
+        writing.failed += 1
+        writing.reasons[NO_ANSWER] += 1
+    except (DraftRejectedError, ValidationError) as error:
+        writing.refused += 1
+        writing.reasons.update(kinds(error.problems))
+    except ValueError:  # the posting itself cannot be written about
+        writing.refused += 1
+        writing.reasons[OTHER] += 1
+    else:
+        writing.passed += 1

@@ -42,7 +42,9 @@ accounts. `owner_id` keeps saved contacts apart in code, but nothing signs anyon
   taken out and the user has seen the result. Cleaning is by pattern and can miss an unusual detail.
 - **The choice of AI services** is in `providers.json` beside the keys. It holds names of services and no key.
 - **The comparison** (`python -m medici.compare`) writes one page that names real people to the user's home
-  folder. A folder inside a repository is refused, and the counts file holds no names.
+  folder. A folder inside a repository is refused, and the counts file holds no names: why writing was refused
+  is given in fixed words. Both files are saved as the run goes, marked unfinished, and a partial page follows
+  the same opt-out rules. It reads a JSON list of postings and never runs a script.
 - **The demo** has a database in memory and a key store that keeps nothing. It never reads, changes or
   tests a real key, and never opens the logos folder (`tests/api/test_demo.py`).
 

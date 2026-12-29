@@ -3142,6 +3142,47 @@
       "notes": "Plan and agreed interfaces: docs/providers-plan.md (owner, 2026-12-26)."
     },
     {
+      "id": "E17-7",
+      "title": "Writing retries that say what was wrong, and a comparison that keeps its results",
+      "epic": "E17",
+      "depends_on": [
+        "E17-4",
+        "E17-5",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:providers"
+      ],
+      "files_allowed": [
+        "src/medici/resume/prompt/**",
+        "src/medici/drafts/**",
+        "src/medici/compare/**",
+        "tests/resume/**",
+        "tests/drafts/**",
+        "tests/compare/**",
+        "docs/**",
+        "README.md"
+      ],
+      "acceptance": [
+        "$ pytest tests/resume tests/drafts tests/compare -q",
+        "A resume's second try is told what was wrong with the first, inside an untrusted block that no text can close; there are at most two tries, and no check is looser (tested)",
+        "An email gets a third try only when a stock phrase is the only problem left; there are never more than three calls, and the spending cap applies to each (tested)",
+        "The comparison counts refused and failed writing, by kind of reason, in fixed words only: never the model's text, a posting or a name (tested, privacy)",
+        "A comparison that is stopped partway leaves its finished counts on disk, marked unfinished, and the opt-out rules hold for a partial page too (tested, privacy)",
+        "The comparison takes only a JSON list of postings and never runs a script; a .py file gets an error that shows the format (tested)"
+      ],
+      "status": "done",
+      "passes": true,
+      "notes": "Owner, 2026-12-27, after live runs: Anthropic had 0 of 3 resumes pass and Gemini 1 of 3 emails. Whether this helps needs another live run by the owner. README.md is listed because it names the script that is no longer read."
+    },
+    {
       "id": "E18-1",
       "title": "The shared tools, with every rule enforced in one place",
       "epic": "E18",

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import replace
 
-from medici.model.client import ModelClient, ModelError
+from medici.model.client import ModelClient, ModelError, TransportError
 from medici.resume.prompt.bullets import validate_bullet_content
 from medici.resume.prompt.prompt import RESUME_JSON_SCHEMA, build_resume_prompt, format_dates
 from medici.resume.schema.facts import (
@@ -73,31 +73,40 @@ def _with_links(doc: ResumeDocument, facts: UserFacts) -> ResumeDocument:
     return replace(doc, projects=tuple(replace(p, link=link(p)) for p in doc.projects))
 
 
+MALFORMED = "the answer was not one complete resume JSON object that matches the schema"
+
+
 def generate_resume(
     facts: UserFacts | Mapping[str, object],
     client: ModelClient,
     posting: str | None = None,
 ) -> ResumeDocument:
-    """Return schema- and fact-valid resume JSON from the model."""
+    """Return schema- and fact-valid resume JSON from the model.
+
+    There are two tries. The second is told what was wrong with the first.
+    """
     user = facts if isinstance(facts, UserFacts) else UserFacts.from_dict(facts)
-    prompt = build_resume_prompt(user, posting)
     last_error: Exception | None = None
+    problems: tuple[str, ...] = ()
     for _ in range(2):
+        prompt = build_resume_prompt(user, posting, problems)
         try:
             raw = client.complete_json(prompt, RESUME_JSON_SCHEMA)
             doc = ResumeDocument.from_dict(raw)
             validate_resume(doc, user)
             validate_bullet_content(doc, user)
         except ValidationError as exc:
-            last_error = exc
+            last_error, problems = exc, exc.problems
             continue
         except (ValueError, TypeError, KeyError) as exc:
             parse_error = ModelError("model returned malformed resume JSON")
             parse_error.__cause__ = exc
-            last_error = parse_error
+            last_error, problems = parse_error, (MALFORMED,)
             continue
         except ModelError as exc:
             last_error = exc
+            if not isinstance(exc, TransportError):  # an answer came, and it could not be used
+                problems = (MALFORMED,)
             continue
         return _with_links(doc, user)
     if isinstance(last_error, ValidationError):
