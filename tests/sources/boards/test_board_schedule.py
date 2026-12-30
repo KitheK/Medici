@@ -37,9 +37,7 @@ def fetch(companies, schedule, *, now=feeds.NOW, fails=(), **options):
 
 def test_a_long_list_is_spread_over_refreshes_and_starts_again(conn):
     schedule = BoardSchedule(conn)
-    runs = [
-        fetch(COMPANIES, schedule, now=feeds.ago(10 - day), batch=2) for day in range(4)
-    ]
+    runs = [fetch(COMPANIES, schedule, now=feeds.ago(10 - day), batch=2) for day in range(4)]
     assert runs == [["c0", "c1"], ["c2", "c3"], ["c4", "c0"], ["c1", "c2"]]
 
 

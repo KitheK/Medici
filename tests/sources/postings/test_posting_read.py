@@ -1,0 +1,226 @@
+"""Opening each posting once, politely, against an invented web (E10-5)."""
+
+from __future__ import annotations
+
+import json
+import threading
+from dataclasses import replace
+from datetime import UTC, datetime
+from io import BytesIO
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+
+import pytest
+
+from medici.listings.models import RawListing
+from medici.listings.store import add_listings, init_listings, list_live
+from medici.sources.postings.read import MAX_PAGES, PostingReader, fetch_descriptions
+from medici.store.db import connect
+
+NOW = datetime(2026, 12, 30, tzinfo=UTC)
+TEXT = "You will write Python with a small team that ships every week. " * 4
+PAGE = (
+    '<script type="application/ld+json">'
+    + json.dumps({"@type": "JobPosting", "description": TEXT})
+    + "</script>"
+).encode()
+URL = "https://careers.oakmoss.example/job/1"
+
+
+class Response(BytesIO):
+    status = 200
+
+
+class Web:
+    def __init__(self, pages: dict) -> None:
+        self.pages = pages
+        self.asked: list[str] = []
+        self.sent: list[tuple[str, float]] = []
+        self.now = 100.0
+        self._lock = threading.Lock()
+
+    def open(self, request, timeout=None):
+        url = request.full_url
+        assert url.isascii()
+        with self._lock:
+            self.asked.append(url)
+            self.sent.append((urlsplit(url).netloc, self.now))
+        answer = self.pages.get(url, 404)
+        if isinstance(answer, bytes):
+            return Response(answer)
+        if isinstance(answer, Exception):
+            raise answer
+        location = answer if isinstance(answer, str) else ""
+        code = 302 if isinstance(answer, str) else answer
+        raise HTTPError(url, code, "no", {"Location": location}, None)
+
+    def sleep(self, seconds: float) -> None:
+        with self._lock:
+            self.now += seconds
+
+    def reader(self) -> PostingReader:
+        return PostingReader(urlopen_fn=self.open, clock=lambda: self.now, sleep=self.sleep)
+
+    @property
+    def opened(self) -> list[str]:
+        return [url for url in self.asked if not url.endswith("/robots.txt")]
+
+
+def listing(url: str = URL, **changes) -> RawListing:
+    return replace(
+        RawListing("simplify", "Oakmoss", "Intern", url, ("Toronto",), NOW, None, None), **changes
+    )
+
+
+@pytest.fixture
+def conn(tmp_path):
+    conn = connect(tmp_path / "medici.db")
+    init_listings(conn)
+    yield conn
+    conn.close()
+
+
+def run(conn, web: Web, *rows: RawListing) -> list[str | None]:
+    """What a refresh does. Returns the descriptions the listings then have, in their order."""
+    add_listings(conn, rows, now=NOW)
+    add_listings(conn, fetch_descriptions(conn, web.reader, now=NOW), now=NOW)
+    found = {row.raw.url: row.raw.description for row in list_live(conn, now=NOW)}
+    return [found[row.url] for row in rows]
+
+
+def test_a_listing_without_a_description_gets_the_one_on_its_page(conn):
+    assert run(conn, Web({URL: PAGE}), listing()) == [TEXT.strip()]
+
+
+def test_only_live_listings_without_one_are_opened_and_never_pasted_ones(conn):
+    web = Web({})
+    have = listing("https://a.example/1", description="Here already.")
+    pasted = listing("https://b.example/1", source="pasted")
+    run(conn, web, have, pasted)
+    assert web.asked == []
+
+
+def test_a_page_without_one_is_not_opened_again(conn):
+    web = Web({URL: b"<html>Loading</html>"})
+    assert run(conn, web, listing()) == [None]
+    run(conn, web)
+    assert web.opened == [URL]
+
+
+@pytest.mark.parametrize("gone", [404, 403, 410])
+def test_a_page_that_refuses_is_not_opened_again(conn, gone):
+    web = Web({URL: gone})
+    run(conn, web, listing())
+    run(conn, web)
+    assert web.opened == [URL]
+
+
+@pytest.mark.parametrize("failure", [URLError("offline"), TimeoutError(), 500, 503, 429])
+def test_a_page_that_could_not_be_reached_is_tried_at_the_next_refresh(conn, failure):
+    web = Web({URL: failure})
+    assert run(conn, web, listing()) == [None]
+    web.pages[URL] = PAGE
+    run(conn, web)
+    assert list_live(conn, now=NOW)[0].raw.description == TEXT.strip()
+
+
+@pytest.mark.parametrize("failure", [URLError("offline"), TimeoutError(), 500])
+def test_being_offline_does_not_mean_a_page_has_none(conn, failure):
+    """Without robots.txt nothing is opened, but that is no answer about the page."""
+    second = "https://careers.oakmoss.example/job/2"
+    web = Web({"https://careers.oakmoss.example/robots.txt": failure, URL: PAGE, second: PAGE})
+    assert run(conn, web, listing(), listing(second)) == [None, None]
+    assert web.opened == []
+    del web.pages["https://careers.oakmoss.example/robots.txt"]
+    run(conn, web)
+    assert sorted(web.opened) == [URL, second]
+
+
+@pytest.mark.parametrize("busy", [429, 503])
+def test_a_site_that_is_busy_is_left_alone_until_the_next_refresh(conn, busy):
+    """All customers of a hiring service count: it is one site to them too."""
+    first, second = "https://a.jobsite.example/1", "https://b.jobsite.example/2"
+    web = Web({first: busy, second: PAGE, URL: PAGE})
+    found = run(conn, web, listing(first), listing(second), listing())
+    assert found == [None, None, TEXT.strip()]
+    assert second not in web.asked
+
+
+def test_one_request_a_second_for_each_site(conn):
+    hosts = ["a.jobsite.example", "b.jobsite.example", "a.jobsite.example"]
+    web = Web({f"https://{host}/{n}": PAGE for n, host in enumerate(hosts)})
+    found = run(conn, web, *(listing(f"https://{h}/{n}") for n, h in enumerate(hosts)))
+    assert found == [TEXT.strip()] * 3
+    times = [at for _host, at in web.sent]
+    assert len(times) == 5  # two robots.txt and three pages
+    assert all(b - a >= 1 for a, b in zip(times, times[1:], strict=False))
+
+
+def test_robots_txt_is_obeyed(conn):
+    rules = b"User-agent: *\nDisallow: /job\n"
+    web = Web({"https://careers.oakmoss.example/robots.txt": rules, URL: PAGE})
+    assert run(conn, web, listing()) == [None]
+    assert web.opened == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://careers.oakmoss.example/1",
+        "https://www.linkedin.com/jobs/view/1",
+        "https://ca.linkedin.com/jobs/view/1",
+        "https://127.0.0.1/1",
+        "https://printer.local/1",
+        "https://careers.oakmoss.example:8443/1",
+        "https://user:secret@careers.oakmoss.example/1",
+    ],
+)
+def test_an_address_medici_may_not_read_is_never_asked(conn, url):
+    web = Web({url: PAGE})
+    assert run(conn, web, listing(url)) == [None]
+    assert web.asked == []
+
+
+def test_a_redirect_is_followed_on_the_same_host_only(conn):
+    web = Web({URL: "/job/1-en?a=b", f"{URL}-en?a=b": PAGE})
+    assert run(conn, web, listing()) == [TEXT.strip()]
+    other = "https://b.oakmoss.example/2"
+    web = Web({other: "https://login.elsewhere.example/"})
+    assert run(conn, web, listing(other)) == [None]
+    assert not [url for url in web.asked if "elsewhere" in url]
+
+
+def test_a_redirect_to_an_address_with_accents(conn):
+    """A server sends the bytes as they are; the library reads them as Latin-1."""
+    raw = "/job/Développeur 1".encode().decode("latin-1")
+    web = Web({URL: raw, "https://careers.oakmoss.example/job/D%C3%A9veloppeur%201": PAGE})
+    assert run(conn, web, listing()) == [TEXT.strip()]
+
+
+def test_a_page_too_large_is_left(conn):
+    assert run(conn, Web({URL: PAGE + b" " * 6_000_000}), listing()) == [None]
+
+
+def test_bamboohr_is_asked_for_its_public_json(conn):
+    url = "https://oakmoss.bamboohr.com/careers/260/"
+    data = json.dumps({"result": {"jobOpening": {"description": TEXT}}}).encode()
+    web = Web({"https://oakmoss.bamboohr.com/careers/260/detail": data})
+    assert run(conn, web, listing(url)) == [TEXT.strip()]
+
+
+def test_a_refresh_opens_a_bounded_number_and_the_next_one_goes_on(conn, monkeypatch):
+    monkeypatch.setattr("medici.sources.postings.read.MAX_PAGES", 2)
+    urls = [f"https://careers.oakmoss.example/job/{n}" for n in range(3)]
+    web = Web(dict.fromkeys(urls, PAGE))
+    assert run(conn, web, *map(listing, urls)).count(None) == 1
+    run(conn, web)
+    assert sorted(web.opened) == urls
+    assert MAX_PAGES >= 200
+
+
+@pytest.mark.privacy
+def test_nothing_about_a_posting_is_logged(conn, caplog, capfd):
+    caplog.set_level("DEBUG")
+    web = Web({URL: URLError("careers.oakmoss.example")})
+    run(conn, web, listing())
+    assert "akmoss" not in caplog.text + "".join(capfd.readouterr())

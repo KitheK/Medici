@@ -1,0 +1,193 @@
+"""Open the page of each listing that came without a description, once, and take it from there."""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from dataclasses import replace
+from datetime import datetime
+from typing import Any
+from urllib.error import HTTPError
+from urllib.parse import quote, urljoin, urlsplit
+from urllib.request import Request
+
+from medici.fetch.allowlist import NotAllowed, company_host
+from medici.fetch.connect import checked_opener
+from medici.fetch.ratelimit import RateLimiter
+from medici.fetch.robots import REDIRECT_CODES, USER_AGENT, RobotsCache
+from medici.listings.models import RawListing
+from medici.listings.store import list_live
+from medici.sources.postings.page import description_in
+
+MAX_PAGES = 300  # in one refresh
+MAX_BYTES = 5 * 1024 * 1024
+_MAX_REDIRECTS = 3
+_TIMEOUT = 20
+_AT_ONCE = 8  # sites, never two requests to one
+_BUSY = frozenset({429, 503})
+
+# Nothing but the listing's number: it goes when the listing goes.
+_DDL = """
+CREATE TABLE IF NOT EXISTS postings_without_description (
+    listing_id INTEGER PRIMARY KEY REFERENCES listings (id) ON DELETE CASCADE
+)
+"""
+
+
+class Later(Exception):
+    """The page could not be reached. Worth another try at the next refresh."""
+
+
+class Busy(Later):
+    """The site asked for fewer requests."""
+
+
+def fetch_descriptions(
+    conn: sqlite3.Connection, new_reader: Callable[[], PostingReader], *, now: datetime
+) -> list[RawListing]:
+    """The live listings that had no description, with the one from their page.
+
+    Adding them again fills the gap. ``new_reader`` gives each site its own reader.
+    """
+    conn.execute(_DDL)
+    empty = {row[0] for row in conn.execute("SELECT * FROM postings_without_description")}
+    sites: dict[str, list[tuple[int, RawListing]]] = {}
+    missing = [
+        (listing.id, listing.raw)
+        for listing in list_live(conn, now=now)
+        if not listing.raw.description
+        and listing.raw.source != "pasted"
+        and listing.id not in empty
+        and may_open(listing.raw.url)
+    ]
+    for number, raw in missing[:MAX_PAGES]:
+        sites.setdefault(_site(raw.url), []).append((number, raw))
+
+    found: list[RawListing] = []
+    with ThreadPoolExecutor(_AT_ONCE) as pool:
+        for answers in pool.map(lambda rows: _read_site(new_reader(), rows), sites.values()):
+            for number, raw, text in answers:
+                if text:
+                    found.append(replace(raw, description=text))
+                else:
+                    empty.add(number)
+    with conn:
+        conn.executemany(
+            "INSERT OR IGNORE INTO postings_without_description VALUES (?)",
+            [(number,) for number in empty],
+        )
+    return found
+
+
+def _read_site(
+    reader: PostingReader, rows: list[tuple[int, RawListing]]
+) -> list[tuple[int, RawListing, str | None]]:
+    answers = []
+    for number, raw in rows:
+        try:
+            answers.append((number, raw, reader.description(raw.url)))
+        except Busy:
+            break
+        except Later:
+            continue
+    return answers
+
+
+def may_open(url: str) -> bool:
+    """An https address on a public name, without a password or a port of its own."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+        return parts.scheme == "https" and parts.netloc.lower() == company_host(host)
+    except (NotAllowed, ValueError):
+        return False
+
+
+def _site(url: str) -> str:
+    """The last two parts of the name, which all customers of a hiring service share."""
+    return ".".join((urlsplit(url).hostname or "").split(".")[-2:])
+
+
+def _public_json(url: str) -> str:
+    """BambooHR's page is empty until its script has run. The script asks this address."""
+    found = re.match(r"(https://[\w-]+\.bamboohr\.com/careers/\d+)(?:/|\?|$)", url)
+    return f"{found[1]}/detail" if found else url
+
+
+class PostingReader:
+    """Reads the pages of one site. The arguments replace the network and the waiting, for tests."""
+
+    def __init__(
+        self,
+        *,
+        urlopen_fn: Callable[..., Any] | None = None,
+        clock: Callable[[], float] | None = None,
+        sleep: Callable[[float], None] | None = None,
+    ) -> None:
+        self._open = urlopen_fn or checked_opener().open  # follows no redirect
+        self._down: set[str] = set()  # hosts whose robots.txt could not be read
+        self._limiter = RateLimiter(clock=clock, sleep=sleep)
+        self._robots = RobotsCache()
+
+    def _wait(self, host: str) -> None:
+        self._limiter.wait(_site(f"https://{host}"))
+
+    def description(self, url: str) -> str | None:
+        """The description, None when there is none to have, or ``Later``."""
+        page = self._get(_public_json(_ascii(url)))
+        return description_in(page) if page else None
+
+    def _open_robots(self, request: Request, timeout: int) -> Any:
+        try:
+            return self._open(request, timeout=timeout)
+        except HTTPError as error:
+            if error.code >= 500:
+                self._down.add(request.host)
+            raise
+        except Exception:
+            self._down.add(request.host)
+            raise
+
+    def _get(self, url: str) -> str | None:
+        host = urlsplit(url).netloc
+        for _hop in range(_MAX_REDIRECTS + 1):
+            if not self._robots.can_fetch(
+                url, urlopen_fn=self._open_robots, before_fetch=self._wait
+            ):
+                if host in self._down:
+                    raise Later
+                return None
+            self._wait(host)
+            try:
+                request = Request(url, headers={"User-Agent": USER_AGENT})
+                with closing(self._open(request, timeout=_TIMEOUT)) as response:
+                    body = response.read(MAX_BYTES + 1)
+            except HTTPError as error:
+                error.close()
+                if error.code in _BUSY:
+                    raise Busy from None
+                if error.code >= 500:
+                    raise Later from None
+                target = error.headers.get("Location") if error.code in REDIRECT_CODES else None
+                url = _ascii(urljoin(url, target)) if target else ""
+                if not may_open(url) or urlsplit(url).netloc != host:
+                    return None
+            except NotAllowed:
+                return None
+            except Exception:  # noqa: BLE001 - its message could quote the address
+                raise Later from None
+            else:
+                return body.decode("utf-8", "replace") if len(body) <= MAX_BYTES else None
+        return None
+
+
+def _ascii(url: str) -> str:
+    """The address with accents and spaces escaped, also when its bytes were read as Latin-1."""
+    try:
+        url = url.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        pass
+    return quote(url, safe="%/:=&?~#+!$,;'@()*[]")
