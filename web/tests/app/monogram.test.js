@@ -137,6 +137,16 @@ test("an old logo stays until the sharper one that Medici looks for has loaded",
   assert.deepEqual(all(logo, "img").map((img) => img.getAttribute("src")), [sharper.logo]);
 });
 
+test("a row drawn again while Medici looks for a sharper logo shows the old one at once", async () => {
+  answers = [{ ...FOUND, size: 48, looking: true }];
+  await comeIntoView(show({ id: 77 }));
+  const again = show({ id: 77 });
+  await comeIntoView(again);
+  assert.equal(asked.length, 1);
+  loaded();
+  assert.equal(all(again, "img")[0].getAttribute("src"), FOUND.logo);
+});
+
 test("the same logo is not loaded twice when a second look finds nothing new", async () => {
   answers = [{ ...FOUND, size: 48, looking: true }, { ...FOUND, size: 48 }];
   const logo = show();

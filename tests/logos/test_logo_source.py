@@ -756,6 +756,12 @@ def test_a_small_icon_is_better_than_none():
     assert site(icon("/a.png"), a_png=png(16)).find()[1] == png(16)
 
 
+def test_an_icon_file_drawn_from_the_top_down_is_measured_too():
+    data = ico(48)
+    height = struct.pack("<i", 96)
+    assert image_size(data.replace(height, struct.pack("<i", -96), 1)) == (48, 48)
+
+
 def test_there_is_a_limit_on_the_images_of_one_site():
     many = [{"src": f"/m{n}.png", "sizes": "64x64"} for n in range(20)]
     data = {"@type": "Brand", "url": HOME, "logo": [f"/l{n}.png" for n in range(20)]}
@@ -780,7 +786,7 @@ def with_data(data: object, **files: bytes) -> Web:
     [
         {"@type": "Organization", "name": "Oakmoss Inc.", "logo": "/l.png"},
         {"@type": "Corporation", "url": HOME, "logo": {"@type": "ImageObject", "url": "/l.png"}},
-        {"@graph": [{"@type": "WebSite", "publisher": {"@id": f"{HOME}#o", "logo": "/l.png"}}]},
+        {"@graph": [{"@type": "WebSite", "publisher": {"url": HOME, "logo": "/l.png"}}]},
         [{"@type": "Brand", "name": "Oakmoss", "logo": [{"contentUrl": f"{HOME}l.png"}]}],
     ],
 )
@@ -795,6 +801,10 @@ def test_the_logo_in_the_structured_data_of_the_company(data):
         {"@type": "Organization", "name": "Someone else", "logo": "/l.png"},
         {"@type": "Organization", "url": "https://partner.example/", "logo": "/l.png"},
         {"@type": "Organization", "logo": "/l.png"},  # whose?
+        {"@type": "Organization", "@id": f"{HOME}#acme", "name": "Acme", "logo": "/l.png"},
+        {"@type": "Organization", "@id": f"{HOME}#acme", "logo": "/l.png"},
+        {"@type": "Brand", "url": f"{HOME}brands/acme", "name": "Acme", "logo": "/l.png"},
+        {"@type": "Brand", "url": f"{HOME}brands/acme", "logo": "/l.png"},
         {"@type": "Organization", "name": "Oakmoss", "image": "/l.png"},
         {"@type": "Organization", "name": "Oakmoss", "logo": 5},
         {"@type": "Organization", "name": "Oakmoss", "logo": "https://media.licdn.com/l.png"},

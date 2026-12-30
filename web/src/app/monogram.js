@@ -40,7 +40,9 @@ function askLater(logo, id) {
 
 /** Medici says where the logo is, or that there is none: a missing image would be an error. */
 async function ask(logo, id) {
-  if (missing.get(id)?.at > Date.now()) {
+  const pending = missing.get(id);
+  if (pending?.at > Date.now()) {
+    if (pending.kept) show(logo, pending.kept.logo, pending.kept.size);
     askLater(logo, id);
     return;
   }
@@ -50,16 +52,21 @@ async function ask(logo, id) {
   } catch {
     // Medici is not running: the page says so elsewhere, and the letters stay.
   }
-  if (typeof answer?.logo === "string" && answer.logo.startsWith("/api/logo?")) {
-    if (answer.size === null || answer.size >= SMALLEST_SHOWN) show(logo, answer.logo, answer.size);
-    if (!answer.looking) missing.delete(id);
-  }
+  if (shows(answer)) show(logo, answer.logo, answer.size);
   if (answer?.looking) {
     const tries = (missing.get(id)?.tries ?? 0) + 1;
     const wait = RETRY_AFTER[Math.min(tries, RETRY_AFTER.length) - 1];
-    missing.set(id, { tries, at: Date.now() + wait * 1000 });
+    missing.set(id, { tries, at: Date.now() + wait * 1000, kept: shows(answer) ? answer : null });
     askLater(logo, id);
+  } else if (answer) {
+    missing.delete(id);
   }
+}
+
+/** Whether an answer has a logo to show: one of Medici's own server, with enough pixels. */
+function shows(answer) {
+  const own = typeof answer?.logo === "string" && answer.logo.startsWith("/api/logo?");
+  return own && (answer.size === null || answer.size >= SMALLEST_SHOWN);
 }
 
 /** `size` is its pixels along the longer side, or null for a drawing, which is sharp at any size. */

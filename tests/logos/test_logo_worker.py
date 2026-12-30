@@ -194,6 +194,15 @@ def test_a_second_look_that_finds_nothing_larger_keeps_the_logo_and_is_the_last(
     assert len(world.source.asked) == 1
 
 
+def test_a_second_look_that_leads_to_another_site_believes_it(world):
+    """Sites are tried best first. An earlier version guessed more, and could be wrong."""
+    kept_before(world, png(48))
+    world.source.find = lambda *_args, **_options: ("other.example", png(32))
+    world.ask()
+    world.work()
+    assert world.ask() == ("other.example", False)
+
+
 def test_a_second_look_that_could_not_be_made_is_tried_later(world):
     kept_before(world, png(48))
     world.source.answer = Later()

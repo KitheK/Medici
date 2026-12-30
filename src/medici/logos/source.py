@@ -172,9 +172,24 @@ def _manifest_icons(body: bytes, address: str) -> list[tuple[int, str]]:
     return found
 
 
+def _is_about(entry: dict[str, Any], home: _Home, site: Site, company: str) -> bool:
+    """Whether an entry describes the company. Its name decides. Without one, its address has to be
+    the home page: a partner or a brand may have a page on the company's site."""
+    said = [entry.get(key) for key in ("name", "legalName", "alternateName")]
+    said = [name for name in said if isinstance(name, str) and name.strip()]
+    if said:
+        return any(names(company, site, name) for name in said)
+    address = entry.get("url")
+    return (
+        isinstance(address, str)
+        and _same_site(home.address, address)
+        and urlsplit(address).path in {"", "/", urlsplit(home.address).path}
+    )
+
+
 def _data_logos(home: _Home, site: Site, company: str) -> list[str]:
     """The logos that structured data gives for the company itself. Such data also describes
-    partners and customers, so an entry has to carry its name or an address on its site."""
+    partners and customers."""
     found: list[str] = []
     left: list[Any] = []
     for block in home.data[:_MAX_DATA]:
@@ -191,11 +206,7 @@ def _data_logos(home: _Home, site: Site, company: str) -> list[str]:
         if not isinstance(entry, dict):
             continue
         left += [value for value in entry.values() if isinstance(value, dict | list)]
-        said = [entry.get(key) for key in ("name", "legalName", "alternateName")]
-        where = [entry.get(key) for key in ("url", "@id")]
-        if any(isinstance(name, str) and names(company, site, name) for name in said) or any(
-            isinstance(address, str) and _same_site(home.address, address) for address in where
-        ):
+        if _is_about(entry, home, site, company):
             logos = entry.get("logo")
             for logo in logos if isinstance(logos, list) else [logos]:
                 if isinstance(logo, dict):

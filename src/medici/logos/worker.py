@@ -176,6 +176,8 @@ class Logos:
             ):
                 note["at"] = before["at"]
                 note["tried"] += [d for d in _texts(before.get("tried")) if d not in note["tried"]]
+        # Sites are tried best first, so another one than before is believed, even with a small
+        # logo: the earlier could be a guess. On the same site only a larger one replaces it.
         if (
             old
             and (image is None or note["domain"] == before["domain"])

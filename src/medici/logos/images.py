@@ -97,7 +97,7 @@ def _ico(data: bytes) -> tuple[int, int] | None:
             found.append(_png(picture))
         elif len(picture) >= 12 and picture[:4] == b"\x28\0\0\0":  # a BMP, with its mask below
             width, height = struct.unpack("<ii", picture[4:12])
-            found.append((width, height // 2))
+            found.append((width, abs(height) // 2))
     return max((size for size in found if size and min(size) > 0), key=max, default=None)
 
 
