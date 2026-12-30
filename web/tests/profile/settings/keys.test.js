@@ -8,7 +8,7 @@ import { providers } from "./providers.js";
 
 const SECRET = "sk-invented-key-for-tests-only";
 const key = (name, state = "not_set", from = null) => ({ name, state, from });
-const NONE = [key("anthropic"), key("logos"), key("opt_outs")];
+const NONE = [key("anthropic"), key("openai"), key("opt_outs")];
 const HERE = key("anthropic", "set", "medici");
 
 let root;
@@ -27,7 +27,7 @@ async function open(keys, answers = {}, context = {}) {
 const card = (title) =>
   all(root, "section").find((el) => all(el, "h2").some((heading) => text(heading) === title));
 const anthropic = () => card("Anthropic key");
-const logos = () => card("Logo.dev secret key");
+const openai = () => card("OpenAI key");
 const optOuts = () => card("Opt-out key");
 const buttons = (el) => all(el, "button").map(text);
 /** Everything the page holds: words, attributes and what is in its fields. */
@@ -41,11 +41,11 @@ test("the section is in the menu", () => assert.equal(ready, true));
 
 test("every state is said in words", async () => {
   await open(NONE);
-  for (const box of [anthropic(), logos(), optOuts()]) assert.match(text(box), /Not set/);
+  for (const box of [anthropic(), openai(), optOuts()]) assert.match(text(box), /Not set/);
 
-  await open([HERE, key("logos", "set", "terminal"), key("opt_outs", "lost")]);
+  await open([HERE, key("openai", "set", "terminal"), key("opt_outs", "lost")]);
   assert.match(text(anthropic()), /Set here/);
-  assert.match(text(logos()), /Set in the terminal/);
+  assert.match(text(openai()), /Set in the terminal/);
   assert.match(text(optOuts()), /Lost/);
   assert.match(text(optOuts()), /Put the old key back/);
 });
@@ -154,13 +154,10 @@ test("an answer that arrives after leaving changes nothing", async () => {
   assert.ok(!everything().includes(SECRET));
 });
 
-test("an empty field or Logo.dev's publishable key is caught before anything is sent", async () => {
+test("an empty field is caught before anything is sent", async () => {
   const { calls } = await open(NONE);
   await click(anthropic(), "Add key");
   assert.match(text(anthropic()), /Paste the key first/);
-  await type(field(logos(), "Key"), "pk_invented_publishable");
-  await click(logos(), "Add key");
-  assert.match(text(logos()), /publishable key/);
   assert.deepEqual(calls, [["keys"], ["providers"]]);
 });
 
@@ -181,15 +178,15 @@ test("removing asks first, and leaves a key typed in another card alone", async 
   const { calls } = await open([HERE, ...NONE.slice(1)], {
     deleteKey: { key: key("anthropic") },
   });
-  const other = field(logos(), "Key");
-  await type(other, "sk_invented_logo");
+  const other = field(openai(), "Key");
+  await type(other, "invented-other-key");
   await click(anthropic(), "Remove");
   assert.deepEqual(calls, [["keys"], ["providers"]]);
   await click(anthropic(), "Yes, remove");
   assert.deepEqual(calls.at(-1), ["deleteKey", "anthropic"]);
   assert.match(text(anthropic()), /Not set/);
   assert.match(text(anthropic()), /Key removed/);
-  assert.equal(field(logos(), "Key").value, "sk_invented_logo");
+  assert.equal(field(openai(), "Key").value, "invented-other-key");
 });
 
 test("a key set in the terminal can be tested, and the page says where to change it", async () => {
@@ -247,13 +244,10 @@ test("a save that failed keeps the field, so it can be tried again", async () =>
 test("each card says what works without the key, and where to get one", async () => {
   await open(NONE);
   assert.match(text(anthropic()), /Without it/);
-  assert.match(text(logos()), /Without it/);
-  assert.match(text(logos()), /free plan/);
-  assert.match(text(logos()), /sk_/);
+  assert.match(text(openai()), /Without it/);
   assert.match(text(optOuts()), /Without it/);
   const links = all(root, "a").map((a) => a.getAttribute("href"));
   assert.ok(links.some((href) => href.startsWith("https://platform.claude.com/")));
-  assert.ok(links.some((href) => href.startsWith("https://www.logo.dev")));
   await open([key("openai"), key("gemini")]);
   assert.match(text(card("OpenAI key")), /Without it.*You pay OpenAI/);
   assert.match(text(card("Gemini key")), /does not search the web.*Without it.*billing on/);

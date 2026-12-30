@@ -20,15 +20,23 @@ globalThis.IntersectionObserver = class {
 };
 const { companyMonogram, RETRY_AFTER } = await import("../../src/app/monogram.js");
 
-let credit;
+let images;
 let asked;
+let answers; // what Medici says, in turn; the last one again and again
 let nextId = 1000;
-const comeIntoView = (target) => {
-  if (watched.has(target)) report([{ isIntersecting: true, target }]);
+const FOUND = { logo: "/api/logo?domain=brightloom.example", looking: false };
+const LOOKING = { logo: null, looking: true };
+const NONE = { logo: null, looking: false };
+const settle = async () => {
+  for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
 };
-const answer = (kind, img = asked.at(-1)) => img.listeners.get(kind)[0]({ target: img });
-function show(props = {}) {
-  const logo = companyMonogram("Brightloom Analytics", { id: (nextId += 1), ...props });
+const comeIntoView = async (target) => {
+  if (watched.has(target)) report([{ isIntersecting: true, target }]);
+  await settle();
+};
+const loaded = (img = images.at(-1)) => img.listeners.get("load")[0]({ target: img });
+function show(props = {}, company = "Brightloom Analytics") {
+  const logo = companyMonogram(company, { id: (nextId += 1), ...props });
   document.body.append(logo);
   return logo;
 }
@@ -36,18 +44,22 @@ function show(props = {}) {
 beforeEach(() => {
   mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_800_000_000_000 });
   watched.clear();
+  images = [];
   asked = [];
+  answers = [FOUND];
+  globalThis.fetch = async (address) => {
+    asked.push(address);
+    const answer = answers.length > 1 ? answers.shift() : answers[0];
+    if (answer instanceof Error) throw answer;
+    return { ok: true, json: async () => answer };
+  };
   const document = installDom();
   const { createElement } = document;
   document.createElement = (tag) => {
     const el = createElement(tag);
-    if (tag === "img") asked.push(el);
+    if (tag === "img") images.push(el);
     return el;
   };
-  credit = document.createElement("footer");
-  credit.hidden = true;
-  document.getElementById = (id) => (id === "logo-credit" ? credit : null);
-  document.body.append(credit);
 });
 afterEach(() => mock.timers.reset());
 
@@ -58,71 +70,96 @@ test("the letters are there from the start, and a role with no id asks for nothi
   assert.equal(watched.has(alone), false);
 });
 
-test("the logo is asked of Medici's own server, only once its row is in view", () => {
+test("a company has the same colour every time, and companies do not all share one", () => {
+  const colour = (name) => show({ id: null }, name).getAttribute("data-colour");
+  assert.equal(colour("Brightloom"), colour(" brightloom "));
+  const names = ["Brightloom", "Oakmoss", "Fernhill", "Saltmarsh", "Pinegrove", "Tidewater", "Northquill"];
+  assert.ok(new Set(names.map(colour)).size >= 3);
+  const css = readFileSync(new URL("../../styles/logos.css", import.meta.url), "utf8");
+  for (const name of names) assert.ok(css.includes(`[data-colour="${colour(name)}"]`));
+  for (let number = 0; number < 8; number += 1) assert.ok(css.includes(`[data-colour="${number}"]`));
+});
+
+test("only Medici is asked, and only once the row is in view", async () => {
   const logo = show({ id: 7 });
   report([{ isIntersecting: false, target: logo }]);
-  assert.equal(asked.length, 0);
-  comeIntoView(logo);
-  assert.equal(asked.length, 1);
-  assert.equal(asked[0].getAttribute("src"), "/api/logos/7");
-  assert.equal(asked[0].getAttribute("alt"), "");
+  await settle();
+  assert.deepEqual(asked, []);
+  await comeIntoView(logo);
+  assert.deepEqual(asked, ["/api/logos/7"]);
+  assert.equal(images[0].getAttribute("src"), "/api/logo?domain=brightloom.example");
 });
 
-test("the logo and the credit appear only once a logo has loaded", () => {
+test("the logo covers the letters only once it has loaded", async () => {
   const logo = show();
-  comeIntoView(logo);
+  await comeIntoView(logo);
   assert.equal(all(logo, "img").length, 0);
-  assert.equal(credit.hidden, true);
-  answer("load");
+  loaded();
   assert.equal(all(logo, "img").length, 1);
-  assert.equal(credit.hidden, false);
-  comeIntoView(show());
-  answer("load");
-  const links = all(credit, "a");
-  assert.equal(links.length, 1);
-  assert.equal(links[0].getAttribute("href"), "https://logo.dev");
-  assert.match(links[0].getAttribute("rel"), /noopener/);
-  assert.match(text(links[0]), /Logos provided by Logo\.dev/);
 });
 
-test("a missing logo leaves the letters, and is asked for again a few times, then left", () => {
+test("an address that is not Medici's own is never put in the page", async () => {
+  for (const logo of ["https://cdn.example/i.png", "//cdn.example/i.png", "/api/listings", 5]) {
+    answers = [{ logo, looking: false }];
+    await comeIntoView(show());
+  }
+  assert.deepEqual(images, []);
+});
+
+test("a logo being looked for is asked about again a few times, then left", async () => {
+  answers = [LOOKING];
   const logo = show();
-  comeIntoView(logo);
+  await comeIntoView(logo);
   let count = 1;
   for (const seconds of RETRY_AFTER) {
-    answer("error");
     assert.equal(text(logo), "BA");
     mock.timers.tick(seconds * 1000 - 1);
-    comeIntoView(logo);
+    await comeIntoView(logo);
     assert.equal(asked.length, count);
     mock.timers.tick(1);
-    comeIntoView(logo);
+    await comeIntoView(logo);
     count += 1;
     assert.equal(asked.length, count);
   }
-  answer("error");
   mock.timers.tick(24 * 3600 * 1000);
-  comeIntoView(logo);
+  await comeIntoView(logo);
   assert.equal(asked.length, count);
-  assert.equal(all(logo, "img").length, 0);
+  assert.deepEqual(images, []);
 });
 
-test("drawing the list again does not ask again sooner, and a row that left asks no more", () => {
+test("when there is none, or Medici does not answer, the letters stay and nothing is asked again", async () => {
+  for (const answer of [NONE, new TypeError("offline")]) {
+    answers = [answer];
+    asked = [];
+    const logo = show();
+    await comeIntoView(logo);
+    mock.timers.tick(24 * 3600 * 1000);
+    await comeIntoView(logo);
+    assert.equal(asked.length, 1);
+    assert.equal(text(logo), "BA");
+  }
+});
+
+test("drawing the list again does not ask again sooner, and a row that left asks no more", async () => {
+  answers = [LOOKING, FOUND];
   const first = show();
   const id = nextId;
-  comeIntoView(first);
-  answer("error");
+  await comeIntoView(first);
   first.remove();
   const second = show({ id });
-  comeIntoView(second);
+  await comeIntoView(second);
   assert.equal(asked.length, 1);
   mock.timers.tick(RETRY_AFTER[0] * 1000);
   assert.equal(watched.has(first), false);
-  comeIntoView(second);
+  await comeIntoView(second);
   assert.equal(asked.length, 2);
+  loaded();
+  assert.equal(all(second, "img").length, 1);
 });
 
-test("the page starts with the credit hidden", () => {
-  const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
-  assert.match(html, /<footer[^>]*id="logo-credit"[^>]*\shidden/);
+test("nothing of the old logo service is left in the page", () => {
+  for (const file of ["index.html", "src/app/monogram.js", "src/profile/keys.js", "src/legal/privacy.js"]) {
+    const source = readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /logo\.dev|logo-credit|MEDICI_LOGO_KEY/i, file);
+  }
 });

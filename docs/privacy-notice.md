@@ -32,7 +32,7 @@ work email, and a one-page resume. Two groups of people are affected:
 | The user's preferences: places, remote work, words to show or hide in the role list, how their emails end, and the theme | `user_profile` table | `src/medici/profile/sections.py`, `src/medici/profile/store.py` |
 | Keys the user adds, and the opt-out key Medici can create | one file for each in the account's settings folder: encrypted with DPAPI on Windows, readable only by its owner elsewhere. Never in the database | `src/medici/settings/keystore.py`, `src/medici/settings/keys.py` |
 | Which AI service writes, which one searches, and whether the user accepted the note on Gemini | `providers.json` beside the keys; it holds no key | `src/medici/settings/choice.py` |
-| Company logos, only with a Logo.dev key | image files in the account's own folder, named by hash | `src/medici/logos/folder.py` |
+| Company logos, and a note of which web address each came from or that none was found | files in the account's own folder, named by hash | `src/medici/logos/folder.py` |
 | Opt-outs | `suppressions` table, keyed hashes only | `src/medici/store/suppression.py` |
 | In the browser: light or dark theme, a copy of the saved theme preference, time of last visit, saved listings and how far each application got (listing numbers only) | the browser's `localStorage` | `web/src/app/theme.js`, `web/src/app/marks.js` |
 
@@ -78,8 +78,11 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
 - **Preferences are not sent.** They filter the role list in the browser
   (`web/src/listings/filter.js`). The user's own line at the end of an email is added after the model
   has answered (`src/medici/drafts/email.py`).
-- **Logo.dev**, only when the user has added a key for it. Medici sends the company's
-  name for each live listing whose logo the page asks for, and nothing about a person, a role or the user (`src/medici/logos/source.py`).
+- **Company sites, for their logo.** For a live listing whose logo the page asks for, Medici reads the home page of the
+  company's site and one icon on it, once. When a listing has no address for the company, it tries the company's name with
+  `.com` and `.ca`, and goes no further than the home page unless that names the company (`src/medici/logos/domains.py`,
+  `src/medici/logos/source.py`). The site sees an ordinary visit from this computer and nothing about a person, a role or
+  the user. No logo service is asked. `MEDICI_LOGOS=off` turns this off.
 - **Key tests.** Pressing Test asks that key's own service one fixed question with that key. It sends
   nothing about the user and runs no model (`src/medici/settings/keys.py`, `test`).
 - **DNS.** To judge an email guess, Medici asks DNS whether the company's domain takes mail. It
@@ -138,7 +141,7 @@ written (`src/medici/logging/safe.py`). The server writes no access log (`src/me
 | A listing, with its people, wrong-address marks and drafts | **14 days** after Medici adds it. Then the rows are deleted, and a hash of the posting is kept so it is not added again. | `src/medici/listings/store.py` (`LISTING_LIFE`, `_remove_expired`); `ON DELETE CASCADE` in `src/medici/listings/schema.py`; `removed_listings` keeps "nothing but a hash" |
 | The user's facts and preferences | Until the user changes or deletes them | `src/medici/listings/store.py` (`write_profile`), `src/medici/profile/data.py` |
 | Keys | Until the user removes them, or deletes everything. The opt-out key cannot be removed | `src/medici/settings/keys.py` |
-| Company logos | Until no live listing names the company, or the user deletes everything. Checked hourly while Medici is open and showing roles, so a file can outlast its listing while Medici is closed | `src/medici/logos/worker.py` |
+| Company logos | Until the user deletes everything, so that a site is asked once. That none was found: 7 days. The browser may keep a copy for up to 30 days | `src/medici/logos/worker.py`, `src/medici/api/app.py` (`IMAGE_CACHE`) |
 | Browser marks | Until their listing goes | `web/src/app/marks.js` |
 | Opt-outs | Kept, so the person stays left out | `src/medici/store/suppression.py` |
 | People the user saved | **180 days** after their page was last checked, or until the user deletes them or they opt out | `src/medici/store/contacts.py` (`SAVED_RETENTION_DAYS`), `src/medici/network/save.py` (`delete_saved`, `delete_all_saved`) |
@@ -228,8 +231,7 @@ These points need a decision or a check. They are not settled here.
 4. **Notice to the people found.** They are not told when Medici finds them. Whether this needs a
    notice, and on what lawful basis their public details are processed, is for the legal read.
 5. **The AI services' handling** of what Medici sends follows the user's own account terms. Section 3a sums up
-   their public pages and is not a check of those terms, nor of the region where data is handled. The same goes
-   for Logo.dev, whose terms this notice does not describe.
+   their public pages and is not a check of those terms, nor of the region where data is handled.
 6. **A connected AI app** (section 3b) can receive names and guessed addresses of people who were never told. Decide
    whether the page's warning is enough.
 7. **Backups.** No backup feature exists yet. A later issue says backups must follow the same 14,

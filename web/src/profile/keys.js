@@ -36,18 +36,6 @@ const CARDS = {
     where: ["Make one in ", ["https://aistudio.google.com/api-keys", "Google AI Studio"], "."],
     cost: "Use a project with billing on. You pay Google for what Medici uses. Its site lists the prices.",
   },
-  logos: {
-    title: "Logo.dev secret key",
-    variable: "MEDICI_LOGO_KEY",
-    purpose: "Shows company logos. Only a company's name goes to Logo.dev.",
-    without: "Without it, everything works, and you see two letters in place of each logo.",
-    where: [
-      "Copy the secret key, which starts with sk_, from your dashboard at ",
-      ["https://www.logo.dev", "Logo.dev"],
-      ".",
-    ],
-    cost: "Logo.dev has a free plan.",
-  },
   opt_outs: {
     title: "Opt-out key",
     variable: "MEDICI_SUPPRESSION_KEY",
@@ -277,11 +265,7 @@ function keyCard(first, { api, alive, chosen, told }) {
     if (busy) return;
     const typed = entry.input.value.trim();
     entry.setError(null);
-    const wrong = !typed
-      ? "Paste the key first."
-      : name === "logos" && typed.startsWith("pk_")
-        ? "This is the publishable key. Medici needs the secret one, which starts with sk_."
-        : null;
+    const wrong = typed ? null : "Paste the key first.";
     if (wrong) {
       entry.setError(wrong);
       entry.input.focus();

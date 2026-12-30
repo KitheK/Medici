@@ -258,6 +258,20 @@ async function backOnAPhone(browser) {
   await page.close();
 }
 
+/** The logo of the first role, once Medici has it, and how many others got one. */
+async function logos(browser) {
+  const page = await open(browser, 1440, 900);
+  await page.goto(`${origin}/#/`);
+  const image = page.locator(".jobs li").first().locator(".company-logo img");
+  await image.waitFor();
+  seen.logo = {
+    src: await image.getAttribute("src"),
+    drawn: await image.evaluate((el) => el.complete && el.naturalWidth > 0),
+    others: (await page.locator(".jobs li .company-logo img").count()) - 1,
+  };
+  await page.close();
+}
+
 /** The phone layout: what is in reach, what shows only an icon, and what an open role hides. */
 async function phoneLayout(browser) {
   seen.layout = {};
@@ -487,6 +501,7 @@ async function oldLink(browser) {
   try {
     await keyThenResearch(browser);
     await writeWithAnother(browser);
+    await logos(browser);
     await phoneLayout(browser);
     await failedSave(browser);
     await frame(browser);

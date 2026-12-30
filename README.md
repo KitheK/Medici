@@ -32,9 +32,9 @@ account's settings folder, never in the database. On the same page
 you choose which AI service writes and which searches the web: Anthropic, OpenAI, or Gemini for writing only.
 Finding people needs a key for each service you chose and the opt-out key, which Medici makes for you; a missing
 one is named before anything is fetched. You can set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`,
-`MEDICI_SUPPRESSION_KEY`, `MEDICI_LOGO_KEY`, `MEDICI_MODEL_PROVIDER` and `MEDICI_SEARCH_PROVIDER` in the terminal
+`MEDICI_SUPPRESSION_KEY`, `MEDICI_MODEL_PROVIDER` and `MEDICI_SEARCH_PROVIDER` in the terminal
 instead, and those win. Your profile also holds the facts and preferences Medici uses, with a download and a delete button
-for all of it. The demo keeps no keys and contacts nobody.
+for all of it. `MEDICI_LOGOS=off` turns company logos off. The demo keeps no keys and contacts nobody.
 
 The budget is Medici's own estimate, not the real bill. `refresh` and
 `network` print a schedule with `--schedule` and install nothing.

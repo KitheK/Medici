@@ -11,12 +11,6 @@ from medici.api.service import ROUTES, Answer, find_route
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
-@pytest.mark.integration
-def test_there_is_no_logo_yet_so_the_page_shows_letters(client):
-    listing = client.get("/api/listings").json["listings"][0]["id"]
-    assert client.get(f"/api/listings/{listing}/logo").status == 404
-
-
 def test_a_name_in_an_address_is_plain_words_only():
     assert find_route("PUT", "/api/keys/opt_outs").item == "opt_outs"
     for name in ("Anthropic", "a-b", "a.b", "a" * 31, "%61", "", "1"):
@@ -35,8 +29,8 @@ def test_no_address_is_claimed_twice_and_every_part_can_answer_its_own():
 @pytest.mark.integration
 def test_an_image_is_sent_as_its_own_type_and_only_this_browser_may_keep_it(client, monkeypatch):
     image = Answer(200, image=("image/png", PNG))
-    monkeypatch.setattr(logos, "company_logo", lambda _service, _id, _body: image)
-    reply = client.get("/api/listings/1/logo")
+    monkeypatch.setattr(logos, "kept_logo", lambda _service, _query: image)
+    reply = client.get("/api/logo?domain=oakmoss.example")
     assert (reply.status, reply.headers["content-type"], reply.body) == (200, "image/png", PNG)
-    assert reply.headers["cache-control"] == "private, max-age=86400"
+    assert reply.headers["cache-control"] == "private, max-age=2592000, immutable"
     assert reply.headers["x-content-type-options"] == "nosniff"

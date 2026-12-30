@@ -51,7 +51,8 @@ SECURITY_HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cache-Control": "no-store",
 }
-IMAGE_CACHE = "private, max-age=86400"  # a day, in this browser only
+# 30 days, in this browser only: a logo's address never gets another image.
+IMAGE_CACHE = "private, max-age=2592000, immutable"
 PAGE_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -132,13 +133,14 @@ class Handler(BaseHTTPRequestHandler):
         self._unread_body = "Content-Length" in self.headers or "Transfer-Encoding" in self.headers
         try:
             self._check_sender()
-            path = urlsplit(self.path).path
+            address = urlsplit(self.path)
+            path = address.path
             if path.startswith("/api/"):
                 route = find_route(self.command, path)
                 if route.part is upload:
                     body = self._read_file(upload.FILES[route.name])
                 else:
-                    body = self._read_json() if self.command in _WRITES else None
+                    body = self._read_json() if self.command in _WRITES else address.query
                 self._write(self.server.service.handle(route, body))
             elif self.command == "GET":
                 self._write_page(path)

@@ -4,36 +4,30 @@ Issues: E15-3, E15-8, E15-11. Read the issue's `acceptance` list in `issue_map.j
 
 ## Purpose
 
-Find a company's logo and hand it to the web app.
+Find a company's logo on its own site and hand it to the web app. How and why: `docs/frontend-plan.md`, "Logos".
 
 ## Produce
 
-- `worker.py`: hands out the logos kept here at once, and fetches missing ones in one background thread.
-- `source.py`: the three requests to Logo.dev. `folder.py`: the files. `images.py`: what counts as an image.
+- `domains.py`: which web address may stand for a company. Asks nobody.
+- `source.py`: reads the home page and an icon. `images.py`: what counts as an image.
+- `folder.py`: the files: one image for each address, one note for each company.
+- `worker.py`: hands out what is kept at once, and fetches missing ones in one background thread.
 
 ## Rules for this area
 
-- Send the company's name and nothing else. Never a person, a role or the user's profile.
-- Serve only PNG, JPEG or WebP under a size limit, judged by content. Refuse SVG: it can hold scripts.
+- Ask the company's own site only: no logo service, no search engine, no other host that a page names.
+- A wrong logo is worse than letters. A guessed address, or one not named after the company, counts only when its home
+  page names the same company (`same_company`). Never loosen that to get more logos.
+- Add a company to `KNOWN` only when its address is certain and cannot be guessed.
+- Add a hiring site to `HIRING_SITES` when one shows up. A missing one is still caught by the check above.
+- The shared fetch rules hold: robots.txt, public addresses, at most 1 request a second for each host. A redirect is
+  followed within the site only.
+- Serve only PNG, JPEG, WebP or ICO under a size limit, judged by content. Refuse SVG: it can hold scripts.
 - Any failure means "no logo". It never raises to the page and never delays the list.
-- The shared fetch rules hold: fixed Logo.dev hosts, robots.txt, at most 1 request a second for
-  each host, and no redirect to another host.
-- Ask the API at `api.logo.dev` with the secret key, in a header. Its answer holds a signed download
-  address under `img.logo.dev/assets/`: fetch that once, without the key ("send no key with it"), and
-  keep the file. Allow only these two hosts.
-- Search first and compare names: the logo answer does not name the company, and "the top match can be
-  the wrong company". A wrong logo is worse than letters. A search costs next to nothing; a logo costs
-  2 of the free plan's 500 monthly credits.
-- A `202` means the logo is being prepared: ask once more after a minute. A `401` or `403` means the key
-  is refused: ask nothing until it changes.
-- Never fetch an ordinary image address (`img.logo.dev/NAME?token=...`): a server that passes those
-  images on breaks Logo.dev's fair use rules ("Load Logo.dev CDN images in your users' browsers and
-  apps. Don't fetch them from a script or a crawler").
-- Keep the image file on this computer, outside the repository and the database, and delete it once
-  no live listing has that company. Never log a company's name or the key.
+- `/api/logo?domain=` never has anything fetched.
+- Keep files on this computer, outside the repository and the database, until the user deletes everything. Never log a
+  company's name or address.
 - The demo's companies are invented, so it asks nobody.
-- Show the credit link wherever a logo is shown. The terms are summed up in `docs/frontend-plan.md`, as
-  read on 2026-12-24. Read the live pages again before changing how the API is used.
 
 ## Tests
 

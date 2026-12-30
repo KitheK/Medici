@@ -78,7 +78,7 @@ def test_two_demos_share_nothing_and_leave_no_file(tmp_path, monkeypatch):
 def test_the_demo_never_reads_changes_or_tests_a_real_key(start, monkeypatch, tmp_path, capfd):
     monkeypatch.setenv("MEDICI_KEYS_DIR", str(tmp_path))
     keys.save("anthropic", "invented-stored-key-0001")
-    monkeypatch.setenv("MEDICI_LOGO_KEY", "invented-terminal-key-0001")
+    monkeypatch.setenv("OPENAI_API_KEY", "invented-terminal-key-0001")
     before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
 
     def touched(*_args, **_kwargs):
@@ -93,18 +93,18 @@ def test_the_demo_never_reads_changes_or_tests_a_real_key(start, monkeypatch, tm
     client = start(stages)
     states = {key["name"]: key["state"] for key in client.get("/api/keys").json["keys"]}
     assert {name for name, state in states.items() if state == "set"} == {"anthropic", "opt_outs"}
-    assert set(states) == {"anthropic", "openai", "gemini", "logos", "opt_outs"}
+    assert set(states) == {"anthropic", "openai", "gemini", "opt_outs"}
     replies = [
-        client.put("/api/keys/logos", {"value": "demo-key"}),
-        client.post("/api/keys/logos/test"),
+        client.put("/api/keys/openai", {"value": "demo-key"}),
+        client.post("/api/keys/openai/test"),
         client.post("/api/keys/anthropic/test"),
         client.post("/api/keys/anthropic/delete"),
         client.post("/api/keys/opt_outs/create"),
         client.post("/api/keys/opt_outs/delete"),
         client.put("/api/keys/opt_outs", {"value": TYPED}),
-        client.put("/api/keys/logos", {"value": TYPED}),
+        client.put("/api/keys/openai", {"value": TYPED}),
         client.get("/api/profile"),
-        client.get("/api/listings/1/logo"),
+        client.get("/api/logo?domain=example.test"),
     ]
     assert [r.status for r in replies] == [200, 409, 409, 200, 409, 409, 409, 422, 200, 404]
     assert "This is the demo" in replies[1].json["error"]["message"]

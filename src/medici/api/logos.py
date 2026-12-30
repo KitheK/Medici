@@ -1,80 +1,83 @@
 """Company logos. Anything that goes wrong means "no logo", and the page keeps its letters.
 
-The answers are agreed in docs/frontend-plan.md.
+``/api/logos/{id}`` says where a role's logo is, and has one looked for when there is none yet.
+``/api/logo?domain=`` gives a logo that is kept here, and never has anything fetched.
 """
 
 from __future__ import annotations
 
+import os
 import threading
 from typing import Any
+from urllib.parse import parse_qs, quote
 from weakref import WeakKeyDictionary
 
 from medici.api.schemas import ApiError
-from medici.logos.worker import Logos
+from medici.logos.worker import Logos, Role
 
 # (method, address, the function below that answers it)
 ROUTES: tuple[tuple[str, str, str], ...] = (
-    ("GET", "/api/listings/{id}/logo", "company_logo"),
-    ("GET", "/api/logos/{id}", "logo_or_none"),
+    ("GET", "/api/logos/{id}", "logo_of_role"),
+    ("GET", "/api/logo", "kept_logo"),
 )
+SWITCH = "MEDICI_LOGOS"
 _lock = threading.Lock()
 _logos: WeakKeyDictionary[Any, Logos] = WeakKeyDictionary()  # one, with one worker, per Service
 
 
+def _role(listing: Any) -> Role:
+    return Role(listing.raw.company, listing.raw.url, listing.raw.company_domain)
+
+
 def _logos_for(service: Any) -> Logos:
     from medici.logos import folder
-    from medici.settings import keys
 
     stages, clock = service._stages, service._clock
     if stages.demo:  # the folder holds the user's real logos
         raise RuntimeError("the demo keeps no logos")
 
-    def company_of(listing_id: int) -> str | None:
+    def role_of(listing_id: int) -> Role | None:
         with stages.connect() as conn:
             listing = stages.store.get_listing(conn, listing_id, now=clock())
-        return None if listing is None else listing.raw.company
-
-    def companies() -> list[str]:
-        with stages.connect() as conn:
-            return [listing.raw.company for listing in stages.store.list_live(conn, now=clock())]
+        return None if listing is None else _role(listing)
 
     with _lock:
         if service not in _logos:
-            _logos[service] = Logos(
-                folder.Folder(folder.default_directory()),
-                company_of=company_of,
-                companies=companies,
-                key=lambda: keys.current(keys.LOGOS),
-            )
+            _logos[service] = Logos(folder.Folder(folder.default_directory()), role_of=role_of)
         return _logos[service]
 
 
-def _image(service: Any, listing_id: int) -> tuple[str, bytes] | None:
+def _switched_off(service: Any) -> bool:
     # The demo's companies are invented, so nobody is asked about them.
-    if service._stages.demo:
-        return None
-    with service._stages.connect() as conn:
-        company = service._live(conn, listing_id).raw.company
-    try:
-        return _logos_for(service).get(listing_id, company)
-    except (OSError, RuntimeError):  # there is no folder to keep logos in
-        return None
+    return service._stages.demo or os.environ.get(SWITCH, "").strip().lower() == "off"
 
 
-def company_logo(service: Any, listing_id: int, _body: Any) -> Any:
+def logo_of_role(service: Any, listing_id: int, _body: Any) -> Any:
+    """Never an error: browsers write every 404 in their console, one for each role."""
     from medici.api.service import Answer
 
-    image = _image(service, listing_id)
+    domain, looking = None, False
+    if not _switched_off(service):
+        try:
+            with service._stages.connect() as conn:
+                role = _role(service._live(conn, listing_id))
+            domain, looking = _logos_for(service).get(listing_id, role)
+        except (ApiError, OSError, RuntimeError):  # it is gone, or there is no folder for logos
+            pass
+    logo = None if domain is None else f"/api/logo?domain={quote(domain)}"
+    return Answer(200, {"logo": logo, "looking": looking})
+
+
+def kept_logo(service: Any, query: str) -> Any:
+    from medici.api.service import Answer
+
+    domains = parse_qs(query or "").get("domain", [])
+    image = None
+    if len(domains) == 1 and not _switched_off(service):
+        try:
+            image = _logos_for(service).kept(domains[0])
+        except (OSError, RuntimeError):
+            pass
     if image is None:
-        raise ApiError(404, "no_logo", "There is no logo for this company.")
+        raise ApiError(404, "no_logo", "There is no logo for this address.")
     return Answer(200, image=image)
-
-
-def logo_or_none(service: Any, listing_id: int, body: Any) -> Any:
-    """The same, for the page: browsers write every 404 in their console, one for each role."""
-    from medici.api.service import Answer
-
-    try:
-        return company_logo(service, listing_id, body)
-    except ApiError:
-        return Answer(200, {"logo": None})

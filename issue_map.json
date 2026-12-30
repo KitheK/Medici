@@ -2822,7 +2822,7 @@
         "The page asks only Medici, shows initials on a colour made from the name until a logo is there, and writes no error to the console (tested)",
         "No Logo.dev key, request, credit or text is left, and deleting everything also deletes an old Logo.dev key (tested)"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Owner, 2026-12-29: replaces Logo.dev, inside Medici and not as a Cloudflare Worker; guess an address, then check it. Google's favicon address is closed to programs by its robots.txt (Disallow: /s2), so it is not used. Needs a try on real sites by the owner."
     },

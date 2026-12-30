@@ -21,24 +21,24 @@ def store(tmp_path) -> KeyStore:
 
 
 def test_a_key_is_kept_replaced_and_removed(store):
-    assert store.read("logos") is None
-    store.write("logos", SECRET)
-    assert store.read("logos") == SECRET
-    store.write("logos", "another-value")
-    assert store.read("logos") == "another-value"
-    store.delete("logos")
-    store.delete("logos")
-    assert store.read("logos") is None
+    assert store.read("openai") is None
+    store.write("openai", SECRET)
+    assert store.read("openai") == SECRET
+    store.write("openai", "another-value")
+    assert store.read("openai") == "another-value"
+    store.delete("openai")
+    store.delete("openai")
+    assert store.read("openai") is None
 
 
 @pytest.mark.privacy
 def test_removing_a_key_also_removes_a_copy_left_by_a_crash(store, tmp_path):
-    store.write("logos", SECRET)
+    store.write("openai", SECRET)
     store.create("opt_outs", "another-value")
     (tmp_path / "keys" / ".new-half").write_text(SECRET)
-    store.delete("logos")
+    store.delete("openai")
     assert [path.name for path in (tmp_path / "keys").iterdir()] == ["opt_outs.key"]
-    assert (store.has("logos"), store.has("opt_outs")) == (False, True)
+    assert (store.has("openai"), store.has("opt_outs")) == (False, True)
 
 
 def test_create_never_replaces_and_leaves_no_other_file(store, tmp_path):
@@ -53,7 +53,7 @@ def test_create_never_replaces_and_leaves_no_other_file(store, tmp_path):
 def test_only_the_owner_can_read_a_key(store, tmp_path):
     before = os.umask(0)
     try:
-        store.write("logos", SECRET)
+        store.write("openai", SECRET)
         store.create("opt_outs", SECRET)
     finally:
         os.umask(before)
@@ -65,17 +65,17 @@ def test_only_the_owner_can_read_a_key(store, tmp_path):
 @pytest.mark.privacy
 def test_what_protects_the_key_is_applied_before_it_reaches_the_disk(tmp_path):
     store = KeyStore(tmp_path, protect=lambda raw: raw[::-1], unprotect=lambda raw: raw[::-1])
-    store.write("logos", SECRET)
-    assert SECRET.encode() not in (tmp_path / "logos.key").read_bytes()
-    assert store.read("logos") == SECRET
+    store.write("openai", SECRET)
+    assert SECRET.encode() not in (tmp_path / "openai.key").read_bytes()
+    assert store.read("openai") == SECRET
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="DPAPI is part of Windows")
 @pytest.mark.privacy
 def test_windows_encrypts_a_key_for_the_account(store, tmp_path):
-    store.write("logos", SECRET)
-    assert SECRET.encode() not in (tmp_path / "keys" / "logos.key").read_bytes()
-    assert store.read("logos") == SECRET
+    store.write("openai", SECRET)
+    assert SECRET.encode() not in (tmp_path / "keys" / "openai.key").read_bytes()
+    assert store.read("openai") == SECRET
 
 
 @pytest.mark.privacy
@@ -84,8 +84,8 @@ def test_a_failure_names_neither_the_key_nor_its_cause(tmp_path):
         raise OSError(raw.decode())
 
     store = KeyStore(tmp_path, protect=broken, unprotect=broken)
-    (tmp_path / "logos.key").write_text(SECRET)
-    for call in (lambda: store.read("logos"), lambda: store.write("logos", SECRET)):
+    (tmp_path / "openai.key").write_text(SECRET)
+    for call in (lambda: store.read("openai"), lambda: store.write("openai", SECRET)):
         with pytest.raises(KeyStoreError) as caught:
             call()
         assert SECRET not in "".join(traceback.format_exception(caught.value))

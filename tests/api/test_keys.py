@@ -18,7 +18,7 @@ VALUE = "invented-key-value-0002"
 @pytest.fixture
 def real(start, tmp_path, monkeypatch):
     monkeypatch.setenv("MEDICI_KEYS_DIR", str(tmp_path / "keys"))
-    for name in ("ANTHROPIC_API_KEY", "MEDICI_LOGO_KEY", "MEDICI_SUPPRESSION_KEY"):
+    for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "MEDICI_SUPPRESSION_KEY"):
         monkeypatch.delenv(name, raising=False)
     return start(replace(load_stages(tmp_path / "medici.db"), refresh=None))
 
@@ -36,28 +36,28 @@ def code(reply):
 def test_a_key_is_added_and_removed(real):
     none = ("not_set", None)
     assert states(real) == dict.fromkeys(
-        ("anthropic", "openai", "gemini", "logos", "opt_outs"), none
+        ("anthropic", "openai", "gemini", "opt_outs"), none
     )
-    reply = real.put("/api/keys/logos", {"value": VALUE})
+    reply = real.put("/api/keys/openai", {"value": VALUE})
     assert (reply.status, reply.json) == (
         200,
-        {"key": {"name": "logos", "state": "set", "from": "medici"}},
+        {"key": {"name": "openai", "state": "set", "from": "medici"}},
     )
-    assert states(real)["logos"] == ("set", "medici")
-    assert real.post("/api/keys/logos/delete").json["key"]["state"] == "not_set"
+    assert states(real)["openai"] == ("set", "medici")
+    assert real.post("/api/keys/openai/delete").json["key"]["state"] == "not_set"
 
 
 @pytest.mark.privacy
 def test_no_answer_output_or_database_holds_a_key(real, monkeypatch, tmp_path, capfd):
     monkeypatch.setattr(keys, "get_status", lambda _url, _headers: 401)
     replies = [
-        real.put("/api/keys/logos", {"value": VALUE}),
-        real.put("/api/keys/logos", {"value": VALUE + " " + VALUE}),
+        real.put("/api/keys/openai", {"value": VALUE}),
+        real.put("/api/keys/openai", {"value": VALUE + " " + VALUE}),
         real.put("/api/keys/opt_outs", {"value": VALUE}),
         real.put("/api/keys/unknown", {"value": VALUE}),
-        real.put("/api/keys/logos", {"other": VALUE}),
-        real.put("/api/keys/logos", [VALUE]),
-        real.post("/api/keys/logos/test"),
+        real.put("/api/keys/openai", {"other": VALUE}),
+        real.put("/api/keys/openai", [VALUE]),
+        real.post("/api/keys/openai/test"),
         real.post("/api/keys/opt_outs/create"),
         real.get("/api/keys"),
     ]
@@ -91,4 +91,4 @@ def test_a_lost_opt_out_key_is_named_and_not_replaced(real, tmp_path):
 
 def test_a_key_that_cannot_be_saved_says_so(real, tmp_path):
     (tmp_path / "keys").write_text("a file where the folder should be")
-    assert code(real.put("/api/keys/logos", {"value": VALUE})) == (500, "not_saved")
+    assert code(real.put("/api/keys/openai", {"value": VALUE})) == (500, "not_saved")
