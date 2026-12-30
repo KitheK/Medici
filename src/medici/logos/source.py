@@ -173,10 +173,13 @@ class Sites:
     def _get(self, address: str, limit: int, *, whole: bool = True) -> tuple[str, bytes | None]:
         """Where the answer came from, and its body, or None when there is none to use."""
         for _hop in range(_MAX_REDIRECTS + 1):
-            if not self._robots.can_fetch(
-                address, urlopen_fn=self._open, before_fetch=self._limiter.wait
-            ):
-                return address, None
+            try:
+                if not self._robots.can_fetch(
+                    address, urlopen_fn=self._open, before_fetch=self._limiter.wait
+                ):
+                    return address, None
+            except Exception:
+                return address, None  # such as a name that leads to a private address
             self._limiter.wait(urlsplit(address).netloc)
             try:
                 request = Request(address, headers={"User-Agent": USER_AGENT})

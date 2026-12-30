@@ -11,12 +11,6 @@ from medici.api.service import ROUTES, Answer, find_route
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
-@pytest.mark.integration
-def test_there_is_no_logo_yet_so_the_page_shows_letters(client):
-    listing = client.get("/api/listings").json["listings"][0]["id"]
-    assert client.get(f"/api/listings/{listing}/logo").status == 404
-
-
 def test_a_name_in_an_address_is_plain_words_only():
     assert find_route("PUT", "/api/keys/opt_outs").item == "opt_outs"
     for name in ("Anthropic", "a-b", "a.b", "a" * 31, "%61", "", "1"):

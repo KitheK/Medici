@@ -122,6 +122,26 @@ def test_what_is_not_a_usable_image_is_no_logo(bad):
         web.find()
 
 
+@pytest.mark.parametrize(
+    ("data", "kind"),
+    [
+        (b"\xff\xd8\xff" + b"\0" * 40, "image/jpeg"),
+        (b"RIFF\0\0\0\0WEBP" + b"\0" * 40, "image/webp"),
+    ],
+)
+def test_other_kinds_of_image_are_told_by_their_content(data, kind):
+    assert image_type(data) == kind
+
+
+def test_a_company_is_never_asked_at_a_private_address(monkeypatch):
+    """With the real opener, which checks each address before it connects."""
+    local = [(2, 1, 6, "", ("127.0.0.1", 443))]
+    monkeypatch.setattr("socket.getaddrinfo", lambda *_args, **_options: local)
+    monkeypatch.setattr("socket.socket.connect", lambda *_args: pytest.fail("it connected"))
+    with pytest.raises(Later):
+        Sites(sleep=lambda _seconds: None).find("Oakmoss", TRUSTED, still_listed=lambda: True)
+
+
 def test_an_image_that_is_too_large_or_cut_short_is_not_used():
     for bad in (Response(png(200) + b"\0" * MAX_IMAGE), Response(png(200), length=9999)):
         with pytest.raises(NoLogo):
