@@ -273,6 +273,10 @@ async function phoneLayout(browser) {
       return range.getBoundingClientRect().right > tag.getBoundingClientRect().left - 2;
     });
     const listWords = await words();
+    // Text beside the icon that is not in a .word, such as a count, would stay on the screen.
+    const tabs = await page.locator(".feed-tabs .pill").evaluateAll((pills) =>
+      pills.flatMap((pill) => [...pill.childNodes].filter((node) => node.nodeType === 3).map((node) => node.data)).join(""),
+    );
     const named = [];
     for (const name of [/^Jobs/, /^Tracker/, "Saved people", "Profile", "Privacy"]) {
       named.push(await page.getByRole("link", { name }).first().isVisible());
@@ -287,6 +291,7 @@ async function phoneLayout(browser) {
     }
     seen.layout[width] = {
       places,
+      tabs,
       words: [...listWords, ...(await words())],
       named: named.every(Boolean),
       search: [above, await search.isVisible()],

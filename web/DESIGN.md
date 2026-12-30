@@ -22,9 +22,9 @@ unverified, no third-party fetches) override anything here.
 - The five places are a bar along the bottom, always in reach. Paste a job and the theme are at the top.
 - The list and the open role are never both shown. An open role hides the search. Going back returns to the same place in
   the list.
-- The places, the three views, the filters, refresh, the theme, Save and the parts of a role show **only their icon**, and
-  a count where there is one. Wrap such a word in `word()` from `src/app/dom.js`: phone.css takes it off the screen and a screen reader still
-  reads it. Never leave the word out, and never use `display: none` on it.
+- The places, the three views, the filters, refresh, the theme, Save and the parts of a role show **only their icon**. The
+  tracker's icon also has its count. Wrap such a word in `word()` from `src/app/dom.js`: phone.css takes it off the
+  screen and a screen reader still reads it. Never leave the word out, and never use `display: none` on it.
 - What is pressed is at least 44px high, set in px: a `rem` is 14px here.
 
 - The theme is changed only through `src/app/theme.js`, by the top button and by Preferences. The top
