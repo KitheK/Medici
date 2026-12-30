@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 
 import pytest
 
-from medici.logos.folder import Folder
+from medici.logos.domains import KNOWN
+from medici.logos.folder import BUILT_IN, Folder, built_in
+from medici.logos.images import image_size, image_type
 from medici.logos.source import Gone, Later, NoLogo
 from medici.logos.worker import HOUR, MAX_WAITING, NONE_FOR, Logos, Role
-from tests.logos.test_logo_source import png
+from tests.logos.test_logo_source import SVG, png
 
 PNG = png(180)
 
@@ -157,6 +160,100 @@ def test_a_site_that_could_not_be_reached_is_tried_again_in_an_hour(world):
     assert world.ask() == (None, True)
     world.work()
     assert world.ask()[0] == "brightloom.example"
+
+
+def kept_before(world, data: bytes) -> None:
+    """A logo that an earlier version found: its note does not say how large it is."""
+    world.source.answer = data
+    world.ask()
+    world.work()
+    (note,) = world.folder._directory.glob("*.site")
+    before = json.loads(note.read_text())
+    del before["size"]
+    note.write_text(json.dumps(before))
+    world.source.asked.clear()
+
+
+def test_a_small_logo_of_an_earlier_version_is_looked_up_again_once(world):
+    kept_before(world, png(48))
+    world.source.answer = png(180)
+    assert world.ask() == ("brightloom.example", True)  # the old one is shown meanwhile
+    world.work()
+    assert world.ask() == ("brightloom.example", False)
+    assert world.logos.kept("brightloom.example") == ("image/png", png(180))
+    assert len(world.source.asked) == 1
+
+
+@pytest.mark.parametrize("answer", [NoLogo(), png(32), png(48)])
+def test_a_second_look_that_finds_nothing_larger_keeps_the_logo_and_is_the_last(world, answer):
+    kept_before(world, png(48))
+    world.source.answer = answer
+    world.ask()
+    world.work()
+    world.logos = world.build(start=False)
+    assert world.ask() == ("brightloom.example", False)
+    assert world.logos.kept("brightloom.example")[1] == png(48)
+    assert len(world.source.asked) == 1
+
+
+LEVER = "https://jobs.lever.co/brightloom/1"
+
+
+@pytest.mark.parametrize(
+    ("link", "found", "domain"),
+    [
+        ("", png(32), "brightloom.example"),  # a guess may answer while the right site is down
+        ("", png(180), "other.example"),
+        (LEVER, png(32), "other.example"),  # the employer's own word, whatever the size
+    ],
+)
+def test_a_second_look_that_leads_to_another_site(world, link, found, domain):
+    kept_before(world, png(48))
+    world.live[1] = Role("Brightloom", link, None)
+    world.source.find = lambda *_args, **_options: ("other.example", found)
+    world.ask()
+    world.work()
+    assert world.ask() == (domain, False)
+
+
+@pytest.mark.parametrize("name", ["Bank of Montreal", "BMO", "BMO Financial Group"])
+def test_a_built_in_logo_is_there_at_once_and_nobody_is_asked(world, name):
+    world.live[7] = Role(name, "https://bmo.wd3.myworkdayjobs.com/Campus/job/1", None)
+    assert world.ask(7) == ("bmo.com", False)
+    assert world.logos.waiting == 0 and world.files() == []
+    kind, image = world.logos.kept("bmo.com")
+    assert kind == "image/jpeg" and image_size(image) == (95, 95)
+    world.logos.clear()  # it is part of Medici, not of what is kept here
+    assert world.ask(7) == ("bmo.com", False)
+
+
+def test_another_employer_of_that_name_does_not_get_the_built_in_logo(world):
+    world.live[7] = Role("BMO", "https://jobs.lever.co/bmo-roofing/1", None)
+    assert world.ask(7) == (None, True)
+
+
+def test_every_built_in_logo_belongs_to_a_well_known_company():
+    assert BUILT_IN and set(BUILT_IN) <= set(KNOWN.values())
+    for domain in BUILT_IN:
+        assert image_type(built_in(domain))
+    assert built_in("oakmoss.example") is None
+
+
+def test_a_second_look_that_could_not_be_made_is_tried_later(world):
+    kept_before(world, png(48))
+    world.source.answer = Later()
+    world.ask()
+    world.work()
+    assert world.ask() == ("brightloom.example", False)
+    world.now += HOUR + 1
+    assert world.ask() == ("brightloom.example", True)
+
+
+@pytest.mark.parametrize("sharp", [png(128), SVG])
+def test_a_sharp_logo_of_an_earlier_version_is_left_as_it_is(world, sharp):
+    kept_before(world, sharp)
+    assert world.ask() == ("brightloom.example", False)
+    assert world.source.asked == []
 
 
 def test_a_company_with_no_address_to_try_asks_nobody(world):

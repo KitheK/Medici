@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import struct
 import threading
 import time
@@ -12,7 +13,7 @@ from urllib.parse import urlsplit
 import pytest
 
 from medici.logos.domains import Site
-from medici.logos.images import MAX_IMAGE, image_type
+from medici.logos.images import MAX_IMAGE, image_size, image_type
 from medici.logos.source import Gone, Later, NoLogo, Sites
 
 HOME = "https://oakmoss.example/"
@@ -25,8 +26,34 @@ def png(size: int, mark: bytes = b"") -> bytes:
     return head + b"\x08\x06\0\0\0" + b"\0" * 40 + mark
 
 
-def ico(size: int = 32) -> bytes:
-    return struct.pack("<HHHBBBBHHII", 0, 1, 1, size, size, 0, 0, 1, 32, 40, 22) + b"\0" * 40
+def ico(*sizes: int, claims: int | None = None) -> bytes:
+    """An icon file with a picture of each size. ``claims`` is what its list says instead."""
+    pictures = [
+        struct.pack("<IiiHHIIiiII", 40, n, 2 * n, 1, 32, 0, 0, 0, 0, 0, 0) for n in sizes or (32,)
+    ]
+    start, entries = 6 + 16 * len(pictures), b""
+    for number, picture in enumerate(pictures):
+        side = (claims or (sizes or (32,))[number]) % 256
+        entries += struct.pack("<BBBBHHII", side, side, 0, 0, 1, 32, 40, start + 40 * number)
+        assert len(picture) == 40
+    return struct.pack("<HHH", 0, 1, len(pictures)) + entries + b"".join(pictures)
+
+
+def jpeg(width: int, height: int) -> bytes:
+    note = b"\xff\xe1" + struct.pack(">H", 6) + b"\xff\xc0AB"  # looks like a size, but is not
+    size = b"\xff\xc2" + struct.pack(">HBHHB", 11, 8, height, width, 1) + b"\x01\x11\0"
+    return b"\xff\xd8" + note + size + b"\xff\xda" + b"\0" * 20
+
+
+def webp(width: int, height: int, kind: bytes = b"VP8X") -> bytes:
+    if kind == b"VP8X":
+        body = b"\0" * 4 + struct.pack("<I", width - 1)[:3] + struct.pack("<I", height - 1)[:3]
+    elif kind == b"VP8L":
+        body = b"\x2f" + struct.pack("<I", (width - 1) | (height - 1) << 14)
+    else:
+        body = b"\0\0\0\x9d\x01\x2a" + struct.pack("<HH", width, height)
+    chunk = kind + struct.pack("<I", len(body)) + body + b"\0" * 20
+    return b"RIFF" + struct.pack("<I", len(chunk) + 4) + b"WEBP" + chunk
 
 
 def page(*links: str, title: str = "Oakmoss") -> bytes:
@@ -126,8 +153,12 @@ def test_what_is_not_a_usable_image_is_no_logo(bad):
 @pytest.mark.parametrize(
     ("data", "kind"),
     [
-        (b"\xff\xd8\xff" + b"\0" * 40, "image/jpeg"),
-        (b"RIFF\0\0\0\0WEBP" + b"\0" * 40, "image/webp"),
+        (jpeg(40, 40), "image/jpeg"),
+        (webp(40, 40), "image/webp"),
+        (jpeg(8, 8), None),
+        (webp(8, 8), None),
+        (b"\xff\xd8\xff" + b"\0" * 40, None),
+        (b"RIFF\0\0\0\0WEBP" + b"\0" * 40, None),
     ],
 )
 def test_other_kinds_of_image_are_told_by_their_content(data, kind):
@@ -232,7 +263,7 @@ def test_robots_txt_is_obeyed():
     )
     with pytest.raises(NoLogo):
         web.find()
-    assert web.icons == []
+    assert web.icons == ["https://oakmoss.example/apple-touch-icon.png"]  # the one allowed
 
 
 def test_there_is_a_second_between_two_requests_to_a_host():
@@ -242,7 +273,7 @@ def test_there_is_a_second_between_two_requests_to_a_host():
         web.find()
     times = [at for _host, at in web.sent_at]
     assert all(b - a >= 1 for a, b in zip(times, times[1:], strict=False))
-    assert len(web.icons) <= 4  # three from the page, and the favicon
+    assert len(web.icons) <= 5  # three from the page, and the two usual places
 
 
 @pytest.mark.parametrize(
@@ -570,7 +601,9 @@ def test_small_icons_make_way_for_the_ones_in_the_manifest():
         }
     )
     assert web.find()[1] == png(192)
-    assert web.icons[1:] == [
+    assert web.icons == [
+        "https://oakmoss.example/32.png",
+        "https://oakmoss.example/app/site.webmanifest",
         "https://oakmoss.example/512.png",
         "https://oakmoss.example/app/icons/192.png",
     ]
@@ -620,7 +653,7 @@ def test_several_searches_share_the_wait_for_one_site():
     for thread in threads:
         thread.join(20)
     times = [at for _host, at in web.sent_at]
-    assert len(times) == 1 + 4 * 2 and web.asked.count(web.asked[0]) == 1  # robots.txt once
+    assert len(times) == 1 + 4 * 3 and web.asked.count(web.asked[0]) == 1  # robots.txt once
     assert all(b - a >= 1 for a, b in zip(times, times[1:], strict=False))
 
 
@@ -645,3 +678,162 @@ def test_a_long_page_is_read_only_at_its_start():
     body = page(icon("/i.png")) + b"x" * 5_000_000
     web = Web({HOME: body, "https://oakmoss.example/i.png": png(180)})
     assert web.find()[1] == png(180)
+
+
+# The real size (E15-13)
+
+
+@pytest.mark.parametrize(
+    ("data", "size"),
+    [
+        (png(180), (180, 180)),
+        (jpeg(300, 200), (300, 200)),
+        (jpeg(300, 200).replace(b"\xff\xc2", b"\xff\xff\xff\xc2"), (300, 200)),  # filled up
+        (webp(300, 200), (300, 200)),
+        (webp(300, 200, b"VP8L"), (300, 200)),
+        (webp(300, 200, b"VP8 "), (300, 200)),
+        (ico(16), (16, 16)),
+        (ico(16, 48, 32), (48, 48)),
+        (ico(256), (256, 256)),
+        (ico(16, claims=256), (16, 16)),  # the picture itself counts, not the list
+        (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 40"/>', (80, 40)),
+        (b'<svg xmlns="http://www.w3.org/2000/svg" width="20px" height="10"/>', (20, 10)),
+        (b"", None),
+        (b"<html>", None),
+        (png(180)[:20], None),
+        (jpeg(300, 200)[:12], None),
+        (ico(48)[:30], None),
+        (b"\0\0\1\0\xff\xff" + b"\xff" * 60, None),
+        (b"\xff\xd8" + b"\xff\xe1\0\0" * 60_000, None),
+    ],
+)
+def test_the_size_is_read_from_the_image_itself(data, size):
+    assert image_size(data) == size
+
+
+def test_a_png_inside_an_icon_file_is_measured_too():
+    inside = png(256)
+    entry = struct.pack("<BBBBHHII", 16, 16, 0, 0, 1, 32, len(inside), 22)
+    assert image_size(struct.pack("<HHH", 0, 1, 1) + entry + inside) == (256, 256)
+
+
+def site(*links: str, **files: bytes) -> Web:
+    """A home page, and files by name: ``_`` stands for the full stop."""
+    pages = {f"{HOME}{name.replace('_', '.')}": data for name, data in files.items()}
+    return Web({HOME: page(*links), **pages})
+
+
+def test_a_page_that_overstates_an_icon_does_not_end_the_search():
+    links = [icon("/a.png", sizes="512x512"), icon("/b.png", sizes="32x32")]
+    web = site(*links, a_png=png(32), b_png=png(180))
+    assert web.find()[1] == png(180)
+
+
+def test_the_search_stops_at_the_first_icon_that_really_measures_128():
+    links = [icon("/a.png", sizes="180x180"), icon("/b.png", sizes="96x96")]
+    web = site(*links, a_png=png(128), b_png=png(512))
+    assert web.find()[1] == png(128)
+    assert web.icons == [f"{HOME}a.png"]
+
+
+@pytest.mark.parametrize("best", ["b.png", "m.png", "l.png", "apple-touch-icon.png", "favicon.ico"])
+def test_the_largest_of_all_places_is_used(best):
+    data = {"@type": "Organization", "url": HOME, "logo": "/l.png"}
+    links = [
+        icon("/a.png", sizes="48x48"),
+        icon("/b.png", sizes="32x32"),
+        '<link rel="manifest" href="/m.json">',
+        f'<script type="application/ld+json">{json.dumps(data)}</script>',
+    ]
+    web = site(*links, a_png=png(48))
+    names = ("b.png", "m.png", "l.png", "apple-touch-icon.png", "favicon.ico")
+    web.pages |= {HOME + name: png(100 if name == best else 40) for name in names}
+    web.pages[f"{HOME}m.json"] = b'{"icons": [{"src": "/m.png", "sizes": "40x40"}]}'
+    assert web.find()[1] == png(100)
+    assert len(web.icons) == 7
+
+
+def test_a_small_icon_is_better_than_none():
+    assert site(icon("/a.png"), a_png=png(16)).find()[1] == png(16)
+
+
+def test_an_icon_file_drawn_from_the_top_down_is_measured_too():
+    data = ico(48)
+    height = struct.pack("<i", 96)
+    assert image_size(data.replace(height, struct.pack("<i", -96), 1)) == (48, 48)
+
+
+def test_there_is_a_limit_on_the_images_of_one_site():
+    many = [{"src": f"/m{n}.png", "sizes": "64x64"} for n in range(20)]
+    data = {"@type": "Brand", "url": HOME, "logo": [f"/l{n}.png" for n in range(20)]}
+    links = [icon(f"/{n}.png") for n in range(20)] + [
+        '<link rel="manifest" href="/m.json">',
+        f'<script type="application/ld+json">{json.dumps(data)}</script>',
+    ]
+    web = site(*links)
+    web.pages[f"{HOME}m.json"] = json.dumps({"icons": many}).encode()
+    with pytest.raises(NoLogo):
+        web.find()
+    assert len([url for url in web.icons if not url.endswith("m.json")]) == 8
+
+
+def with_data(data: object, **files: bytes) -> Web:
+    block = data if isinstance(data, str) else json.dumps(data)
+    return site(f'<script type="application/ld+json">{block}</script>', **files)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"@type": "Organization", "name": "Oakmoss Inc.", "logo": "/l.png"},
+        {"@type": "Corporation", "url": HOME, "logo": {"@type": "ImageObject", "url": "/l.png"}},
+        {"@graph": [{"@type": "WebSite", "publisher": {"url": HOME, "logo": "/l.png"}}]},
+        [{"@type": "Brand", "name": "Oakmoss", "logo": [{"contentUrl": f"{HOME}l.png"}]}],
+    ],
+)
+def test_the_logo_in_the_structured_data_of_the_company(data):
+    web = with_data(data, l_png=png(300), favicon_ico=ico(16))
+    assert web.find()[1] == png(300)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"@type": "Organization", "name": "Someone else", "logo": "/l.png"},
+        {"@type": "Organization", "url": "https://partner.example/", "logo": "/l.png"},
+        {"@type": "Organization", "logo": "/l.png"},  # whose?
+        {"@type": "Organization", "@id": f"{HOME}#acme", "name": "Acme", "logo": "/l.png"},
+        {"@type": "Organization", "@id": f"{HOME}#acme", "logo": "/l.png"},
+        {"@type": "Brand", "url": f"{HOME}brands/acme", "name": "Acme", "logo": "/l.png"},
+        {"@type": "Brand", "url": f"{HOME}brands/acme", "logo": "/l.png"},
+        {"@type": "Organization", "name": "Oakmoss", "image": "/l.png"},
+        {"@type": "Organization", "name": "Oakmoss", "logo": 5},
+        {"@type": "Organization", "name": "Oakmoss", "logo": "https://media.licdn.com/l.png"},
+        "{oops",
+        "[" * 50_000,
+        "5",
+    ],
+)
+def test_structured_data_that_is_not_the_companys_logo_changes_nothing(data):
+    web = with_data(data, l_png=png(300), favicon_ico=ico(16))
+    assert web.find()[1] == ico(16)
+    assert {urlsplit(url).hostname for url in web.asked} == {"oakmoss.example"}
+
+
+@pytest.mark.parametrize(
+    ("logo", "taken"),
+    [
+        (png(300), True),
+        (jpeg(125, 100), True),
+        (jpeg(80, 100), True),
+        (jpeg(300, 200), False),
+        (jpeg(200, 300), False),
+        (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 124"/>', False),
+        (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"/>', True),
+        (b'<svg xmlns="http://www.w3.org/2000/svg"/>', False),  # no way to tell
+    ],
+)
+def test_only_a_logo_that_is_about_square_is_taken_from_structured_data(logo, taken):
+    data = {"@type": "Organization", "name": "Oakmoss", "logo": "/l.png"}
+    web = with_data(data, l_png=logo, favicon_ico=ico(16))
+    assert web.find()[1] == (logo if taken else ico(16))

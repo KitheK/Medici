@@ -17,6 +17,9 @@ from medici.logos.images import image_type
 
 DIRECTORY_ENV = "MEDICI_LOGOS_DIR"
 MAX_NAME = 100
+# Logos of companies whose site does not answer programs, each taken from the company's own pages.
+# bmo.com: https://bmo.wd3.myworkdayjobs.com/Campus/assets/logo, 2026-12-30.
+BUILT_IN = {"bmo.com": "bmo.com.jpg"}
 _HALF_WRITTEN = ".new-logo-"
 # Only files with these names are ever deleted, in case the folder holds anything else.
 _OURS = re.compile(rf"[0-9a-f]{{64}}\.(?:logo|site)|{re.escape(_HALF_WRITTEN)}.*")
@@ -55,6 +58,15 @@ def note_name(company: object) -> str | None:
 
 def logo_name(domain: str) -> str:
     return _hashed(domain, ".logo")
+
+
+def built_in(domain: str) -> bytes | None:
+    """The logo that comes with Medici, or None."""
+    name = BUILT_IN.get(domain)
+    try:
+        return (Path(__file__).parent / "built_in" / name).read_bytes() if name else None
+    except OSError:  # installed without it: then it is looked for like any other
+        return None
 
 
 class Folder:

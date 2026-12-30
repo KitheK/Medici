@@ -272,6 +272,31 @@ async function logos(browser) {
   await page.close();
 }
 
+/** A small logo keeps its size, in the middle of its badge: its sides, and whether it is centred on white. */
+async function smallLogo(browser) {
+  const measure = async (badge) => {
+    await badge.locator("img").waitFor();
+    return badge.evaluate((el) => {
+      const [box, img] = [el, el.querySelector("img")].map((part) => part.getBoundingClientRect());
+      const off = (a, b, c, d) => Math.abs((a + b) / 2 - (c + d) / 2) < 1;
+      const middle = off(box.left, box.right, img.left, img.right) && off(box.top, box.bottom, img.top, img.bottom);
+      const white = getComputedStyle(el).backgroundColor === "rgb(255, 255, 255)";
+      return [Math.round(img.width), Math.round(img.height), middle && white];
+    });
+  };
+  seen.small = {};
+  for (const [name, width, theme] of [["list", 1440, "light"], ["phone", 375, "dark"]]) {
+    const page = await open(browser, width, 800, theme);
+    await page.goto(`${origin}/#/`);
+    seen.small[name] = await measure(page.locator(".jobs li").nth(1).locator(".company-logo"));
+    if (name === "list") {
+      await jobOpen(page).nth(1).click();
+      seen.small.role = await measure(page.locator(".listing-head .company-logo"));
+    }
+    await page.close();
+  }
+}
+
 /** The phone layout: what is in reach, what shows only an icon, and what an open role hides. */
 async function phoneLayout(browser) {
   seen.layout = {};
@@ -502,6 +527,7 @@ async function oldLink(browser) {
     await keyThenResearch(browser);
     await writeWithAnother(browser);
     await logos(browser);
+    await smallLogo(browser);
     await phoneLayout(browser);
     await failedSave(browser);
     await frame(browser);

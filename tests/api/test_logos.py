@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import re
 import threading
 import time
 
@@ -16,7 +17,7 @@ from tests.logos.test_logo_source import png
 
 pytestmark = pytest.mark.integration
 PNG = png(180)
-NONE = {"logo": None, "looking": False}
+NONE = {"logo": None, "size": None, "looking": False}
 
 
 @pytest.fixture
@@ -63,14 +64,28 @@ def wait_for(client, listing_id) -> str:
 def test_a_role_says_where_its_logo_is_once_it_is_kept(app, asked):
     row = listing(app)
     first = app.get(f"/api/logos/{row['id']}")
-    assert (first.status, first.json) == (200, {"logo": None, "looking": True})
+    assert (first.status, first.json) == (200, {"logo": None, "size": None, "looking": True})
     assert first.headers["cache-control"] == "no-store"
     address = wait_for(app, row["id"])
-    assert address == f"/api/logo?domain={row['company'].split()[0].lower()}.example"
+    where, _and, version = address.partition("&v=")
+    assert where == f"/api/logo?domain={row['company'].split()[0].lower()}.example"
+    assert re.fullmatch("[0-9a-f]{12}", version)
+    assert app.get(f"/api/logos/{row['id']}").json["size"] == 180
     reply = app.get(address)
     assert (reply.status, reply.headers["content-type"], reply.body) == (200, "image/png", PNG)
     assert reply.headers["cache-control"] == "private, max-age=2592000, immutable"
     assert asked == [row["company"]]
+
+
+def test_a_logo_that_changes_gets_another_address(app, asked, folder):
+    """The browser keeps an image for 30 days, so the old address would show the old one."""
+    row = listing(app)
+    before = wait_for(app, row["id"])
+    drawing = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>'
+    folder.write(logo_name(before.partition("&")[0].partition("=")[2]), drawing)
+    after = app.get(f"/api/logos/{row['id']}").json
+    assert after["logo"] != before and after["size"] is None  # a drawing has no size
+    assert app.get(after["logo"]).body == drawing
 
 
 def test_a_domain_may_be_written_as_an_address(app, folder):

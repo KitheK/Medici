@@ -1,11 +1,13 @@
 """Company logos. Anything that goes wrong means "no logo", and the page keeps its letters.
 
-``/api/logos/{id}`` says where a role's logo is, and has one looked for when there is none yet.
+``/api/logos/{id}`` says where a role's logo is, and how many pixels it has along its longer side
+(null for a drawing). It has one looked for when there is none yet.
 ``/api/logo?domain=`` gives a logo that is kept here, and never has anything fetched.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import threading
 from typing import Any
@@ -57,17 +59,23 @@ def _switched_off(service: Any) -> bool:
 def logo_of_role(service: Any, listing_id: int, _body: Any) -> Any:
     """Never an error: browsers write every 404 in their console, one for each role."""
     from medici.api.service import Answer
+    from medici.logos.images import sharpness
 
-    domain, looking = None, False
+    logo, size, looking = None, None, False
     if not _switched_off(service):
         try:
             with service._stages.connect() as conn:
                 role = _role(service._live(conn, listing_id))
-            domain, looking = _logos_for(service).get(listing_id, role)
+            logos = _logos_for(service)
+            domain, looking = logos.get(listing_id, role)
+            kept = logos.kept(domain) if domain else None
+            if kept:
+                # The browser keeps an image for 30 days, so a new one needs another address.
+                version = hashlib.sha256(kept[1]).hexdigest()[:12]
+                logo, size = f"/api/logo?domain={quote(domain)}&v={version}", sharpness(kept[1])
         except (ApiError, OSError, RuntimeError):  # it is gone, or there is no folder for logos
             pass
-    logo = None if domain is None else f"/api/logo?domain={quote(domain)}"
-    return Answer(200, {"logo": logo, "looking": looking})
+    return Answer(200, {"logo": logo, "size": size, "looking": looking})
 
 
 def kept_logo(service: Any, query: str) -> Any:
