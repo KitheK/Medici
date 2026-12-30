@@ -195,6 +195,8 @@ def test_the_app_works_in_a_browser(app):
     assert (before, after) == ('"\u201c"', '"\u201d"')  # one pair, around the stored words
     assert quote == ANSWER["content"][2]["citations"][0]["cited_text"]
     assert not seen["role"]["outside"], "the map runs past its card on a phone"
+    assert (seen["role"]["nextPart"], seen["role"]["drafts"]) == (True, True), "under the tabs"
+    assert not seen["role"]["low"], f"too low to tap on a phone: {seen['role']['low']}"
     assert asked and {key for _url, key in asked} == {KEY}
 
     # A second service, chosen in the page for writing only. The search stays with the first.
