@@ -3435,6 +3435,7 @@
       ],
       "owner": "claude-code",
       "labels": [
+        "safety:privacy",
         "size:M",
         "stream:frontend"
       ],
@@ -3445,7 +3446,8 @@
         "tests/api/**",
         "docs/**",
         "web/src/legal/**",
-        "web/tests/legal/**"
+        "web/tests/legal/**",
+        "AGENTS.md"
       ],
       "acceptance": [
         "$ pytest tests/logos tests/api -q",
