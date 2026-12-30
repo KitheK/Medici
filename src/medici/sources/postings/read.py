@@ -9,7 +9,9 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from io import BytesIO
 from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import quote, urljoin, urlsplit
@@ -25,6 +27,7 @@ from medici.sources.postings.page import description_in
 
 MAX_PAGES = 300  # in one refresh
 MAX_BYTES = 5 * 1024 * 1024
+_MAX_ROBOTS = 512 * 1024  # as much as search engines read
 _MAX_REDIRECTS = 3
 _TIMEOUT = 20
 _AT_ONCE = 8  # sites, never two requests to one
@@ -99,6 +102,8 @@ def _read_site(
             break
         except Later:
             continue
+        except Exception:  # noqa: BLE001 - one bad page must not cost the others theirs
+            answers.append((number, raw, None))
     return answers
 
 
@@ -167,7 +172,8 @@ class PostingReader:
 
     def _open_robots(self, request: Request, timeout: int) -> Any:
         try:
-            return self._open(request, timeout=timeout)
+            with closing(self._open(request, timeout=timeout)) as response:
+                return BytesIO(response.read(_MAX_ROBOTS))
         except HTTPError as error:
             if error.code in _BUSY:
                 self._note_pause(error)
@@ -180,7 +186,15 @@ class PostingReader:
 
     def _note_pause(self, error: HTTPError) -> None:
         said = (error.headers.get("Retry-After") or "").strip()
-        self._pause = float(said) if re.fullmatch(r"[1-9]\d{0,6}", said) else _PAUSE
+        self._pause = _PAUSE
+        if said.isascii() and said.isdigit():
+            self._pause = float(said) or _PAUSE
+        elif said:
+            try:
+                until = parsedate_to_datetime(said)
+                self._pause = max(1.0, (until - datetime.now(UTC)).total_seconds())
+            except (TypeError, ValueError):
+                pass  # not a date either
 
     def _get(self, url: str) -> str | None:
         host = urlsplit(url).netloc

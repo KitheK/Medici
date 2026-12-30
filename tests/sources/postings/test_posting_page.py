@@ -103,5 +103,11 @@ def test_no_description(page):
     assert description_in(page) is None
 
 
+def test_half_a_letter_in_the_json_can_still_be_stored():
+    """A page that cuts an emoji in two gives a letter that no file or database takes."""
+    found = description_in(ld(job(LONG + "\ud83d")))
+    assert found.encode("utf-8") and found.startswith("You will write")
+
+
 def test_the_same_job_given_twice_is_one_job():
     assert description_in(ld(job(), job())) == LONG.strip()

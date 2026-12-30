@@ -51,6 +51,7 @@ def _published(page: str) -> Iterator[object]:
 def _plain(text: object) -> str | None:
     if not isinstance(text, str):
         return None
+    text = text.encode("utf-8", "replace").decode()  # a letter cut in two cannot be stored
     if re.search(r"&lt;/?[a-z]", text):
         text = html.unescape(text)
     # Text without tags keeps its own lines.

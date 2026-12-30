@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 import threading
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 from io import BytesIO
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -14,6 +15,7 @@ import pytest
 
 from medici.listings.models import RawListing
 from medici.listings.store import add_listings, init_listings, list_live
+from medici.sources.postings import read as page_reader
 from medici.sources.postings.read import MAX_PAGES, PostingReader, fetch_descriptions
 from medici.store.db import connect
 
@@ -25,6 +27,9 @@ PAGE = (
     + "</script>"
 ).encode()
 URL = "https://careers.oakmoss.example/job/1"
+
+
+LATER_TODAY = format_datetime(datetime.now(UTC) + timedelta(hours=5), usegmt=True)
 
 
 class Response(BytesIO):
@@ -49,6 +54,8 @@ class Web:
         answer = self.pages.get(url, 404)
         if isinstance(answer, list):  # one answer after the other
             answer = answer.pop(0) if len(answer) > 1 else answer[0]
+        if isinstance(answer, Response):
+            return answer
         if isinstance(answer, bytes):
             return Response(answer)
         if isinstance(answer, Exception):
@@ -170,7 +177,17 @@ def test_a_site_that_was_busy_for_a_moment_is_read(conn):
     assert run(conn, web, listing()) == [TEXT.strip()]
 
 
-@pytest.mark.parametrize(("said", "least"), [("90", 90), ("5", 5), ("soon", 60), ("86400", None)])
+@pytest.mark.parametrize(
+    ("said", "least"),
+    [
+        ("90", 90),
+        ("5", 5),
+        ("soon", 60),
+        ("86400", None),
+        ("99999999999", None),
+        (LATER_TODAY, None),
+    ],
+)
 def test_a_site_may_say_how_long_to_wait(conn, said, least):
     web = Web({URL: [429, PAGE]})
     web.retry_after = said
@@ -215,6 +232,50 @@ def test_an_address_medici_may_not_read_is_never_asked(conn, url):
     web = Web({url: PAGE})
     assert run(conn, web, listing(url)) == [None]
     assert web.asked == []
+
+
+def test_one_page_that_cannot_be_read_does_not_cost_the_others_theirs(conn, monkeypatch):
+    second = "https://careers.oakmoss.example/job/2"
+    read = page_reader.description_in
+
+    def fails_on_the_first(page):
+        if "BAD" in page:
+            raise AssertionError("careers.oakmoss.example")
+        return read(page)
+
+    monkeypatch.setattr(page_reader, "description_in", fails_on_the_first)
+    web = Web({URL: b"BAD", second: PAGE})
+    assert run(conn, web, listing(), listing(second)) == [None, TEXT.strip()]
+    run(conn, web)
+    assert sorted(web.opened) == [URL, second]
+
+
+class Cut(Response):
+    """The connection is lost while the body is read."""
+
+    def read(self, *_args):
+        raise TimeoutError
+
+
+def test_rules_that_were_cut_off_do_not_mean_a_page_has_none(conn):
+    robots = "https://careers.oakmoss.example/robots.txt"
+    web = Web({robots: Cut(b""), URL: PAGE})
+    assert run(conn, web, listing()) == [None]
+    web.pages[robots] = b""
+    assert run(conn, web, listing()) == [TEXT.strip()]
+
+
+def test_endless_rules_are_not_read_to_the_end(conn):
+    robots = "https://careers.oakmoss.example/robots.txt"
+    sizes = []
+
+    class Endless(Response):
+        def read(self, size=-1):
+            sizes.append(size)
+            return b"# x\n" * (size // 4)
+
+    assert run(conn, Web({robots: Endless(b""), URL: PAGE}), listing()) == [TEXT.strip()]
+    assert sizes and all(0 < size <= 1_000_000 for size in sizes)
 
 
 def test_a_redirect_is_followed_on_the_same_host_only(conn):
