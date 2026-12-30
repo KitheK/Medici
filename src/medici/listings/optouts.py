@@ -55,9 +55,11 @@ class OptOuts:
         if not self.digests or self.key is None:
             return False
         points = [PersonKey(email=email) for email in set(_EMAIL.findall(text))]
-        points += [
-            PersonKey(profile_url=address.rstrip(_AFTER)) for address in set(_ADDRESS.findall(text))
-        ]
+        for address in set(_ADDRESS.findall(text)):
+            whole = address.rstrip(_AFTER)
+            # A posting may add what follows the page; an address may also need it to name someone.
+            for form in {whole, re.split(r"[?#]", whole)[0]}:
+                points.append(PersonKey(profile_url=form))
         if any(self.digests & identity.lookup_digests(point, self.key) for point in points):
             return True
         return any(digest in self.digests for digest in _digests(text, company, self.key))

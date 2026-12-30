@@ -80,6 +80,14 @@ def test_the_name_is_recognised_however_it_is_written(conn, text):
             "(profiles.example.test/wren)",
         ),
         (PersonKey(profile_url="https://wren.example.test"), "Her site is wren.example.test."),
+        (
+            PersonKey(profile_url="https://profiles.example.test/wren"),
+            "See https://profiles.example.test/wren/?trk=job#top",
+        ),
+        (
+            PersonKey(profile_url="https://profiles.example.test/?id=wren"),
+            "See https://profiles.example.test/?id=wren.",
+        ),
     ],
 )
 def test_an_address_of_the_person_counts_at_any_company(conn, person, text):
@@ -89,7 +97,7 @@ def test_an_address_of_the_person_counts_at_any_company(conn, person, text):
 
 @pytest.mark.parametrize(
     "name",
-    ["Ana-Maria del Carmen de la Tallow Wren", "A. B. C. D. E. F. G. H. O'Tallow Wren", "Wren"],
+    ["Ana-Maria del Carmen de la Tallow Wren", "A. B. C. D. E. F. G. H. I. O'Tallow Wren", "Wren"],
 )
 def test_long_and_short_names_count(conn, name):
     opt_out_person(conn, PersonKey(name=name, company="Oakmoss"))

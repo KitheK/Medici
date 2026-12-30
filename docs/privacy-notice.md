@@ -206,7 +206,7 @@ It also holds for what comes later. Every job description is checked when it is 
 to twelve words is hashed as a name at the job's company and compared with the list, and so is every email and profile address in
 it. A description that names someone who opted out is blanked, and stays blank (`src/medici/listings/optouts.py`,
 `src/medici/listings/store.py`, `blank_opted_out`). If the key behind the list is missing, Medici cannot tell, so it saves no
-description from the web until the key is back. A person named only by a first name, a nickname or a role is not recognised.
+description from the web until the key is back; text the user pastes is kept, and checked at the first refresh after that. A person named only by a first name, a nickname or a role is not recognised.
 
 Research checks the opt-out list before it suggests anyone, so the person is not suggested again
 (`src/medici/research/run.py`, `is_person_suppressed`).
