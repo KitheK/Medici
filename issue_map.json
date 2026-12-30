@@ -3507,7 +3507,7 @@
         "A logo that an earlier version kept, and that measures under 128 pixels, is looked up again once; the old one stays until a larger one is there, and the browser does not go on showing the old one (tested)",
         "Every rule of E15-12 still holds: the company check, robots.txt, one request a second, public addresses, never LinkedIn, 256 KB, only a plain SVG, and the page asks only Medici (tested, privacy)"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Owner, 2026-12-30. Not taken: og:image and twitter:image. Of the real sites looked at, none had a square one."
     }

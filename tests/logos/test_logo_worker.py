@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 
@@ -10,7 +11,7 @@ import pytest
 from medici.logos.folder import Folder
 from medici.logos.source import Gone, Later, NoLogo
 from medici.logos.worker import HOUR, MAX_WAITING, NONE_FOR, Logos, Role
-from tests.logos.test_logo_source import png
+from tests.logos.test_logo_source import SVG, png
 
 PNG = png(180)
 
@@ -157,6 +158,57 @@ def test_a_site_that_could_not_be_reached_is_tried_again_in_an_hour(world):
     assert world.ask() == (None, True)
     world.work()
     assert world.ask()[0] == "brightloom.example"
+
+
+def kept_before(world, data: bytes) -> None:
+    """A logo that an earlier version found: its note does not say how large it is."""
+    world.source.answer = data
+    world.ask()
+    world.work()
+    (note,) = world.folder._directory.glob("*.site")
+    before = json.loads(note.read_text())
+    del before["size"]
+    note.write_text(json.dumps(before))
+    world.source.asked.clear()
+
+
+def test_a_small_logo_of_an_earlier_version_is_looked_up_again_once(world):
+    kept_before(world, png(48))
+    world.source.answer = png(180)
+    assert world.ask() == ("brightloom.example", True)  # the old one is shown meanwhile
+    world.work()
+    assert world.ask() == ("brightloom.example", False)
+    assert world.logos.kept("brightloom.example") == ("image/png", png(180))
+    assert len(world.source.asked) == 1
+
+
+@pytest.mark.parametrize("answer", [NoLogo(), png(32), png(48)])
+def test_a_second_look_that_finds_nothing_larger_keeps_the_logo_and_is_the_last(world, answer):
+    kept_before(world, png(48))
+    world.source.answer = answer
+    world.ask()
+    world.work()
+    world.logos = world.build(start=False)
+    assert world.ask() == ("brightloom.example", False)
+    assert world.logos.kept("brightloom.example")[1] == png(48)
+    assert len(world.source.asked) == 1
+
+
+def test_a_second_look_that_could_not_be_made_is_tried_later(world):
+    kept_before(world, png(48))
+    world.source.answer = Later()
+    world.ask()
+    world.work()
+    assert world.ask() == ("brightloom.example", False)
+    world.now += HOUR + 1
+    assert world.ask() == ("brightloom.example", True)
+
+
+@pytest.mark.parametrize("sharp", [png(128), SVG])
+def test_a_sharp_logo_of_an_earlier_version_is_left_as_it_is(world, sharp):
+    kept_before(world, sharp)
+    assert world.ask() == ("brightloom.example", False)
+    assert world.source.asked == []
 
 
 def test_a_company_with_no_address_to_try_asks_nobody(world):

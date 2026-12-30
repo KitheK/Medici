@@ -65,13 +65,26 @@
   background: hsl(var(--hue) 32% 24%);
   color: hsl(var(--hue) 70% 86%);
 }
-/* Logos are made for a white page, so they keep one in the dark theme. */
+/* Logos are made for a white page, so they keep a white badge in the dark theme. */
+.company-logo[data-colour].has-logo {
+  background: #ffffff;
+}
+.company-logo.has-logo .company-logo-monogram {
+  visibility: hidden;
+}
+/* In the middle, as large as the badge allows but never larger than it is: that would blur it. */
 .company-logo img {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 2px;
+  width: auto;
+  height: auto;
+  max-width: calc(100% - 4px);
+  max-height: calc(100% - 4px);
+  margin: auto;
+}
+/* A drawing is sharp at any size, so it fills the badge. */
+.company-logo.is-drawing img {
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
   object-fit: contain;
-  background: #ffffff;
 }

@@ -1,7 +1,8 @@
 """Fetch a company's icon from the company's own site, or the image server that site names.
 
-For each address: the home page, then its largest icon, or those in its web app manifest when it has
-no large one, then ``/favicon.ico``. A guessed address is left after its home page unless that names
+For each address: the home page, then the icons it names, those in its web app manifest, the logo
+in its structured data, and the two usual places, until one really measures 128 pixels. Else the
+largest is taken. A guessed address is left after its home page unless that names
 the company. The company's page on a job board is read only for the address of its site.
 robots.txt, public addresses, one request a second for each host and the size limits hold as for
 every page Medici reads. Google's icon address is closed to programs by its robots.txt.
@@ -13,7 +14,7 @@ import html
 import json
 import re
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Any
@@ -26,15 +27,19 @@ from medici.fetch.ratelimit import limiter_for, site_key
 from medici.fetch.robots import REDIRECT_CODES, USER_AGENT, RobotsCache
 from medici.logos.board import website_in
 from medici.logos.domains import Site, names, site_of
-from medici.logos.images import MAX_IMAGE, image_type
+from medici.logos.images import MAX_IMAGE, about_square, image_type, sharpness
 
 _MAX_PAGE = 512 * 1024  # the icons are named at the start of a page
 _MAX_BOARD = 3 * 1024 * 1024  # Lever puts the link after all the jobs
+_MAX_DATA = 10  # blocks of structured data on a page
+_MAX_ENTRIES = 2_000  # in all of them
 _MAX_REDIRECTS = 3
-_MAX_ICONS = 3
+LARGE = 128  # pixels, really measured: enough, so the search stops
+_MAX_IMAGES = 8  # of one site, whatever its page names
+_MAX_ICONS = 3  # of them, those the page links as its icon
+_MAX_OTHER = 2  # and from the manifest, and from the structured data
 _TIMEOUT = 10
 _BUSY = frozenset({429, 503})
-_LARGE = 128  # pixels
 _DRAWING = 10_000  # an SVG is sharp at any size, so it comes first
 _MAX_TITLE = 500  # characters
 _COPYRIGHT = re.compile(r"©|\(c\)|copyright", re.IGNORECASE)
@@ -69,6 +74,7 @@ class _Home:
     names: list[str] = field(default_factory=list)
     icons: list[tuple[int, str]] = field(default_factory=list)  # size in pixels, address
     manifest: str | None = None
+    data: list[str] = field(default_factory=list)  # blocks of structured data, as text
 
 
 class _Head(HTMLParser):
@@ -79,11 +85,16 @@ class _Head(HTMLParser):
         self.home = _Home(address)
         self._base = address
         self._title: list[str] | None = None  # the text of the one being read
+        self._in_data = False
         self._drawing = False  # an <svg> names its parts with <title> too
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         given = {name: value or "" for name, value in attrs}
-        if tag == "svg":
+        if tag == "script":
+            self._in_data = given.get("type", "").lower().startswith("application/ld+json")
+            if self._in_data:
+                self.home.data.append("")
+        elif tag == "svg":
             self._drawing = True
         elif tag == "title" and not self._drawing:
             self._title = []
@@ -97,11 +108,15 @@ class _Head(HTMLParser):
             self._icon(given)
 
     def handle_data(self, data: str) -> None:
-        if self._title is not None:
+        if self._in_data:
+            self.home.data[-1] += data
+        elif self._title is not None:
             self._title.append(data)
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "svg":
+        if tag == "script":
+            self._in_data = False
+        elif tag == "svg":
             self._drawing = False
         elif tag == "title" and self._title is not None:
             # Runs of spaces are closed up: the pattern below would try every way to split them.
@@ -154,6 +169,40 @@ def _manifest_icons(body: bytes, address: str) -> list[tuple[int, str]]:
         if where and icon.get("purpose") != "monochrome":
             drawing = urlsplit(where).path.lower().endswith(".svg")
             found.append((_DRAWING if drawing else _largest(icon.get("sizes")), where))
+    return found
+
+
+def _data_logos(home: _Home, site: Site, company: str) -> list[str]:
+    """The logos that structured data gives for the company itself. Such data also describes
+    partners and customers, so an entry has to carry its name or an address on its site."""
+    found: list[str] = []
+    left: list[Any] = []
+    for block in home.data[:_MAX_DATA]:
+        try:
+            left.append(json.loads(block, strict=False))
+        except (ValueError, RecursionError):
+            continue
+    seen = 0
+    while left and seen < _MAX_ENTRIES:
+        seen += 1
+        entry = left.pop(0)
+        if isinstance(entry, list):
+            left += entry[:_MAX_ENTRIES]
+        if not isinstance(entry, dict):
+            continue
+        left += [value for value in entry.values() if isinstance(value, dict | list)]
+        said = [entry.get(key) for key in ("name", "legalName", "alternateName")]
+        where = [entry.get(key) for key in ("url", "@id")]
+        if any(isinstance(name, str) and names(company, site, name) for name in said) or any(
+            isinstance(address, str) and _same_site(home.address, address) for address in where
+        ):
+            logos = entry.get("logo")
+            for logo in logos if isinstance(logos, list) else [logos]:
+                if isinstance(logo, dict):
+                    logo = logo.get("url") or logo.get("contentUrl")
+                address = _joined(home.address, logo) if isinstance(logo, str) else None
+                if address:
+                    found.append(address)
     return found
 
 
@@ -274,7 +323,7 @@ class _Search:
         named = home and any(names(company, site, name) for name in home.names)
         if not site.trusted and not named:
             return None
-        return self._icon(home or _Home(f"https://{site.domain}/"))
+        return self._icon(home or _Home(f"https://{site.domain}/"), site, company)
 
     def _home(self, domain: str) -> _Home | None:
         address, body = self._get(f"https://{domain}/", _MAX_PAGE, whole=False)
@@ -286,24 +335,46 @@ class _Search:
         head.home.names += filter(None, [_owner(html.unescape(text))])
         return head.home
 
-    def _icon(self, home: _Home) -> bytes | None:
-        icons = [icon for icon in home.icons if _public(icon[1])]
-        large = [icon for icon in icons if icon[0] >= _LARGE]
-        small = [icon for icon in icons if icon[0] < _LARGE]
-        return (
-            self._first(large)
-            or self._first([*self._in_manifest(home), *small])
-            or self._first([(0, urljoin(home.address, "/favicon.ico"))])
-        )
-
-    def _first(self, icons: list[tuple[int, str]]) -> bytes | None:
-        """The largest that is an image Medici can show."""
-        wanted = sorted(dict.fromkeys(icons), key=lambda icon: -icon[0])[:_MAX_ICONS]
-        for _size, address in wanted:
+    def _icon(self, home: _Home, site: Site, company: str) -> bytes | None:
+        """The first image that measures enough, or else the largest."""
+        best, most = None, 0
+        for number, (address, must_be_square) in enumerate(self._places(home, site, company)):
+            if number == _MAX_IMAGES:
+                break
             _address, body = self._get(address, MAX_IMAGE)
-            if body is not None and image_type(body) is not None:
-                return body
-        return None
+            if body is None or image_type(body) is None:
+                continue
+            if must_be_square and not about_square(body):
+                continue
+            pixels = sharpness(body) or _DRAWING
+            if pixels > most:
+                best, most = body, pixels
+            if most >= LARGE:
+                break
+        return best
+
+    def _places(self, home: _Home, site: Site, company: str) -> Iterator[tuple[str, bool]]:
+        """Where an icon may be, best first, and whether it has to be square. A page's word on the
+        size only decides the order. Each place is looked at only when those before were small."""
+        seen: set[str] = set()
+
+        def fresh(addresses: Iterable[str], most: int) -> Iterator[str]:
+            new = [a for a in dict.fromkeys(addresses) if a not in seen and _public(a)][:most]
+            seen.update(new)
+            yield from new
+
+        def by_size(icons: list[tuple[int, str]]) -> list[str]:
+            return [address for _size, address in sorted(icons, key=lambda icon: -icon[0])]
+
+        for address in fresh(by_size(home.icons), _MAX_ICONS):
+            yield address, False
+        for address in fresh(by_size(self._in_manifest(home)), _MAX_OTHER):
+            yield address, False
+        for address in fresh(_data_logos(home, site, company), _MAX_OTHER):
+            yield address, True
+        usual = ("/apple-touch-icon.png", "/favicon.ico")  # phones and browsers look here too
+        for address in fresh((urljoin(home.address, path) for path in usual), len(usual)):
+            yield address, False
 
     def _in_manifest(self, home: _Home) -> list[tuple[int, str]]:
         """Its icons, but only where the page itself led: its own site, or a host it named."""

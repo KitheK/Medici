@@ -37,11 +37,17 @@ letters stay, on a colour made from the company's name.
 
    An address that does not carry the company's name counts only when its home page names the company: in its title, its site
    name or its copyright line, or by initials when the address is those initials and was not guessed.
-2. **Which icon.** The largest one the home page names, an SVG first. When none has 128 pixels, those in its web app manifest.
-   Then `/favicon.ico`. It may be on another host, such as an image server, when the company's page names it (owner,
-   2026-12-30). PNG, JPEG, WebP, ICO or SVG up to 256 KB, judged by content. An SVG with scripts, animation, links or outside
-   parts is refused, not repaired, and each logo is served so that nothing in it can run or load.
-3. **How often.** Once. "None" is remembered for 7 days, and a site that could not be reached is tried again after an hour.
+2. **Which icon.** The first that really measures 128 pixels, read from the image itself, or a plain SVG; else the largest of
+   all these places, in this order: up to 3 icons the home page names (what it says about their size only decides the order), 2
+   from its web app manifest, 2 logos from its structured data, `/apple-touch-icon.png` and `/favicon.ico`. At most 8 images
+   for a site. A logo in structured data has to belong to an entry about the company itself, and to be about square (0.8 to
+   1.25). The largest picture inside an ICO counts, because that is the one a browser shows. Any icon may be on another host,
+   such as an image server, when the company's page names it (owner, 2026-12-30). PNG, JPEG, WebP, ICO or SVG up to 256 KB,
+   judged by content. An SVG with scripts, animation, links or outside parts is refused, not repaired, and each logo is served
+   so that nothing in it can run or load. `og:image` is not used: of the real pages looked at, none had a square one.
+   The page never draws a picture larger than it is: a small one sits in the middle of a white badge.
+3. **How often.** Once. "None" is remembered for 7 days, and a site that could not be reached is tried again after an hour. A logo that
+   an earlier version kept, and that has under 128 pixels, is looked up again once; it stays until a larger one is there.
    The usual rules hold: robots.txt, public addresses only, one request a second for each site. Up to 6 sites are read at the
    same time.
 
@@ -191,8 +197,9 @@ E15-1 Frame ->        E15-5 Profile data         ->    E15-9 Fill from a    ->  
 **Agreed answers**
 
 ```
-GET    /api/logos/{id}            {"logo": "/api/logo?domain=..." or null, "looking": bool}. Never an error, because
-                                  browsers write every 404 in their console. "looking": ask again a little later
+GET    /api/logos/{id}            {"logo": "/api/logo?domain=...&v=..." or null, "size": pixels along the longer side, or null
+                                  for a drawing, "looking": bool}. Never an error, because browsers write every 404 in their
+                                  console. "looking": ask again a little later. "v" changes with the image
 GET    /api/logo?domain=          the image, kept by the browser for 30 days, or 404. Never has anything fetched
 
 GET    /api/keys                  {"keys": [Key, ...]}

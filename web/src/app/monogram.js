@@ -5,11 +5,14 @@ const api = createApi();
 
 /** Seconds until a logo that is being looked for is asked about again: they come one by one. */
 export const RETRY_AFTER = [4, 10, 20, 40, 80];
+/** Pixels along the longer side. A logo with fewer is not shown: the letters say more. */
+export const SMALLEST_SHOWN = 16;
 const COLOURS = 8; // .company-logo[data-colour] in styles/logos.css
 
 // For each listing whose logo is being looked for: how often it was asked, and when to ask again.
 const missing = new Map();
-const waiting = new WeakMap(); // the logos on the page still without an image: which listing each is
+const waiting = new WeakMap(); // the logos on the page that wait for an image: which listing each is
+const shown = new WeakMap(); // the image that each logo on the page has
 let watcher = null;
 
 /** Ask for a logo when its row comes into view, and not before. */
@@ -48,9 +51,10 @@ async function ask(logo, id) {
     // Medici is not running: the page says so elsewhere, and the letters stay.
   }
   if (typeof answer?.logo === "string" && answer.logo.startsWith("/api/logo?")) {
-    missing.delete(id);
-    show(logo, answer.logo);
-  } else if (answer?.looking) {
+    if (answer.size === null || answer.size >= SMALLEST_SHOWN) show(logo, answer.logo, answer.size);
+    if (!answer.looking) missing.delete(id);
+  }
+  if (answer?.looking) {
     const tries = (missing.get(id)?.tries ?? 0) + 1;
     const wait = RETRY_AFTER[Math.min(tries, RETRY_AFTER.length) - 1];
     missing.set(id, { tries, at: Date.now() + wait * 1000 });
@@ -58,9 +62,22 @@ async function ask(logo, id) {
   }
 }
 
-function show(logo, src) {
+/** `size` is its pixels along the longer side, or null for a drawing, which is sharp at any size. */
+function show(logo, src, size) {
+  const before = shown.get(logo);
+  if (before?.getAttribute("src") === src) return;
   // The image joins the page only once it has loaded, so there is never a broken one.
-  const image = h("img", { alt: "", onload: () => logo.append(image), src });
+  const image = h("img", {
+    alt: "",
+    onload: () => {
+      shown.get(logo)?.remove();
+      shown.set(logo, image);
+      logo.classList.add("has-logo");
+      logo.classList.toggle("is-drawing", size === null);
+      logo.append(image);
+    },
+    src,
+  });
 }
 
 /** The same colour for the same name, on every screen and every visit. */

@@ -10,11 +10,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import struct
 import subprocess
 import threading
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zlib import compress, crc32
 
 import pytest
 
@@ -98,6 +100,22 @@ def _missing(what: str) -> None:
     pytest.skip(f"{what}, so the app was not checked in a browser")
 
 
+def small_png(side: int) -> bytes:
+    """A blue square."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", crc32(kind + data))
+
+    rows = (b"\0" + b"\x20\x40\xc0" * side) * side
+    head = struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", head)
+        + chunk(b"IDAT", compress(rows))
+        + chunk(b"IEND", b"")
+    )
+
+
 @pytest.fixture(scope="module", autouse=True)
 def browser() -> None:
     if shutil.which("node") is None:
@@ -147,14 +165,17 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(
         providers, "_load", lambda where: OpenAI if "openai_client" in where else load(where)
     )
-    # One company's site has a logo and the others have none. No site is really asked.
+    # One company's site has a logo, another a small one, and the others have none. No site is
+    # really asked.
     image = (Path(__file__).parents[2] / "web/assets/logo-96.png").read_bytes()
 
     def find(_self, company, _sites, *, still_listed):
         assert still_listed()
-        if company != COMPANY:
-            raise NoLogo
-        return "brightwater.example", image
+        if company == COMPANY:
+            return "brightwater.example", image
+        if company == "Fernhill Works 1":
+            return "fernhill.example", small_png(24)
+        raise NoLogo
 
     monkeypatch.setattr("medici.logos.source.Sites.find", find)
     # The resume's PDF is made up too, so the test is the same with and without LaTeX.
@@ -211,8 +232,15 @@ def test_the_app_works_in_a_browser(app):
     assert asked and {key for _url, key in asked} == {KEY}
 
     # A logo comes from Medici alone. Elsewhere the letters stay, and no error is written.
-    where = "/api/logo?domain=brightwater.example"
-    assert seen["logo"] == {"src": where, "drawn": True, "others": 0}
+    where, _and, _version = seen["logo"].pop("src").partition("&v=")
+    assert where == "/api/logo?domain=brightwater.example"
+    assert seen["logo"] == {"drawn": True, "others": 1}
+    # A small one is drawn at its own size, in the middle, on every screen.
+    assert seen["small"] == {
+        "list": [24, 24, True],
+        "role": [24, 24, True],
+        "phone": [24, 24, True],
+    }
 
     # A second service, chosen in the page for writing only. The search stays with the first.
     written = seen["written"]

@@ -18,13 +18,13 @@ globalThis.IntersectionObserver = class {
     watched.delete(el);
   }
 };
-const { companyMonogram, RETRY_AFTER } = await import("../../src/app/monogram.js");
+const { companyMonogram, RETRY_AFTER, SMALLEST_SHOWN } = await import("../../src/app/monogram.js");
 
 let images;
 let asked;
 let answers; // what Medici says, in turn; the last one again and again
 let nextId = 1000;
-const FOUND = { logo: "/api/logo?domain=brightloom.example", looking: false };
+const FOUND = { logo: "/api/logo?domain=brightloom.example", size: 180, looking: false };
 const LOOKING = { logo: null, looking: true };
 const NONE = { logo: null, looking: false };
 const settle = async () => {
@@ -96,6 +96,55 @@ test("the logo covers the letters only once it has loaded", async () => {
   assert.equal(all(logo, "img").length, 0);
   loaded();
   assert.equal(all(logo, "img").length, 1);
+});
+
+test("the badge knows a drawing, which fills it, from a picture, which is never enlarged", async () => {
+  for (const [size, drawing] of [[null, true], [180, false], [32, false]]) {
+    answers = [{ ...FOUND, size }];
+    const logo = show();
+    await comeIntoView(logo);
+    assert.equal((logo.getAttribute("class") ?? "").includes("has-logo"), false);
+    loaded();
+    assert.equal((logo.getAttribute("class") ?? "").includes("has-logo"), true);
+    assert.equal((logo.getAttribute("class") ?? "").includes("is-drawing"), drawing);
+  }
+  const css = readFileSync(new URL("../../styles/logos.css", import.meta.url), "utf8");
+  const rule = css.match(/\.company-logo img \{([^}]*)\}/)[1];
+  assert.match(rule, /[^-]width: auto;/);
+  assert.match(rule, /[^-]height: auto;/);
+  assert.match(rule, /max-width: calc\(100% - /);
+});
+
+test("an icon with too few pixels leaves the letters", async () => {
+  answers = [{ ...FOUND, size: SMALLEST_SHOWN - 1 }];
+  const logo = show();
+  await comeIntoView(logo);
+  assert.deepEqual(images, []);
+  assert.equal(text(logo), "BA");
+});
+
+test("an old logo stays until the sharper one that Medici looks for has loaded", async () => {
+  const sharper = { ...FOUND, logo: `${FOUND.logo}&v=2` };
+  answers = [{ ...FOUND, size: 48, looking: true }, sharper];
+  const logo = show();
+  await comeIntoView(logo);
+  loaded();
+  mock.timers.tick(RETRY_AFTER[0] * 1000);
+  await comeIntoView(logo);
+  assert.equal(asked.length, 2);
+  assert.equal(all(logo, "img")[0].getAttribute("src"), FOUND.logo);
+  loaded();
+  assert.deepEqual(all(logo, "img").map((img) => img.getAttribute("src")), [sharper.logo]);
+});
+
+test("the same logo is not loaded twice when a second look finds nothing new", async () => {
+  answers = [{ ...FOUND, size: 48, looking: true }, { ...FOUND, size: 48 }];
+  const logo = show();
+  await comeIntoView(logo);
+  loaded();
+  mock.timers.tick(RETRY_AFTER[0] * 1000);
+  await comeIntoView(logo);
+  assert.equal(images.length, 1);
 });
 
 test("an address that is not Medici's own is never put in the page", async () => {

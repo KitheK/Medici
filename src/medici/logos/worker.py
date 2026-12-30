@@ -18,7 +18,8 @@ from typing import Any
 
 from medici.logos.domains import Site, site_of, sites_for
 from medici.logos.folder import Folder, clean_name, logo_name, note_name
-from medici.logos.source import Gone, Later, NoLogo, Sites
+from medici.logos.images import sharpness
+from medici.logos.source import LARGE, Gone, Later, NoLogo, Sites
 
 WORKER_NAME = "medici-logos"  # the thread
 MAX_WAITING = 100
@@ -71,11 +72,14 @@ class Logos:
             return None, False
         note = self._note(name)
         domain = note.get("domain")
-        if domain and self.kept(domain):
+        kept = self.kept(domain) if domain else None
+        if kept and ("size" in note or not _small(kept[1])):
             return domain, False
+        # Without a logo, or with a small one of an earlier version, which did not note its size.
+        shown = domain if kept else None
         sites = _sites(role)
         if not self._may_ask(name, note, sites):
-            return None, name in self._names
+            return shown, name in self._names
         self._start()
         with self._lock:
             # The worker may have finished since the note was read: then there is nothing to queue.
@@ -85,7 +89,7 @@ class Logos:
                     self._names.add(name)
                 except queue.Full:
                     pass  # the page asks again
-            return None, True
+            return shown, True
 
     def kept(self, domain: object) -> tuple[str, bytes] | None:
         """The logo of this domain and its type, if it is here. Asks nobody."""
@@ -151,6 +155,8 @@ class Logos:
         sites = _sites(role)
         note: dict[str, Any] = {"at": self._clock(), "tried": [site.domain for site in sites]}
         image = None
+        before = self._note(name)
+        old = self.kept(before.get("domain"))
         try:
             note["domain"], image = self._source.find(
                 clean_name(role.company),
@@ -164,13 +170,21 @@ class Logos:
             return
         except NoLogo:
             # Another role of the company may have led to other sites, which have answered too.
-            before = self._note(name)
             if (
                 isinstance(before.get("at"), int | float)
                 and self._clock() - before["at"] <= NONE_FOR
             ):
                 note["at"] = before["at"]
                 note["tried"] += [d for d in _texts(before.get("tried")) if d not in note["tried"]]
+        if (
+            old
+            and (image is None or note["domain"] == before["domain"])
+            and not _larger(image, old[1])
+        ):
+            note["domain"], image = before["domain"], None  # the one that is here stays
+            note["size"] = sharpness(old[1])
+        elif image is not None:
+            note["size"] = sharpness(image)
         with self._lock:
             if cleared != self._cleared:
                 return
@@ -201,6 +215,18 @@ class Logos:
     def _leave(self, name: str) -> None:
         with self._lock:
             self._leave_until[name] = self._clock() + HOUR
+
+
+def _small(image: bytes) -> bool:
+    pixels = sharpness(image)
+    return pixels is not None and pixels < LARGE
+
+
+def _larger(new: bytes | None, old: bytes) -> bool:
+    """A drawing is larger than any picture."""
+    if new is None or not _small(old):
+        return False
+    return (sharpness(new) or LARGE) > (sharpness(old) or 0)
 
 
 def _texts(value: Any) -> list[str]:
