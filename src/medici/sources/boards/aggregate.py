@@ -71,8 +71,8 @@ def fetch_boards(
             found.extend(answer)
         if on_progress is not None:
             on_progress(done, len(companies))
-    if companies and failed == len(companies):
-        raise BoardsUnavailable(f"none of {failed} job boards could be read")
+    if companies and failed + closed == len(companies):
+        raise BoardsUnavailable(f"none of {len(companies)} job boards could be read")
     if closed:
         log.info("%d of %d job boards have closed", closed, len(companies))
     if failed:

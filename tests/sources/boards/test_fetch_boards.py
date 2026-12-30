@@ -246,6 +246,16 @@ def test_a_board_that_has_closed_is_not_a_failure(caplog):
     assert "could not be read" not in caplog.text
 
 
+def test_every_board_closed_at_once_is_an_error_too():
+    """That is a feed whose address changed, not a day without jobs."""
+
+    def get_text(url):
+        raise HTTPError(url, 404, "Not Found", {}, None)
+
+    with pytest.raises(BoardsUnavailable):
+        fetch_boards(get_text, [GH, LV], now=feeds.NOW)
+
+
 def test_hosts_are_read_at_the_same_time():
     both = threading.Barrier(2, timeout=10)
 
