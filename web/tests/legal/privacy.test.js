@@ -41,7 +41,7 @@ test("the notice says what leaves this computer", () => {
   assert.match(words, /public web pages/);
   assert.match(words, /robots\.txt/);
   assert.match(words, /Anthropic/);
-  assert.match(words, /icon from that company's own site, once.*nothing about you, a person or the role.*MEDICI_LOGOS to off/s);
+  assert.match(words, /icon from that company's own site, once, or from the image server.*page on a job board.*nothing about you, a person or the role.*MEDICI_LOGOS to off/s);
   assert.match(words, /never contacts a mail server/);
 });
 

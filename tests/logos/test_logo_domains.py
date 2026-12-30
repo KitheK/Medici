@@ -147,7 +147,9 @@ def test_canada_is_kept_where_the_rest_would_be_another_name(word):
 
 
 @pytest.mark.privacy
-@pytest.mark.parametrize("company", ["LinkedIn", "Linkedin Canada", "Workday", "Gusto", "Indeed"])
+@pytest.mark.parametrize(
+    "company", ["LinkedIn", "Licdn", "Linkedin Canada", "Workday", "Gusto", "Indeed"]
+)
 def test_a_guess_never_leads_to_a_site_medici_does_not_read(company):
     assert not [s for s in sites_for(company, None, None) if site_of(s.domain) != s.domain]
     assert "linkedin.com" not in [s.domain for s in sites_for(company, None, None)]
@@ -190,7 +192,8 @@ def test_social_hiring_and_broken_addresses_in_a_description_are_left():
     text = (
         "https://www.linkedin.com/x https://x.com/a https://jobs.lever.co/a https://www.gmail.com/"
         " https://notion.site/z We ship rockets.com.This is fun. www.youtube.com/oakmoss"
-        " https://forms.google.com/1 https://127.0.0.1/"
+        " https://forms.google.com/1 https://127.0.0.1/ https://media.licdn.com/x"
+        " https://bsky.app/a https://t.co/b https://www.fb.com/c https://threads.com/d"
     )
     assert text_sites("Oakmoss", text) == []
 

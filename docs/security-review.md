@@ -206,7 +206,8 @@ no real contacts in fixtures (`tests/privacy/test_no_real_contacts.py`), owner s
    answering one by itself. What it has seen stays with it and its provider, also after an opt-out. The setup guide
    (`docs/mcp.md`) says to connect only an app the user trusts.
 8. **The web app and the MCP server are two programs.** Each keeps its own limit of one request a second for a
-   site, so together they can reach two.
+   site, so together they can reach two. Inside the web app the same holds for a refresh, the search for people and the
+   search for logos, when they read the same site at the same moment.
 
 ## The Postgres move: working choices
 

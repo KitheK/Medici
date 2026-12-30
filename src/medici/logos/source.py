@@ -21,7 +21,6 @@ from urllib.error import HTTPError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request
 
-from medici.fetch.allowlist import NotAllowed, company_host
 from medici.fetch.connect import checked_opener
 from medici.fetch.ratelimit import RateLimiter
 from medici.fetch.robots import REDIRECT_CODES, USER_AGENT, RobotsCache
@@ -183,13 +182,13 @@ def _same_site(one: str, other: str) -> bool:
 
 
 def _public(address: str) -> bool:
-    """Whether an icon may be fetched from here: many sites keep theirs on an image server."""
+    """Whether an icon may be fetched from here: many sites keep theirs on an image server. Never
+    from LinkedIn, a hiring site or an address on a private network."""
     try:
         parts = urlsplit(address)
-        return parts.scheme == "https" and parts.netloc.lower() == company_host(
-            parts.hostname or ""
-        )
-    except (NotAllowed, ValueError):
+        plain = parts.netloc.lower() == (parts.hostname or "")  # no password and no port
+        return parts.scheme == "https" and plain and site_of(address) is not None
+    except ValueError:
         return False
 
 
@@ -291,24 +290,34 @@ class _Search:
 
     def _icon(self, home: _Home) -> bytes | None:
         icons = [icon for icon in home.icons if _public(icon[1])]
-        large = any(size >= _LARGE for size, _address in icons)
-        if not large and home.manifest and _public(home.manifest):
-            address, body = self._get(home.manifest, _MAX_PAGE)
-            more = _manifest_icons(body, address) if body else []
-            # Only where the page itself led: its own site, or a host it named.
-            hosts = {_host(where) for where in (home.manifest, *(i[1] for i in home.icons))}
-            icons += [
-                icon
-                for icon in more
-                if _public(icon[1])
-                and (_same_site(home.address, icon[1]) or _host(icon[1]) in hosts)
-            ]
+        large = [icon for icon in icons if icon[0] >= _LARGE]
+        small = [icon for icon in icons if icon[0] < _LARGE]
+        return (
+            self._first(large)
+            or self._first([*self._in_manifest(home), *small])
+            or self._first([(0, urljoin(home.address, "/favicon.ico"))])
+        )
+
+    def _first(self, icons: list[tuple[int, str]]) -> bytes | None:
+        """The largest that is an image Medici can show."""
         wanted = sorted(dict.fromkeys(icons), key=lambda icon: -icon[0])[:_MAX_ICONS]
-        for address in [*(a for _size, a in wanted), urljoin(home.address, "/favicon.ico")]:
+        for _size, address in wanted:
             _address, body = self._get(address, MAX_IMAGE)
             if body is not None and image_type(body) is not None:
                 return body
         return None
+
+    def _in_manifest(self, home: _Home) -> list[tuple[int, str]]:
+        """Its icons, but only where the page itself led: its own site, or a host it named."""
+        if not home.manifest or not _public(home.manifest):
+            return []
+        address, body = self._get(home.manifest, _MAX_PAGE)
+        hosts = {_host(where) for where in (home.manifest, *(icon[1] for icon in home.icons))}
+        return [
+            icon
+            for icon in (_manifest_icons(body, address) if body else [])
+            if _public(icon[1]) and (_same_site(home.address, icon[1]) or _host(icon[1]) in hosts)
+        ]
 
     def _get(self, address: str, limit: int, *, whole: bool = True) -> tuple[str, bytes | None]:
         """Where the answer came from, and its body, or None when there is none to use."""

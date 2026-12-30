@@ -28,6 +28,8 @@ HIRING_SITES = frozenset(
     " taleo.net teamtailor.com ultipro.ca ultipro.com ukg.com welcometothejungle.com workable.com"
     " workday.com workdayjobs.com zohorecruit.com".split()
 )
+# LinkedIn's other addresses, for its images and short links. Medici never asks LinkedIn anything.
+_LINKEDIN = frozenset({"licdn.com", "lnkd.in"})
 # With a two-letter ending, these come before it: "oakmoss.co.uk", "canada.gc.ca".
 _SECOND = frozenset("ac co com edu gc gob gov gouv ne net or org".split())
 # Words that only say what kind of business it is, or where. They count only at the end of a name.
@@ -96,12 +98,13 @@ KNOWN = {
 }
 # Sites that postings name for other reasons. They are no company's own unless it has that name.
 NOT_OWN = frozenset(
-    "apple.com bit.ly calendly.com canada.ca discord.com discord.gg dropbox.com facebook.com"
-    " forms.gle github.com gitlab.com glassdoor.ca glassdoor.com gmail.com goo.gl google.com"
-    " greenhouse.com hotmail.com instagram.com linktr.ee loom.com medium.com microsoft.com"
-    " notion.site notion.so outlook.com pinterest.com reddit.com substack.com"
-    " threads.net tiktok.com twitter.com"
-    " typeform.com vimeo.com wikipedia.org x.com yahoo.com youtu.be youtube.com zoom.us".split()
+    "apple.com bit.ly bsky.app calendly.com canada.ca discord.com discord.gg dropbox.com"
+    " facebook.com fb.com forms.gle github.com gitlab.com glassdoor.ca glassdoor.com gmail.com"
+    " goo.gl google.com greenhouse.com hotmail.com instagram.com linktr.ee loom.com medium.com"
+    " microsoft.com notion.site notion.so outlook.com pinterest.com reddit.com snapchat.com"
+    " substack.com t.co telegram.org threads.com threads.net tiktok.com twitter.com"
+    " typeform.com vimeo.com wa.me whatsapp.com wikipedia.org x.com yahoo.com youtu.be"
+    " youtube.com zoom.us".split()
 )
 _MOST_IN_TEXT = 3
 _IN_TEXT = re.compile(
@@ -137,7 +140,9 @@ def site_of(address: object) -> str | None:
     labels = host.split(".")
     second = len(labels) > 2 and len(labels[-1]) == 2 and labels[-2] in _SECOND
     domain = ".".join(labels[-3:] if second else labels[-2:])
-    return None if domain in HIRING_SITES or not re.search("[a-z]", labels[-1]) else domain
+    if domain in HIRING_SITES or domain in _LINKEDIN or not re.search("[a-z]", labels[-1]):
+        return None
+    return domain
 
 
 def _words(name: object) -> list[str]:

@@ -182,6 +182,9 @@ def test_some_places_are_never_asked_for_an_icon():
         icon("http://oakmoss.example/plain.png"),
         icon("data:image/png;base64,AAAA"),
         icon("https://media.linkedin.com/i.png"),
+        icon("https://media.licdn.com/i.png"),
+        icon("https://lnkd.in/i.png"),
+        '<link rel="manifest" href="https://static.licdn.com/m.json">',
         icon("https://127.0.0.1/i.png"),
         icon("https://printer.local/i.png"),
         icon("https://user:secret@cdn.example.test/i.png"),
@@ -512,6 +515,17 @@ def test_a_hostile_page_takes_no_time(part):
 def test_a_drawing_from_an_editor_keeps_its_notes():
     notes = b'<metadata><n:x xmlns:n="http://editor.example/ns">Made here</n:x></metadata><path'
     assert image_type(SVG.replace(b"<path", notes, 1)) == "image/svg+xml"
+
+
+def test_a_drawing_that_is_refused_makes_way_for_the_manifest():
+    links = [icon("/i.svg"), icon("/16.png", sizes="16x16"), '<link rel="manifest" href="/m">']
+    web = Web({HOME: page(*links), "https://oakmoss.example/i.svg": b"<svg><script/></svg>"})
+    web.pages |= {
+        "https://oakmoss.example/m": MANIFEST,
+        "https://oakmoss.example/512.png": png(512),
+        "https://oakmoss.example/16.png": png(16),
+    }
+    assert web.find()[1] == png(512)
 
 
 def test_a_drawing_may_use_its_own_parts():
