@@ -328,9 +328,11 @@ async function failedSave(browser) {
   const page = await open(browser, 1440, 900);
   const asked = [];
   let answer = false;
+  let answered; // The page moves on before this is done, and must not be closed until it is.
   page.on("dialog", (dialog) => {
     asked.push(dialog.message());
-    return answer ? dialog.accept() : dialog.dismiss();
+    answered = answer ? dialog.accept() : dialog.dismiss();
+    return answered;
   });
   await page.goto(`${origin}/#/listing/1`);
   const awards = page.locator(".resume-form").getByLabel("Awards");
@@ -350,6 +352,7 @@ async function failedSave(browser) {
   answer = true;
   await other.click();
   await page.waitForFunction(() => location.hash !== "#/listing/1");
+  await answered;
   seen.failedSave = { asked, ...stayed };
   // The browser notes the refusals made here itself.
   seen.problems = seen.problems.filter((text) => !/status of 500/.test(text));
