@@ -3398,6 +3398,7 @@
         "src/medici/refresh/**",
         "tests/sources/**",
         "tests/refresh/**",
+        "tests/logging/**",
         "AGENTS.md",
         "docs/**",
         "web/src/legal/**",
