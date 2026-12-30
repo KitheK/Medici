@@ -353,19 +353,23 @@ async function failedSave(browser) {
   await page.waitForResponse((response) => response.status() === 500);
   await page.waitForTimeout(100);
   const other = jobOpen(page).nth(1);
-  const question = page.waitForEvent("dialog");
-  await other.click();
-  await question;
-  await answered;
-  const stayed = { at: new URL(page.url()).hash, text: await awards.inputValue().catch(() => null) };
+  const clickAndAnswer = async () => {
+    const question = page.waitForEvent("dialog");
+    await other.click();
+    await question;
+    await answered;
+  };
+  await clickAndAnswer();
+  // The page puts the address back after the answer.
+  await page.waitForFunction(() => location.hash === "#/listing/1", null, { timeout: 5000 }).catch(() => {});
+  const stayed = { at: await page.evaluate(() => location.hash), text: await awards.inputValue().catch(() => null) };
   answer = true;
-  await other.click();
+  await clickAndAnswer(); // The address changes before the question, so it is no sign of an answer.
   await page.waitForFunction(() => location.hash !== "#/listing/1");
-  await answered;
   seen.failedSave = { asked, ...stayed };
-  // The browser notes the refusals made here itself.
-  seen.problems = seen.problems.filter((text) => !/status of 500/.test(text));
   await page.close();
+  // The browser notes the refusals made here itself, sometimes late: so after the page has closed.
+  seen.problems = seen.problems.filter((text) => !/status of 500/.test(text));
 }
 
 /** The number of roles, the theme and a wrong address, as the frame shows them. */
