@@ -27,7 +27,13 @@ class Clock:
 
 def test_threads_that_ask_at_the_same_moment_go_one_after_the_other():
     clock = Clock()  # time stands still, so each has to wait for all those before it
-    limiter = RateLimiter(clock=clock, sleep=clock.sleep)
+    all_asked = threading.Barrier(4, timeout=10)
+
+    def sleep(seconds: float) -> None:
+        clock.sleep(seconds)
+        all_asked.wait()
+
+    limiter = RateLimiter(clock=clock, sleep=sleep)
     threads = [threading.Thread(target=limiter.wait, args=("a.example",)) for _ in range(5)]
     for thread in threads:
         thread.start()

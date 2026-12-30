@@ -237,7 +237,7 @@ class Sites:
                 raise Gone
             search = _Search(self)
             if site.board:
-                own = search.website(site.domain)
+                own = search.website(site.domain, company)
                 if own:
                     # The employer says which site is its own. Any other could be another company's.
                     left = [Site(own, trusted=True)]
@@ -263,11 +263,11 @@ class _Search:
         self.busy = False  # so it exists
         self.broken = False  # a fault of its own, or an answer that was cut off
 
-    def website(self, board: str) -> str | None:
+    def website(self, board: str, company: str) -> str | None:
         _address, body = self._get(board, _MAX_BOARD, whole=False)
         if body is None and self.broken:
             self.failed = True  # it is there, so its answer is worth waiting for
-        return website_in(body.decode("utf-8", "replace")) if body else None
+        return website_in(body.decode("utf-8", "replace"), company) if body else None
 
     def logo(self, site: Site, company: str) -> bytes | None:
         home = self._home(site.domain)

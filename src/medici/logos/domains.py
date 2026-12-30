@@ -183,7 +183,7 @@ def _initials(company: str) -> set[str]:
     return {letters for letters in found if len(letters) >= 3}
 
 
-def _named_after(domain: str, company: str) -> bool:
+def named_after(domain: str, company: str) -> bool:
     """Whether the domain is the company's whole name, as in "oakmoss.dev" or "oakmoss.ai" for
     "Oakmoss AI"."""
     label, _dot, ending = domain.partition(".")
@@ -196,12 +196,12 @@ def _in_text(text: str, company: str) -> list[Site]:
     found: Counter[str] = Counter()
     for address in _IN_TEXT.findall(text):
         domain = site_of(address)
-        if domain is None or (domain in NOT_OWN and not _named_after(domain, company)):
+        if domain is None or (domain in NOT_OWN and not named_after(domain, company)):
             continue
         ending = domain.rsplit(".", 1)[-1]
         if ending in _ENDINGS_IN_TEXT or ending in {"ca", "uk", "us", "eu", "fr", "de"}:
             found[domain] += 1
-    sites = [Site(domain, _named_after(domain, company)) for domain, _n in found.most_common()]
+    sites = [Site(domain, named_after(domain, company)) for domain, _n in found.most_common()]
     return sorted(sites, key=lambda site: not site.trusted)[:_MOST_IN_TEXT]
 
 
@@ -216,7 +216,7 @@ def sites_for(
 
     def add(domain: str | None, trusted: bool | None = None, **kind: bool) -> None:
         if domain:
-            sure = _named_after(domain, company) if trusted is None else trusted
+            sure = named_after(domain, company) if trusted is None else trusted
             found.setdefault(domain, Site(domain, sure, **kind))
 
     if _words(company):

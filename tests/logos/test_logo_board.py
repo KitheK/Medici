@@ -18,7 +18,13 @@ ASHBY = (
 
 @pytest.mark.parametrize("page", [LEVER, GREENHOUSE, ASHBY])
 def test_the_address_the_employer_put_on_its_board(page):
-    assert website_in(page) == "oakmoss.example"
+    assert website_in(page, "Oakmoss") == "oakmoss.example"
+
+
+def test_a_site_that_others_only_link_to_is_the_own_one_of_its_company():
+    page = GREENHOUSE.replace("www.oakmoss.example", "about.gitlab.com")
+    assert website_in(page, "GitLab") == "gitlab.com"
+    assert website_in(page, "Oakmoss") is None
 
 
 @pytest.mark.parametrize(
@@ -34,7 +40,7 @@ def test_the_address_the_employer_put_on_its_board(page):
     ],
 )
 def test_a_board_that_names_no_site_of_the_company(page):
-    assert website_in(page) is None
+    assert website_in(page, "Oakmoss") is None
 
 
 @pytest.mark.parametrize(

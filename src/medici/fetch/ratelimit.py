@@ -38,6 +38,9 @@ class RateLimiter:
             self._last[name] = turn
         if turn > now:
             self._sleep(turn - now)
+            with self._lock:
+                if self._last.get(name) == turn:  # nobody took a later one meanwhile
+                    self._last[name] = self._clock()  # it may have woken late
 
 
 def site_key(host: str) -> str:
