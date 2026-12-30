@@ -54,13 +54,15 @@ def test_names_agree_apart_from_small_things(one, other, same):
     assert same_company(one, other) is same
 
 
-def test_an_address_the_user_gave_comes_first_and_is_trusted():
-    found = sites_for("Oakmoss Labs", "https://boards.greenhouse.io/oakmoss/1", "oakmoss.example")
-    assert found[0] == Site("oakmoss.example", trusted=True)
+def test_an_address_read_from_a_posting_comes_first_and_is_trusted_only_by_its_name():
+    """A model copies it out of untrusted text, so it may be anybody's."""
+    lever = "https://boards.greenhouse.io/oakmoss/1"
+    assert sites_for("Oakmoss", lever, "oakmoss.example")[0] == Site("oakmoss.example", True)
+    assert sites_for("Oakmoss", lever, "hiretool.example")[0] == Site("hiretool.example", False)
 
 
 def test_a_link_to_a_site_named_after_the_company_is_trusted():
-    for company in ("Oakmoss", "Oakmoss Canada", "Oakmoss Labs"):
+    for company in ("Oakmoss", "Oakmoss Canada", "Oakmoss Group"):
         assert sites_for(company, "https://careers.oakmoss.example/1", None)[0] == Site(
             "oakmoss.example", trusted=True
         )
@@ -83,6 +85,12 @@ def test_with_only_a_hiring_site_two_addresses_are_guessed_and_must_be_checked()
 @pytest.mark.parametrize("company", ["", "&", "X", "木の会社", "a" * 80])
 def test_a_name_that_makes_no_address_is_not_guessed(company):
     assert sites_for(company, "https://jobs.lever.co/x/1", None) == []
+
+
+def test_a_site_named_after_only_a_part_of_the_name_is_checked_first():
+    """Else "General Oakmoss" would show the logo of general.com."""
+    link = "https://careers.general.example/1"
+    assert sites_for("General Oakmoss", link, None)[0] == Site("general.example", trusted=False)
 
 
 def test_no_address_is_given_twice():

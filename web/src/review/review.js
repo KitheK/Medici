@@ -314,6 +314,9 @@ function roleTabs(parts, id, phone) {
   function open(index) {
     chosen = index;
     draw();
+    // The tabs stay in reach while a part scrolls. The next part starts at its top all the same.
+    const panel = parts[index][2];
+    if (phone?.matches && panel.getBoundingClientRect?.().top < 0) panel.scrollIntoView({ block: "start" });
   }
 
   el.addEventListener("keydown", (event) => {

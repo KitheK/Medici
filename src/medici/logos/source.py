@@ -141,25 +141,32 @@ class Sites:
         self._open_url = urlopen_fn or checked_opener().open  # follows no redirect
         self._limiter = RateLimiter(clock=clock, sleep=sleep)
         self._robots = RobotsCache(may_redirect=_same_site)
-        self._failed = False
+        self._failed = self._answered = False  # by the site being asked
 
     def find(
         self, company: str, sites: Sequence[Site], *, still_listed: Callable[[], bool]
     ) -> tuple[str, bytes]:
         """The domain and its logo, or one of the exceptions above."""
-        self._failed = False
+        answered = failed = own_failed = False
         for site in sites:
             if not still_listed():
                 raise Gone
-            home = self._home(site.domain)
-            if not site.trusted and not (
-                home and any(same_company(company, name) for name in home.names)
-            ):
-                continue
-            image = self._icon(home or _Home(f"https://{site.domain}/"))
+            self._failed = self._answered = False
+            image = self._from(site, company)
             if image is not None:
                 return site.domain, image
-        raise Later if self._failed else NoLogo
+            answered |= self._answered
+            failed |= self._failed
+            own_failed |= self._failed and site.trusted
+        # Most guesses do not exist, which looks like a failure: it counts only when none answered.
+        raise Later if own_failed or (failed and not answered) else NoLogo
+
+    def _from(self, site: Site, company: str) -> bytes | None:
+        home = self._home(site.domain)
+        named = home and any(same_company(company, name) for name in home.names)
+        if not site.trusted and not named:
+            return None
+        return self._icon(home or _Home(f"https://{site.domain}/"))
 
     def _home(self, domain: str) -> _Home | None:
         address, body = self._get(f"https://{domain}/", _MAX_PAGE, whole=False)
@@ -213,13 +220,18 @@ class Sites:
 
     def _open(self, request: Request, timeout: int) -> Any:
         try:
-            return self._open_url(request, timeout=timeout)
+            response = self._open_url(request, timeout=timeout)
         except HTTPError as error:
-            self._failed |= error.code in _BUSY
+            if error.code in _BUSY:
+                self._failed = True
+            else:
+                self._answered = True
             raise
         except Exception:
             self._failed = True
             raise
+        self._answered = True
+        return response
 
 
 def _read(response: Any, limit: int) -> bytes:
