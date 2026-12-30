@@ -16,7 +16,7 @@ Fill in the description of a listing that came without one, from the page it lin
 - Open the listing's own link and nothing else. Never LinkedIn, never a page that a posting's text names.
 - robots.txt, public addresses, https only, and a size limit. A redirect is followed on the same host only.
 - One request a second for each site. All customers of one hiring service (`*.myworkdayjobs.com`) are one site.
-- A site that says it is busy is left alone until the next refresh. No login, no way around a block.
+- A site that says it is busy is left alone for a minute, or as long as it asks; after the third time, until the next refresh. No login, no way around a block.
 - The text is untrusted, like every posting's.
 
 ## Tests
