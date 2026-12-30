@@ -1,7 +1,7 @@
 """Which web address may stand for a company. Nothing here asks anyone.
 
 A posting is untrusted, and most link to a hiring site. A wrong logo is worse than letters, so an
-address is trusted only when the user gave it, or when it is named after the company. Any other is
+address is trusted only when it is named after the company, or is on the short list below. Another is
 checked against its own home page first (``source.py``).
 """
 
@@ -96,25 +96,26 @@ def same_company(asked: object, found: object) -> bool:
     return bool(names[0]) and names[0] == names[1]
 
 
-def _named_after(domain: str, words: list[str]) -> bool:
-    """Whether the domain's own word is the company's name, or how its name starts."""
-    label = domain.split(".")[0].replace("-", "")
-    return any(label == "".join(words[:end]) for end in range(1, len(words) + 1))
+def _named_after(domain: str, company: str) -> bool:
+    """Whether the domain's own word is the company's whole name."""
+    return same_company(company, " ".join(domain.split(".")[0].split("-"))) or (
+        domain.split(".")[0].replace("-", "") == "".join(_words(company))
+    )
 
 
 def sites_for(company: str, link: str | None, given: str | None) -> list[Site]:
-    """The addresses to try, best first: the user's, a well-known one, the posting's, guesses."""
+    """The addresses to try, best first: the posting's, a well-known one, its link's, guesses."""
     words = _words(company)
     found: dict[str, Site] = {}
     own = site_of(given)
     if own:
-        found[own] = Site(own, trusted=True)
+        found[own] = Site(own, trusted=_named_after(own, company))
     known = next((KNOWN[name] for name in KNOWN if same_company(company, name)), None)
     if known:
         found.setdefault(known, Site(known, trusted=True))
     linked = site_of(link)
     if linked and words:
-        found.setdefault(linked, Site(linked, trusted=_named_after(linked, words)))
+        found.setdefault(linked, Site(linked, trusted=_named_after(linked, company)))
     name = "".join(words)
     if re.search(r"\w", company) and re.fullmatch(r"[a-z0-9]{2,40}", name):
         for ending in _GUESSES:
