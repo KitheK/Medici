@@ -239,7 +239,14 @@ def test_only_the_title_of_the_page_itself_can_name_the_company(text):
 
 @pytest.mark.parametrize(
     "home",
-    [page(title="Oakmoss Bakery"), page(title="This domain is for sale"), page(title=""), 403],
+    [
+        page(title="Oakmoss Bakery"),
+        page(title="This domain is for sale"),
+        page(title="Oakmoss - this domain is for sale"),
+        page(title="Oakmoss | Parked domain"),
+        page(title=""),
+        403,
+    ],
 )
 def test_a_guess_whose_home_page_does_not_is_left_after_one_visit(home):
     web = Web({HOME: home, "https://oakmoss.example/favicon.ico": ico()})

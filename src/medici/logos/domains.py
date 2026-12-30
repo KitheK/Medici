@@ -104,15 +104,15 @@ def _named_after(domain: str, company: str) -> bool:
 
 
 def sites_for(company: str, link: str | None, given: str | None) -> list[Site]:
-    """The addresses to try, best first: the posting's, a well-known one, its link's, guesses."""
+    """The addresses to try, best first: a well-known one, the posting's, its link's, guesses."""
     words = _words(company)
     found: dict[str, Site] = {}
-    own = site_of(given)
-    if own:
-        found[own] = Site(own, trusted=_named_after(own, company))
     known = next((KNOWN[name] for name in KNOWN if same_company(company, name)), None)
     if known:
         found.setdefault(known, Site(known, trusted=True))
+    own = site_of(given)
+    if own:
+        found.setdefault(own, Site(own, trusted=_named_after(own, company)))
     linked = site_of(link)
     if linked and words:
         found.setdefault(linked, Site(linked, trusted=_named_after(linked, company)))

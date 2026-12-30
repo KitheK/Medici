@@ -28,6 +28,7 @@ _MAX_REDIRECTS = 3
 _MAX_ICONS = 3
 _TIMEOUT = 10
 _BUSY = frozenset({429, 503})
+_FOR_SALE = re.compile(r"\bfor sale\b|\bparked\b|\bbuy this domain\b", re.IGNORECASE)
 
 
 class NoLogo(Exception):
@@ -88,8 +89,10 @@ class _Head(HTMLParser):
         if tag == "svg":
             self._drawing = False
         elif tag == "title" and self._title is not None:
-            # "Oakmoss | Careers": each part may be the name.
-            self.home.names += re.split(r"\s+[-–—|·•:]\s+|\s*[|:]\s+", "".join(self._title).strip())
+            title = "".join(self._title).strip()
+            if not _FOR_SALE.search(title):
+                # "Oakmoss | Careers": each part may be the name.
+                self.home.names += re.split(r"\s+[-–—|·•:]\s+|\s*[|:]\s+", title)
             self._title = None
 
     def _icon(self, given: dict[str, str]) -> None:
