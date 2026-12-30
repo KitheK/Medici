@@ -116,10 +116,9 @@ def test_a_country_that_is_part_of_the_name_is_kept():
     ],
 )
 def test_a_well_known_company_whose_address_cannot_be_guessed(company, domain):
-    """It comes after an address the user gave, and before the posting's and the guesses."""
     assert sites_for(company, "https://x.wd3.myworkdayjobs.com/1", None)[0] == Site(domain, True)
-    given = sites_for(company, None, "oakmoss.example")
-    assert [site.domain for site in given[:2]] == ["oakmoss.example", domain]
+    # It stays trusted when the posting names it too.
+    assert sites_for(company, None, domain)[0] == Site(domain, True)
 
 
 def test_the_well_known_list_is_tidy():
