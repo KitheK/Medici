@@ -58,6 +58,8 @@ def fetch_descriptions(
     """
     conn.execute(_DDL)
     empty = {row[0] for row in conn.execute("SELECT * FROM postings_without_description")}
+    # Blank, unlike NULL, means that it named someone who asked to be left out. It stays blank.
+    empty |= {row[0] for row in conn.execute("SELECT id FROM listings WHERE description = ''")}
     sites: dict[str, list[tuple[int, RawListing]]] = {}
     missing = [
         (listing.id, listing.raw)

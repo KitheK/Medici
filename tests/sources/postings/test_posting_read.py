@@ -105,6 +105,16 @@ def test_only_live_listings_without_one_are_opened_and_never_pasted_ones(conn):
     assert web.asked == []
 
 
+@pytest.mark.privacy
+def test_a_description_blanked_for_someone_who_opted_out_is_not_read_again(conn):
+    web = Web({URL: PAGE})
+    run(conn, web, listing(description="Ask Wren Tallow."))
+    conn.execute("UPDATE listings SET description = ''")  # what forgetting a person leaves
+    conn.commit()
+    run(conn, web)
+    assert web.asked == []
+
+
 def test_a_page_without_one_is_not_opened_again(conn):
     web = Web({URL: b"<html>Loading</html>"})
     assert run(conn, web, listing()) == [None]

@@ -43,7 +43,7 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
 
 - **Public web pages.** Medici fetches postings and company pages. It obeys each site's
   `robots.txt` (`src/medici/fetch/fetcher.py`, `src/medici/fetch/robots.py`). The browser itself
-  never fetches third-party pages (`web/AGENTS.md`). During a refresh it opens the page of each new
+  never fetches third-party pages (`web/AGENTS.md`). During a refresh it opens the page of each live
   listing that came without a description, once, and keeps only the description
   (`src/medici/sources/postings/read.py`). The site sees an ordinary visit from this computer and
   nothing about the user.
