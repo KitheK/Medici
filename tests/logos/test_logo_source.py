@@ -256,7 +256,7 @@ def test_a_guess_whose_home_page_does_not_is_left_after_one_visit(home):
 
 
 def test_the_next_address_is_tried_when_the_first_is_not_the_company():
-    second = "https://oakmoss.other/"
+    second = "https://oakmoss.test/"
     web = Web(
         {
             HOME: page(title="Someone else"),
@@ -264,8 +264,8 @@ def test_the_next_address_is_tried_when_the_first_is_not_the_company():
             f"{second}i.png": png(180),
         }
     )
-    sites = [*GUESSED, Site("oakmoss.other", trusted=False)]
-    assert web.find(sites=sites) == ("oakmoss.other", png(180))
+    sites = [*GUESSED, Site("oakmoss.test", trusted=False)]
+    assert web.find(sites=sites) == ("oakmoss.test", png(180))
 
 
 def test_nothing_is_asked_once_the_role_is_gone():
@@ -298,8 +298,8 @@ def test_a_site_that_is_busy_is_tried_again_sooner(status):
         Web({HOME: status}).find()
 
 
-OTHER = Site("oakmoss.other", trusted=False)
-NO_NAME = {"https://oakmoss.other/robots.txt": URLError("no such name")}
+OTHER = Site("oakmoss.test", trusted=False)
+NO_NAME = {"https://oakmoss.test/robots.txt": URLError("no such name")}
 
 
 def test_a_guess_that_does_not_exist_does_not_hide_the_answer_of_another():
@@ -309,7 +309,7 @@ def test_a_guess_that_does_not_exist_does_not_hide_the_answer_of_another():
 
 
 def test_a_companys_own_site_that_is_down_is_tried_again_whatever_the_guesses_say():
-    web = Web({HOME: 503, "https://oakmoss.other/": page(title="Someone else")})
+    web = Web({HOME: 503, "https://oakmoss.test/": page(title="Someone else")})
     with pytest.raises(Later):
         web.find(sites=[*TRUSTED, OTHER])
 

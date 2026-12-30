@@ -137,6 +137,16 @@ def test_a_new_address_for_the_company_is_tried_at_once(world):
     assert world.ask(2) == ("oakmoss.example", False)
 
 
+def test_two_roles_that_link_to_different_sites_do_not_undo_each_others_answer(world):
+    world.source.answer = NoLogo()
+    world.live[7] = Role("Oakmoss", "https://one.example/7", None)
+    world.live[8] = Role("Oakmoss", "https://two.example/8", None)
+    for listing_id in (7, 8, 7, 8):
+        world.ask(listing_id)
+        world.work()
+    assert len(world.source.asked) == 2
+
+
 def test_a_site_that_could_not_be_reached_is_tried_again_in_an_hour(world):
     world.source.answer = Later()
     world.ask()

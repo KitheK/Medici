@@ -156,7 +156,14 @@ class Logos:
             self._leave(name)
             return
         except NoLogo:
-            pass
+            # Another role of the company may have led to other sites, which have answered too.
+            before = self._note(name)
+            if (
+                isinstance(before.get("at"), int | float)
+                and self._clock() - before["at"] <= NONE_FOR
+            ):
+                note["at"] = before["at"]
+                note["tried"] += [d for d in _texts(before.get("tried")) if d not in note["tried"]]
         with self._lock:
             if cleared != self._cleared:
                 return
@@ -187,6 +194,10 @@ class Logos:
     def _leave(self, name: str) -> None:
         with self._lock:
             self._leave_until[name] = self._clock() + HOUR
+
+
+def _texts(value: Any) -> list[str]:
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
 
 
 def _sites(role: Role) -> list[Site]:
