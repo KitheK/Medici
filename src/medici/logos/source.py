@@ -105,7 +105,7 @@ class _Head(HTMLParser):
         if tag == "svg":
             self._drawing = False
         elif tag == "title" and self._title is not None:
-            # Runs of spaces are closed up first: patterns below would try every way to split them.
+            # Runs of spaces are closed up: the pattern below would try every way to split them.
             title = " ".join("".join(self._title).split())[:_MAX_TITLE]
             if not _FOR_SALE.search(title):
                 # "Oakmoss | Careers": each part may be the name.

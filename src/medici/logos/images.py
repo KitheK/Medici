@@ -14,7 +14,8 @@ _XHTML = "{http://www.w3.org/1999/xhtml}"
 _PARTS = frozenset(
     "svg g path rect circle ellipse line polyline polygon defs use symbol title desc metadata style"
     " linearGradient radialGradient stop pattern clipPath mask text tspan filter feBlend"
-    " feColorMatrix feComposite feDropShadow feFlood feGaussianBlur feMerge feMergeNode feOffset".split()
+    " feColorMatrix feComposite feDropShadow feFlood feGaussianBlur feMerge feMergeNode"
+    " feOffset".split()
 )
 # In a style or a colour: anything from outside, and a backslash, which can spell the others.
 _OUTSIDE = re.compile(r"\\|@import|image-set|url\((?!\s*[\"']?#)", re.IGNORECASE)
