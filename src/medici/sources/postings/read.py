@@ -110,6 +110,10 @@ def may_open(url: str) -> bool:
         return False
 
 
+def _same_host(url: str, other: str) -> bool:
+    return may_open(other) and urlsplit(url).netloc == urlsplit(other).netloc
+
+
 def _site(url: str) -> str:
     """The last two parts of the name, which all customers of a hiring service share."""
     return ".".join((urlsplit(url).hostname or "").split(".")[-2:])
@@ -135,7 +139,7 @@ class PostingReader:
         self._down: set[str] = set()  # hosts whose robots.txt could not be read
         self._sleep = sleep or time.sleep
         self._limiter = RateLimiter(clock=clock, sleep=sleep)
-        self._robots = RobotsCache()
+        self._robots = RobotsCache(may_redirect=_same_host)
         self._times_busy = 0
         self._pause: float | None = None  # what the last busy answer asked for
 
@@ -156,7 +160,7 @@ class PostingReader:
         pause, self._pause = self._pause or _PAUSE, None
         if self._times_busy >= _TIMES_BUSY or pause > _LONGEST_PAUSE:
             raise Busy
-        self._robots = RobotsCache()  # it may not have given its rules
+        self._robots = RobotsCache(may_redirect=_same_host)  # it may not have given its rules
         self._sleep(pause)
 
     def _open_robots(self, request: Request, timeout: int) -> Any:
@@ -201,9 +205,12 @@ class PostingReader:
                 if error.code >= 500:
                     raise Later from None
                 target = error.headers.get("Location") if error.code in REDIRECT_CODES else None
-                url = _ascii(urljoin(url, target)) if target else ""
-                if not may_open(url) or urlsplit(url).netloc != host:
+                moved = _ascii(urljoin(url, target)) if target else ""
+                # Many sites answer with an http address of their own. It is asked over https.
+                moved = re.sub(r"^http:", "https:", moved)
+                if not _same_host(url, moved):
                     return None
+                url = moved
             except NotAllowed:
                 return None
             except Exception:  # noqa: BLE001 - its message could quote the address

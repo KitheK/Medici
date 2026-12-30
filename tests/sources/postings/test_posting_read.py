@@ -216,6 +216,21 @@ def test_a_redirect_is_followed_on_the_same_host_only(conn):
     assert not [url for url in web.asked if "elsewhere" in url]
 
 
+def test_a_redirect_to_plain_http_on_the_same_host_is_followed_over_https(conn):
+    web = Web({URL: "http://careers.oakmoss.example/job/1-en", f"{URL}-en": PAGE})
+    assert run(conn, web, listing()) == [TEXT.strip()]
+    assert all(url.startswith("https://") for url in web.asked)
+
+
+def test_robots_txt_may_move_within_the_host_only(conn):
+    robots = "https://careers.oakmoss.example/robots.txt"
+    web = Web({robots: "/en/robots.txt", URL: PAGE})
+    assert run(conn, web, listing()) == [TEXT.strip()]
+    other = "https://b.oakmoss.example"
+    web = Web({f"{other}/robots.txt": "https://elsewhere.example/robots.txt", f"{other}/1": PAGE})
+    assert run(conn, web, listing(f"{other}/1")) == [None]
+
+
 def test_a_redirect_to_an_address_with_accents(conn):
     """A server sends the bytes as they are; the library reads them as Latin-1."""
     raw = "/job/Développeur 1".encode().decode("latin-1")
