@@ -288,6 +288,12 @@ async function phoneLayout(browser) {
     });
     const listWords = await words();
     // Text beside the icon that is not in a .word, such as a count, would stay on the screen.
+    await page.locator(".filters-button").click(); // Shows every field.
+    // The fields too: a rem is 14px here, so 2.75rem is too low.
+    const low = await page.locator("input:not([type=checkbox]), select").evaluateAll((fields) =>
+      fields.filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 44).length,
+    );
+    await page.locator(".filters-button").click();
     const tabs = await page.locator(".feed-tabs .pill").evaluateAll((pills) =>
       pills.flatMap((pill) => [...pill.childNodes].filter((node) => node.nodeType === 3).map((node) => node.data)).join(""),
     );
@@ -306,6 +312,7 @@ async function phoneLayout(browser) {
     seen.layout[width] = {
       places,
       tabs,
+      low,
       words: [...listWords, ...(await words())],
       named: named.every(Boolean),
       search: [above, await search.isVisible()],

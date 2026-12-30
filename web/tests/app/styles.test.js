@@ -50,7 +50,7 @@ test("text can be read on every colour it stands on, in both themes", () => {
   const pairs = [
     ...["page", "surface", "sunken", "accent-soft"].flatMap((under) => [["text", under], ["muted", under]]),
     ["accent", "page"], ["accent", "surface"], ["accent", "accent-soft"], ["on-accent", "accent"], ["on-ink", "ink"],
-    ...["good", "warn", "bad"].flatMap((tone) => [[tone, "surface"], [tone, `${tone}-soft`]]),
+    ...["good", "warn", "bad"].flatMap((tone) => [[tone, "surface"], [tone, `${tone}-soft`], ["text", `${tone}-soft`]]),
   ];
   for (const theme of ["light", "dark"]) {
     const found = colours(theme);
@@ -59,6 +59,12 @@ test("text can be read on every colour it stands on, in both themes", () => {
       assert.ok(ratio >= 4.5, `${theme}: ${over} on ${under} is ${ratio.toFixed(2)}`);
     }
   }
+});
+
+test("a hint in an empty field is as easy to read as other text", () => {
+  const rule = sheet("app.css").match(/::placeholder\s*\{([^}]*)\}/)[1];
+  assert.match(rule, /color: var\(--muted\)/);
+  assert.match(rule, /opacity: 1;/); // Some browsers fade it by themselves.
 });
 
 test("what can be pressed or is selected is blue", () => {

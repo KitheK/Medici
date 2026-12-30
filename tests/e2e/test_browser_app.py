@@ -264,6 +264,7 @@ def test_the_app_works_in_a_browser(app):
         assert layout == {
             "places": 5,
             "tabs": "",
+            "low": 0,
             "words": [],
             "named": True,
             "search": [True, False],
