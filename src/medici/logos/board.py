@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from html.parser import HTMLParser
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from medici.logos.domains import NOT_OWN, named_after, site_of
 
@@ -21,7 +21,7 @@ _BOARDS = {
     "boards.eu.greenhouse.io": "job-boards.eu.greenhouse.io",
     "job-boards.eu.greenhouse.io": "job-boards.eu.greenhouse.io",
 }
-_NAME = re.compile(r"(?!embed$)(?:[\w-]|%[0-9A-Fa-f]{2}|\.(?!\.))+", re.ASCII)
+_NAME = re.compile(r"(?:[\w-]|%[0-9A-Fa-f]{2}|\.(?!\.))+", re.ASCII)
 _ASHBY = re.compile(r'"publicWebsite"\s*:\s*"(https?://[^"\\]+)"')
 
 
@@ -33,6 +33,8 @@ def board_page(link: str | None) -> str | None:
     except ValueError:
         return None
     name = parts.path.lstrip("/").split("/")[0]
+    if name == "embed":  # Greenhouse's form inside another site
+        name = parse_qs(parts.query).get("for", [""])[0]
     if parts.scheme != "https" or host is None or not _NAME.fullmatch(name):
         return None
     return f"https://{host}/{name}"

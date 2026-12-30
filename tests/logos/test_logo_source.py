@@ -526,6 +526,14 @@ def test_a_hostile_page_takes_no_time(part):
     assert time.monotonic() - started < 5
 
 
+def test_a_drawing_that_doubles_itself_again_and_again_is_refused():
+    """Thirty small groups, each drawing the next one twice, would hold the browser up."""
+    groups = "".join(
+        f'<g id="a{n}"><use href="#a{n + 1}"/><use href="#a{n + 1}"/></g>' for n in range(30)
+    )
+    assert image_type(SVG.replace(b"<path", groups.encode() + b"<path", 1)) is None
+
+
 def test_a_drawing_from_an_editor_keeps_its_notes():
     notes = b'<metadata><n:x xmlns:n="http://editor.example/ns">Made here</n:x></metadata><path'
     assert image_type(SVG.replace(b"<path", notes, 1)) == "image/svg+xml"

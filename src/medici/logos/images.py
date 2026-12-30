@@ -13,10 +13,12 @@ _SVG = "{http://www.w3.org/2000/svg}"
 _XHTML = "{http://www.w3.org/1999/xhtml}"
 _PARTS = frozenset(
     "svg g path rect circle ellipse line polyline polygon defs use symbol title desc metadata style"
-    " linearGradient radialGradient stop pattern clipPath mask text tspan filter feBlend"
+    " linearGradient radialGradient stop clipPath mask text tspan filter feBlend"
     " feColorMatrix feComposite feDropShadow feFlood feGaussianBlur feMerge feMergeNode"
     " feOffset".split()
 )
+# Groups that each draw the next one twice double with every step: ten are no trouble.
+_MOST_COPIES = 10
 # In a style or a colour: anything from outside, and a backslash, which can spell the others.
 _OUTSIDE = re.compile(r"\\|@import|image-set|url\((?!\s*[\"']?#)", re.IGNORECASE)
 
@@ -47,7 +49,9 @@ def _plain_drawing(data: bytes) -> bool:
         root = ElementTree.fromstring(data.decode("utf-8-sig"))
     except (ElementTree.ParseError, ValueError, RecursionError):
         return False
-    return root.tag == f"{_SVG}svg" and all(map(_only_draws, root.iter()))
+    parts = list(root.iter())
+    copies = sum(part.tag == f"{_SVG}use" for part in parts)
+    return root.tag == f"{_SVG}svg" and copies <= _MOST_COPIES and all(map(_only_draws, parts))
 
 
 def _only_draws(part: ElementTree.Element) -> bool:

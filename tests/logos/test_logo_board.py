@@ -58,7 +58,12 @@ def test_a_board_that_names_no_site_of_the_company(page):
             "https://boards.eu.greenhouse.io/oakmoss/jobs/1",
             "https://job-boards.eu.greenhouse.io/oakmoss",
         ),
-        ("https://boards.greenhouse.io/embed/job_app?for=oakmoss", None),
+        (
+            "https://boards.greenhouse.io/embed/job_app?for=oakmoss",
+            "https://job-boards.greenhouse.io/oakmoss",
+        ),
+        ("https://boards.greenhouse.io/embed/job_app?for=a/../b", None),
+        ("https://boards.greenhouse.io/embed/job_app", None),
         ("https://jobs.lever.co/", None),
         ("https://jobs.lever.co/../x", None),
         ("http://jobs.lever.co/oakmoss/1", None),
