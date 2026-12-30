@@ -99,7 +99,8 @@ NOT_OWN = frozenset(
     "apple.com bit.ly calendly.com canada.ca discord.com discord.gg dropbox.com facebook.com"
     " forms.gle github.com gitlab.com glassdoor.ca glassdoor.com gmail.com goo.gl google.com"
     " greenhouse.com hotmail.com instagram.com linktr.ee loom.com medium.com microsoft.com"
-    " notion.site notion.so outlook.com substack.com threads.net tiktok.com twitter.com"
+    " notion.site notion.so outlook.com pinterest.com reddit.com substack.com"
+    " threads.net tiktok.com twitter.com"
     " typeform.com vimeo.com wikipedia.org x.com yahoo.com youtu.be youtube.com zoom.us".split()
 )
 _MOST_IN_TEXT = 3
@@ -202,8 +203,8 @@ def _in_text(text: str, company: str) -> list[Site]:
 def sites_for(
     company: str, link: str | None, given: str | None, text: str | None = None
 ) -> list[Site]:
-    """The addresses to try, best first: a well-known one, the posting's, its link's, the one on
-    its board, those in its description, guesses."""
+    """The addresses to try, best first: the one on its board, a well-known one, the posting's, its
+    link's, those in its description, guesses."""
     from medici.logos.board import board_page
 
     found: dict[str, Site] = {}
@@ -213,11 +214,12 @@ def sites_for(
             sure = _named_after(domain, company) if trusted is None else trusted
             found.setdefault(domain, Site(domain, sure, **kind))
 
+    if _words(company):
+        add(board_page(link), True, board=True)
     add(next((KNOWN[name] for name in KNOWN if same_company(company, name)), None), True)
     add(site_of(given))
     if _words(company):
         add(site_of(link))
-        add(board_page(link), True, board=True)
         for site in _in_text(text or "", company):
             found.setdefault(site.domain, site)
     name = "".join(_words(company))

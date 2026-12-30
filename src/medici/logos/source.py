@@ -246,8 +246,7 @@ class Sites:
                 own = search.website(site.domain)
                 if own:
                     # The employer says which site is its own. Any other could be another company's.
-                    left = [s for s in left if s.trusted and s.domain != own]
-                    left.insert(0, Site(own, trusted=True))
+                    left = [Site(own, trusted=True)]
             else:
                 image = search.logo(site, company)
                 if image is not None:
@@ -296,7 +295,14 @@ class _Search:
         if not large and home.manifest and _public(home.manifest):
             address, body = self._get(home.manifest, _MAX_PAGE)
             more = _manifest_icons(body, address) if body else []
-            icons += [icon for icon in more if _public(icon[1])]
+            # Only where the page itself led: its own site, or a host it named.
+            hosts = {_host(where) for where in (home.manifest, *(i[1] for i in home.icons))}
+            icons += [
+                icon
+                for icon in more
+                if _public(icon[1])
+                and (_same_site(home.address, icon[1]) or _host(icon[1]) in hosts)
+            ]
         wanted = sorted(dict.fromkeys(icons), key=lambda icon: -icon[0])[:_MAX_ICONS]
         for address in [*(a for _size, a in wanted), urljoin(home.address, "/favicon.ico")]:
             _address, body = self._get(address, MAX_IMAGE)

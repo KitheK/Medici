@@ -28,10 +28,10 @@ company's own site, keeps the file on this computer for good and serves it to th
 letters stay, on a colour made from the company's name.
 
 1. **Which site**, best first:
+   - for Greenhouse, Lever and Ashby, the site that the employer's own board links to. Then nothing else is tried: another
+     address can be another company of the same name (a real "Kensington" was `kensingtontours.com`);
    - a short list of large employers in the code (`KNOWN`, such as Bank of Montreal and `bmo.com`);
    - the address found in a pasted job, then the site the posting is on, unless it is a known hiring site;
-   - for Greenhouse, Lever and Ashby, the site that the employer's own board links to. Then nothing below is tried: a guess
-     can be another company of the same name (a real "Kensington" was `kensingtontours.com`);
    - up to three addresses in the job's description, never social or hiring sites;
    - the company's name with `.com`, then `.ca`.
 

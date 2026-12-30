@@ -56,9 +56,9 @@ def test_names_agree_apart_from_small_things(one, other, same):
 
 def test_an_address_read_from_a_posting_comes_first_and_is_trusted_only_by_its_name():
     """A model copies it out of untrusted text, so it may be anybody's."""
-    lever = "https://boards.greenhouse.io/oakmoss/1"
-    assert sites_for("Oakmoss", lever, "oakmoss.example")[0] == Site("oakmoss.example", True)
-    assert sites_for("Oakmoss", lever, "hiretool.example")[0] == Site("hiretool.example", False)
+    link = "https://x.wd3.myworkdayjobs.com/1"
+    assert sites_for("Oakmoss", link, "oakmoss.example")[0] == Site("oakmoss.example", True)
+    assert sites_for("Oakmoss", link, "hiretool.example")[0] == Site("hiretool.example", False)
 
 
 def test_a_link_to_a_site_named_after_the_company_is_trusted():
@@ -197,6 +197,11 @@ def test_social_hiring_and_broken_addresses_in_a_description_are_left():
 
 def test_only_a_few_addresses_of_a_description_are_tried():
     assert len(text_sites("Oakmoss", " ".join(f"https://site{n}.example" for n in range(50)))) == 3
+
+
+def test_the_board_comes_before_even_the_short_list():
+    (first, second, *_rest) = sites_for("TD", "https://jobs.lever.co/td-roofing/1", None)
+    assert (first.board, second.domain) == (True, "td.com")
 
 
 def test_the_board_comes_before_the_guesses():

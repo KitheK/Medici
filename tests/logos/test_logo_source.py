@@ -385,6 +385,13 @@ def test_once_the_board_names_the_site_nobody_else_is_visited():
     assert not [url for url in web.asked if "helper" in url]
 
 
+def test_a_small_company_does_not_get_the_logo_of_a_large_one_with_its_name():
+    web = Web({LEVER: board(), HOME: page()})
+    with pytest.raises(NoLogo):
+        web.find("TD", sites=[BOARD, Site("td.com", trusted=True)])
+    assert not [url for url in web.asked if "td.com" in url]
+
+
 def test_a_board_that_names_no_site_leaves_the_other_addresses():
     guess = "https://oakmoss.com/"
     web = Web({LEVER: b"<p>Jobs</p>", guess: page(icon("/i.png")), f"{guess}i.png": png(180)})
@@ -445,6 +452,7 @@ def test_a_drawing_is_taken_before_any_picture():
         '<a href="javascript:x()"/>',
         '<animate attributeName="href"/>',
         "<animateTransform/>",
+        '<style><g/>@import "https://tracker.example/a.css";</style>',
         '<a-b:script xmlns:a-b="http://www.w3.org/2000/svg"/>',
         '<x:div xmlns:x="http://www.w3.org/1999/xhtml"/>',
         '<path style="fill:\\75rl(https://tracker.example/i.png)"/>',
@@ -530,6 +538,19 @@ def test_small_icons_make_way_for_the_ones_in_the_manifest():
         "https://oakmoss.example/512.png",
         "https://oakmoss.example/app/icons/192.png",
     ]
+
+
+@pytest.mark.privacy
+def test_a_manifest_cannot_send_medici_to_a_host_the_page_did_not_name():
+    cdn = "https://cdn.files.example"
+    link = f'<link rel="manifest" href="{cdn}/m.json">'
+    icons = (
+        b'{"icons": [{"src": "https://third.example/i.png", "sizes": "512x512"},'
+        b' {"src": "i.png", "sizes": "192x192"}]}'
+    )
+    web = Web({HOME: page(link), f"{cdn}/m.json": icons, f"{cdn}/i.png": png(192)})
+    assert web.find()[1] == png(192)
+    assert not [url for url in web.asked if "third" in url]
 
 
 def test_the_manifest_is_not_read_when_the_page_has_a_large_icon():

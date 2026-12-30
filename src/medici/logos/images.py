@@ -61,4 +61,4 @@ def _only_draws(part: ElementTree.Element) -> bool:
             return False
         if _OUTSIDE.search(value):
             return False
-    return not (part.tag == f"{_SVG}style" and _OUTSIDE.search(part.text or ""))
+    return not (part.tag == f"{_SVG}style" and _OUTSIDE.search("".join(part.itertext())))

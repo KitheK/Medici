@@ -18,6 +18,8 @@ _BOARDS = {
     "jobs.ashbyhq.com": "jobs.ashbyhq.com",
     "boards.greenhouse.io": "job-boards.greenhouse.io",
     "job-boards.greenhouse.io": "job-boards.greenhouse.io",
+    "boards.eu.greenhouse.io": "job-boards.eu.greenhouse.io",
+    "job-boards.eu.greenhouse.io": "job-boards.eu.greenhouse.io",
 }
 _NAME = re.compile(r"(?!embed$)(?:[\w-]|%[0-9A-Fa-f]{2}|\.(?!\.))+", re.ASCII)
 _ASHBY = re.compile(r'"publicWebsite"\s*:\s*"(https?://[^"\\]+)"')
