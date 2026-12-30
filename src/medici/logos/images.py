@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import re
 import struct
+from xml.etree import ElementTree
 
 MAX_IMAGE = 256 * 1024
 _SMALLEST = 16  # pixels: anything less is a tracking dot, not an icon
 
-_DRAWING = re.compile(r"\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--.*?-->\s*)*<svg[\s>]", re.DOTALL)
-_DOES_MORE = re.compile(
-    r"<!DOCTYPE|<!ENTITY|<\?xml-stylesheet"
-    r"|<\s*(?:\w+:)?(?:script|foreignObject|iframe|embed|object|audio|video|animate|set|handler)\b"
-    r"|[\s\"'/]on\w+\s*="
-    r"|href\s*=\s*[\"']?\s*(?!#|[\"'\s])"  # only parts of itself
-    r"|@import|url\(\s*[\"']?\s*(?!#|[\"'\s])|javascript:|&#",
-    re.IGNORECASE,
+_SVG = "{http://www.w3.org/2000/svg}"
+_XHTML = "{http://www.w3.org/1999/xhtml}"
+_PARTS = frozenset(
+    "svg g path rect circle ellipse line polyline polygon defs use symbol title desc metadata style"
+    " linearGradient radialGradient stop pattern clipPath mask text tspan filter feBlend"
+    " feColorMatrix feComposite feDropShadow feFlood feGaussianBlur feMerge feMergeNode feOffset".split()
 )
+# In a style or a colour: anything from outside, and a backslash, which can spell the others.
+_OUTSIDE = re.compile(r"\\|@import|image-set|url\((?!\s*[\"']?#)", re.IGNORECASE)
 
 
 def image_type(data: bytes) -> str | None:
@@ -39,12 +40,24 @@ def image_type(data: bytes) -> str | None:
 def _plain_drawing(data: bytes) -> bool:
     """An SVG that only draws. One that could run, load, or grow is refused, not repaired: what a
     repair misses would stay. It is also served so that nothing in it can run (``api/app.py``)."""
+    if b"<svg" not in data or b"<!DOCTYPE" in data.upper() or b"<?xml-stylesheet" in data.lower():
+        return False  # without a document type there are no entities, so the text cannot grow
     try:
-        text = data.decode("utf-8-sig")
-    except UnicodeDecodeError:
+        root = ElementTree.fromstring(data.decode("utf-8-sig"))
+    except (ElementTree.ParseError, ValueError, RecursionError):
         return False
-    return (
-        bool(_DRAWING.match(text))
-        and "http://www.w3.org/2000/svg" in text
-        and not _DOES_MORE.search(text)
-    )
+    return root.tag == f"{_SVG}svg" and all(map(_only_draws, root.iter()))
+
+
+def _only_draws(part: ElementTree.Element) -> bool:
+    if part.tag.startswith(_XHTML) or (
+        part.tag.startswith(_SVG) and part.tag.removeprefix(_SVG) not in _PARTS
+    ):
+        return False  # notes of an editor, in a namespace of their own, are never drawn
+    for name, value in part.items():
+        name = name.rpartition("}")[2].lower()
+        if name.startswith("on") or (name == "href" and not value.strip().startswith("#")):
+            return False
+        if _OUTSIDE.search(value):
+            return False
+    return not (part.tag == f"{_SVG}style" and _OUTSIDE.search(part.text or ""))

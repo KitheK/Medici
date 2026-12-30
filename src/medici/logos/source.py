@@ -37,8 +37,10 @@ _TIMEOUT = 10
 _BUSY = frozenset({429, 503})
 _LARGE = 128  # pixels
 _DRAWING = 10_000  # an SVG is sharp at any size, so it comes first
-_COPYRIGHT = re.compile(
-    r"(?:©|\(c\)|copyright)[\s©]*(?:\d{4}(?:\s*[-–]\s*\d{4})?)?[\s,]*([^<>|©.\n]{2,80})",
+_MAX_TITLE = 500  # characters
+_COPYRIGHT = re.compile(r"©|\(c\)|copyright", re.IGNORECASE)
+_OWNER = re.compile(
+    r"(?:(?:©|\(c\)|copyright) ?)*(?:\d{4}(?: ?[-–] ?\d{4})?)?[ ,]*([^<>|©.]{2,80})(?!\.\w)",
     re.IGNORECASE,
 )
 _FOR_SALE = re.compile(r"\bfor sale\b|\bparked\b|\bbuy this domain\b", re.IGNORECASE)
@@ -103,7 +105,8 @@ class _Head(HTMLParser):
         if tag == "svg":
             self._drawing = False
         elif tag == "title" and self._title is not None:
-            title = "".join(self._title).strip()
+            # Runs of spaces are closed up first: patterns below would try every way to split them.
+            title = " ".join("".join(self._title).split())[:_MAX_TITLE]
             if not _FOR_SALE.search(title):
                 # "Oakmoss | Careers": each part may be the name.
                 self.home.names += re.split(r"\s+[-–—|·•:]\s+|\s*[|:]\s+", title)
@@ -121,6 +124,17 @@ class _Head(HTMLParser):
             self.home.icons.append((_DRAWING, address))
             return
         self.home.icons.append((_largest(given.get("sizes")) or (180 if touch else 32), address))
+
+
+def _owner(text: str) -> str | None:
+    """The name in the copyright line, the last such line: the first may be a script's."""
+    marks = [mark.start() for mark in _COPYRIGHT.finditer(text)]
+    for start in reversed(marks[-5:]):
+        line = " ".join(re.sub(r"<[^<>]{0,300}>", " ", text[start : start + 600]).split())
+        found = _OWNER.match(line)
+        if found:
+            return re.sub(r"\ball rights.*", "", found[1], flags=re.IGNORECASE).strip()
+    return None
 
 
 def _largest(sizes: object) -> int:
@@ -183,6 +197,11 @@ def _host(address: str) -> str:
     return (urlsplit(address).hostname or "").lower()
 
 
+def _shared(host: str) -> str:
+    """The last two parts of a name: "www." and all customers of one service are one site."""
+    return ".".join(host.split(".")[-2:])
+
+
 class Sites:
     """Several threads may search at the same time. Each site is asked by one of them at a time.
 
@@ -205,12 +224,12 @@ class Sites:
 
     def turn(self, address: str) -> threading.Lock:
         """Held while a site is asked anything, so that its requests follow one another."""
-        site = ".".join(_host(address).split(".")[-2:])
+        site = _shared(_host(address))
         with self._guard:
             return self._turns.setdefault(site, threading.Lock())
 
     def wait(self, host: str) -> None:
-        self._limiter.wait(host.lower().partition(":")[0])
+        self._limiter.wait(_shared(host.lower().partition(":")[0]))
 
     def find(
         self, company: str, sites: Sequence[Site], *, still_listed: Callable[[], bool]
@@ -268,9 +287,7 @@ class _Search:
         text = body.decode("utf-8", errors="replace")
         head = _Head(address)
         head.feed(text)
-        line = _COPYRIGHT.search(html.unescape(text))
-        if line:
-            head.home.names.append(re.sub(r"\ball rights.*", "", line[1], flags=re.I).strip())
+        head.home.names += filter(None, [_owner(html.unescape(text))])
         return head.home
 
     def _icon(self, home: _Home) -> bytes | None:

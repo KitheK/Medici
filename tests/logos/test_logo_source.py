@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import struct
 import threading
+import time
 from io import BytesIO
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -409,6 +410,14 @@ def test_the_copyright_line_may_name_the_company(line):
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h9v9z"/></svg>'
 
 
+@pytest.mark.parametrize("line", ["© 2026 oakmoss.com", "© Oakmoss.example, all rights reserved"])
+def test_an_address_in_the_copyright_line_is_not_a_name(line):
+    """A page for a parked address says only this."""
+    body = page(icon("/i.png"), title="Welcome") + f"<p>{line}</p>".encode()
+    with pytest.raises(NoLogo):
+        Web({HOME: body, "https://oakmoss.example/i.png": png(180)}).find(sites=GUESSED)
+
+
 def test_a_drawing_is_taken_before_any_picture():
     web = Web(
         {
@@ -435,6 +444,12 @@ def test_a_drawing_is_taken_before_any_picture():
         "<style>a{background:url(https://tracker.example/i.png)}</style>",
         '<a href="javascript:x()"/>',
         '<animate attributeName="href"/>',
+        "<animateTransform/>",
+        '<a-b:script xmlns:a-b="http://www.w3.org/2000/svg"/>',
+        '<x:div xmlns:x="http://www.w3.org/1999/xhtml"/>',
+        '<path style="fill:\\75rl(https://tracker.example/i.png)"/>',
+        "<style>a{background:image-set('https://tracker.example/i.png' 1x)}</style>",
+        '<path fill="url(&#104;ttps://tracker.example/a.svg)"/>',
     ],
 )
 def test_a_drawing_that_could_do_more_than_be_seen_is_refused(part):
@@ -452,6 +467,43 @@ def test_a_drawing_that_could_do_more_than_be_seen_is_refused(part):
 )
 def test_what_only_looks_like_a_drawing_is_refused(bad):
     assert image_type(bad) is None
+
+
+def test_a_hostile_file_is_refused_at_once():
+    """Work that grows with each comment, or depth, would stop the whole app."""
+    started = time.monotonic()
+    for bad in (
+        b"<!---->" * 30_000,
+        b"<!--" * 60_000,
+        b" " * 250_000,
+        SVG.replace(b"<path", b"<g>" * 60_000 + b"<path"),
+        SVG.replace(b"<path", b"<g>" * 30_000 + b"</g>" * 30_000 + b"<script/><path"),
+    ):
+        assert image_type(bad) is None
+    assert time.monotonic() - started < 5
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "<title>a" + " " * 400_000 + "a</title>",
+        "copyright" + "\n" * 400_000,
+        "© " * 200_000,
+        "<title>" + "-" * 400_000,
+        '"publicWebsite"' + " " * 400_000,
+    ],
+)
+def test_a_hostile_page_takes_no_time(part):
+    started = time.monotonic()
+    web = Web({LEVER: part.encode(), HOME: f"<html>{part}".encode()})
+    with pytest.raises(NoLogo):
+        web.find(sites=[BOARD, *GUESSED])
+    assert time.monotonic() - started < 5
+
+
+def test_a_drawing_from_an_editor_keeps_its_notes():
+    notes = b'<metadata><n:x xmlns:n="http://editor.example/ns">Made here</n:x></metadata><path'
+    assert image_type(SVG.replace(b"<path", notes, 1)) == "image/svg+xml"
 
 
 def test_a_drawing_may_use_its_own_parts():
@@ -512,6 +564,15 @@ def test_several_searches_share_the_wait_for_one_site():
         thread.join(20)
     times = [at for _host, at in web.sent_at]
     assert len(times) == 1 + 4 * 2 and web.asked.count(web.asked[0]) == 1  # robots.txt once
+    assert all(b - a >= 1 for a, b in zip(times, times[1:], strict=False))
+
+
+def test_the_names_of_one_site_share_the_wait():
+    www = "https://www.oakmoss.example/"
+    web = Web({HOME: www, www: page(icon(f"{HOME}i.png")), f"{HOME}i.png": png(180)})
+    web.find()
+    times = [at for _host, at in web.sent_at]
+    assert len({host for host, _at in web.sent_at}) == 2
     assert all(b - a >= 1 for a, b in zip(times, times[1:], strict=False))
 
 
