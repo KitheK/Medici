@@ -3505,6 +3505,7 @@
         "A logo in structured data counts only when the entry is about the company itself, and its sides are within 0.8 to 1.25 of each other (tested)",
         "An icon is never drawn larger than it is, and sits in the middle of a white badge (tested)",
         "A logo that an earlier version kept, and that measures under 128 pixels, is looked up again once; the old one stays until a larger one is there, and the browser does not go on showing the old one (tested)",
+        "Bank of Montreal has its logo built in, tied to bmo.com, because that site does not answer programs: it is shown at once, and nobody is asked; a job on another employer's own board does not get it (tested)",
         "Every rule of E15-12 still holds: the company check, robots.txt, one request a second, public addresses, never LinkedIn, 256 KB, only a plain SVG, and the page asks only Medici (tested, privacy)"
       ],
       "status": "review",
