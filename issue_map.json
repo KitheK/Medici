@@ -3444,6 +3444,7 @@
         "src/medici/fetch/**",
         "src/medici/sources/postings/**",
         "tests/fetch/**",
+        "tests/conftest.py",
         "tests/sources/postings/**",
         "src/medici/api/**",
         "tests/logos/**",
