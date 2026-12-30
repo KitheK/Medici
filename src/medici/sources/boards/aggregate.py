@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from itertools import zip_longest
+from queue import SimpleQueue
+from threading import Event
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
 from medici.fetch.ratelimit import RateLimiter
@@ -18,6 +21,7 @@ from medici.sources.boards.schedule import BoardSchedule
 from medici.sources.lists.common import is_recent
 
 log = logging.getLogger(__name__)
+_CLOSED = frozenset({404, 410})
 
 
 class BoardsUnavailable(RuntimeError):
@@ -47,20 +51,30 @@ def fetch_boards(
     companies = list(companies)
     if schedule is not None:
         companies = schedule.next_batch(companies, batch)
-    found: list[RawListing] = []
-    failed = 0
-    for done, company in enumerate(_take_turns(companies), start=1):
+
+    def read(company: BoardCompany) -> list[RawListing]:
         url = FEEDS[company.board].url_for(company.slug)
         limiter.wait(urlsplit(url).netloc)
-        try:
-            found.extend(_roles(get_text(url), company, now))
-        except Exception as error:  # noqa: BLE001 - one bad company must not stop the others
+        return _roles(get_text(url), company, now)
+
+    found: list[RawListing] = []
+    failed = closed = 0
+    for done, (company, answer) in enumerate(_read_all(companies, read), start=1):
+        if isinstance(answer, HTTPError) and answer.code in _CLOSED:
+            closed += 1
+        elif isinstance(answer, Exception):
             failed += 1
-            log.info("skipped %s board %s: %s", company.board, company.slug, type(error).__name__)
+            log.info("skipped %s board %s: %s", company.board, company.slug, type(answer).__name__)
+        elif isinstance(answer, BaseException):
+            raise answer  # the user stopped the run
+        else:
+            found.extend(answer)
         if on_progress is not None:
             on_progress(done, len(companies))
-    if companies and failed == len(companies):
-        raise BoardsUnavailable(f"none of {failed} job boards could be read")
+    if companies and failed + closed == len(companies):
+        raise BoardsUnavailable(f"none of {len(companies)} job boards could be read")
+    if closed:
+        log.info("%d of %d job boards have closed", closed, len(companies))
     if failed:
         log.warning("%d of %d job boards could not be read", failed, len(companies))
     if schedule is not None:
@@ -69,13 +83,36 @@ def fetch_boards(
     return _unique(found)[: max(0, min(limit, settings.MAX_ROLES))]
 
 
-def _take_turns(companies: list[BoardCompany]) -> list[BoardCompany]:
-    """Alternate between boards, so the wait for one host is spent reading another."""
+def _read_all(
+    companies: list[BoardCompany], read: Callable[[BoardCompany], list[RawListing]]
+) -> Iterator[tuple[BoardCompany, list[RawListing] | BaseException]]:
+    """Each company with its roles, or what went wrong. Every board's host has its own thread."""
     queues: dict[str, list[BoardCompany]] = {}
     for company in companies:
         queues.setdefault(company.board, []).append(company)
-    rounds = zip_longest(*queues.values())
-    return [company for turn in rounds for company in turn if company is not None]
+    answers: SimpleQueue[tuple[BoardCompany, list[RawListing] | BaseException]] = SimpleQueue()
+    stop = Event()
+
+    def read_host(own: list[BoardCompany]) -> None:
+        for company in own:
+            if stop.is_set():
+                return
+            try:
+                answers.put((company, read(company)))
+            except Exception as error:  # noqa: BLE001 - one bad company must not stop the others
+                answers.put((company, error))
+            except BaseException as error:  # noqa: BLE001 - raised again by the caller
+                stop.set()
+                answers.put((company, error))
+
+    with ThreadPoolExecutor(max(1, len(queues))) as pool:
+        try:
+            for own in queues.values():
+                pool.submit(read_host, own)
+            for _ in companies:
+                yield answers.get()
+        finally:
+            stop.set()
 
 
 def _roles(text: str, company: BoardCompany, now: datetime) -> list[RawListing]:

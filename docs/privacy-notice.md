@@ -43,7 +43,10 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
 
 - **Public web pages.** Medici fetches postings and company pages. It obeys each site's
   `robots.txt` (`src/medici/fetch/fetcher.py`, `src/medici/fetch/robots.py`). The browser itself
-  never fetches third-party pages (`web/AGENTS.md`).
+  never fetches third-party pages (`web/AGENTS.md`). During a refresh it opens the page of each live
+  listing that came without a description, once, and keeps only the description
+  (`src/medici/sources/postings/read.py`). The site sees an ordinary visit from this computer and
+  nothing about the user.
 - **The AI services the user chose.** One writes and reads: Medici sends it the posting, text from the
   pages it read, and, for drafts and resumes, the user's facts without their name, email, phone, links or
   city. One searches the web: it gets the company's name and website, the job's title and the team. The user

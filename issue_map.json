@@ -3416,7 +3416,7 @@
         "All boards behind the lists are read in one refresh, different hosts at the same time, and a board that has closed is not reported as a failure (tested)",
         "AGENTS.md, the privacy page and the notice name this reading"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Owner, 2026-12-30: Medici may read each job's own posting page once. On that day 177 of 209 live jobs had no description."
     }

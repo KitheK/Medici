@@ -135,6 +135,7 @@ def test_the_refresh_masks_what_it_logs_and_prints_as_before(tmp_path, database)
         f"simplify: {nothing}",
         f"canadian: {nothing}",
         "boards: failed (LookupError)",
+        "postings: 0 descriptions added",
     ]
 
 

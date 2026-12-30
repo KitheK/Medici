@@ -4,7 +4,13 @@ import board_feeds as feeds
 import pytest
 
 from medici.fetch.ratelimit import RateLimiter
-from medici.sources.boards import BoardCompany, BoardSchedule, BoardsUnavailable, fetch_boards
+from medici.sources.boards import (
+    BoardCompany,
+    BoardSchedule,
+    BoardsUnavailable,
+    fetch_boards,
+    settings,
+)
 
 COMPANIES = [BoardCompany("ashby", f"c{n}") for n in range(5)]
 
@@ -37,9 +43,7 @@ def fetch(companies, schedule, *, now=feeds.NOW, fails=(), **options):
 
 def test_a_long_list_is_spread_over_refreshes_and_starts_again(conn):
     schedule = BoardSchedule(conn)
-    runs = [
-        fetch(COMPANIES, schedule, now=feeds.ago(10 - day), batch=2) for day in range(4)
-    ]
+    runs = [fetch(COMPANIES, schedule, now=feeds.ago(10 - day), batch=2) for day in range(4)]
     assert runs == [["c0", "c1"], ["c2", "c3"], ["c4", "c0"], ["c1", "c2"]]
 
 
@@ -87,6 +91,11 @@ def test_the_same_slug_on_two_boards_is_two_companies(conn):
     schedule.mark_read([BoardCompany("ashby", "Maple")], feeds.NOW)
     lever = BoardCompany("lever", "maple")
     assert schedule.next_batch([BoardCompany("ashby", "maple"), lever], 1) == [lever]
+
+
+def test_one_refresh_is_enough_for_every_board_behind_the_lists():
+    """There were 1,058 on 2026-12-30."""
+    assert settings.BATCH > 1_058
 
 
 def test_without_a_schedule_every_company_is_read():

@@ -1,5 +1,7 @@
 import json
+import threading
 from datetime import timedelta
+from urllib.error import HTTPError
 
 import board_feeds as feeds
 import pytest
@@ -27,9 +29,10 @@ class Web:
         return page
 
 
-class Clock:
-    def __init__(self):
-        self.now = 0.0
+class Clock(threading.local):
+    """Each thread has its own time, so waits for different hosts do not add up."""
+
+    now = 0.0
 
     def __call__(self):
         return self.now
@@ -229,6 +232,53 @@ def test_an_oversized_feed_is_skipped(monkeypatch):
     assert [r.company for r in run(pages, GH, LV)] == ["Birch Systems"]
 
 
+def test_a_board_that_has_closed_is_not_a_failure(caplog):
+    lever = feeds.LEVER.format("birch")
+
+    def get_text(url):
+        if url == lever:
+            return feeds.lever(feeds.lever_job())
+        raise HTTPError(url, 404, "Not Found", {}, None)
+
+    with caplog.at_level("INFO"):
+        assert len(fetch_boards(get_text, [GH, AS, LV], now=feeds.NOW)) == 1
+    assert "2 of 3 job boards have closed" in caplog.text
+    assert "could not be read" not in caplog.text
+
+
+def test_every_board_closed_at_once_is_an_error_too():
+    """That is a feed whose address changed, not a day without jobs."""
+
+    def get_text(url):
+        raise HTTPError(url, 404, "Not Found", {}, None)
+
+    with pytest.raises(BoardsUnavailable):
+        fetch_boards(get_text, [GH, LV], now=feeds.NOW)
+
+
+def test_hosts_are_read_at_the_same_time():
+    both = threading.Barrier(2, timeout=10)
+
+    def get_text(url):
+        both.wait()
+        return "[]" if "lever" in url else '{"jobs": []}'
+
+    assert fetch_boards(get_text, [GH, LV], now=feeds.NOW) == []
+
+
+def test_stopping_the_run_stops_every_host():
+    asked = []
+
+    def get_text(url):
+        asked.append(url)
+        raise KeyboardInterrupt
+
+    companies = [BoardCompany("greenhouse", f"c{n}") for n in range(50)]
+    with pytest.raises(KeyboardInterrupt):
+        fetch_boards(get_text, companies, now=feeds.NOW)
+    assert len(asked) == 1
+
+
 def test_every_company_failing_is_an_error_not_an_empty_day():
     with pytest.raises(BoardsUnavailable):
         run({}, GH, LV)
@@ -254,10 +304,10 @@ def test_at_most_one_request_a_second_to_each_host():
         limiter=RateLimiter(clock=clock, sleep=clock.sleep),
     )
     assert len(asked) == 8
-    assert clock.now == 3  # the hosts take turns, so four requests each take three waits
     for host in {h for h, _ in asked}:
         times = [t for h, t in asked if h == host]
-        assert all(b - a >= 1 for a, b in zip(times, times[1:], strict=False))
+        steps = [b - a for a, b in zip(times, times[1:], strict=False)]
+        assert steps == [1, 1, 1]  # and no waiting for the other host
 
 
 def test_the_role_filter_and_the_age_are_plain_settings(monkeypatch):

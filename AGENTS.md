@@ -68,7 +68,9 @@ comments what was fixed (`docs/github-setup.md`). Protected files are left to a 
 - Unsaved results expire after 30 days. Saved contacts go stale after 180 days without re-verification.
 - Opt-outs live in a suppression table as an HMAC of the identifier, never the identifier itself.
 - No send tool. Medici never emails, messages or connects on anyone's behalf.
-- Fetching: obey robots.txt, use only the allowlist, at most 1 request per second per host.
+- Fetching: obey robots.txt, use only the allowlist, at most 1 request per second per host. The
+  allowlist is the company's own site, the listing sources, and the page each live listing links to,
+  which is opened once for its description (owner, 2026-12-30). Never LinkedIn.
 - Every contact shown carries a source URL and an exact excerpt naming them, from either a fetched
   company page or the text a search result cites, with the page's title above it when only the
   title names them. Never write or paraphrase an excerpt. Search-only people are shown as "not

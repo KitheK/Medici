@@ -21,6 +21,7 @@ from medici.listings.store import list_live
 from medici.refresh import __main__ as command
 from medici.refresh.reader import HttpsReader, ResponseTooLarge
 from medici.refresh.schedule import cron_line, windows_command
+from medici.sources.postings import read as _postings  # noqa: F401 - before boards is faked
 from medici.store.db import connect
 
 
@@ -148,10 +149,22 @@ def fake_sources(monkeypatch, links):
     monkeypatch.setitem(sys.modules, "medici.sources.boards", boards)
 
 
+class Pages:
+    """Every posting's own page has a description."""
+
+    opened = []
+
+    def description(self, url):
+        self.opened.append(url)
+        return "You will write Python."
+
+
 def run_real_sources(path, feeds):
     return command.main(
         ["--db", str(path)],
-        make_sources=lambda conn, now: command.real_sources(conn, now, get_text=feeds),
+        make_sources=lambda conn, now: command.real_sources(
+            conn, now, get_text=feeds, new_reader=Pages
+        ),
     )
 
 
@@ -165,6 +178,23 @@ def test_boards_are_asked_about_every_company_in_the_repositories(tmp_path, monk
     expected = {"https://a.example.test/1", "https://b.example.test/1"}
     assert urls == expected | {f"{url}0" for url in links}
     assert feeds.asked == [LIST_FILE]  # the list file is read once a run
+
+
+def test_what_came_without_a_description_gets_one_from_its_own_page(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(Pages, "opened", [])
+    path = tmp_path / "medici.db"
+    fake_sources(monkeypatch, {"https://c.example.test/1": "Example Robotics"})
+    assert run_real_sources(path, Feeds()) == 0
+    rows = list_live(connect(path), now=datetime.now(UTC))
+    assert rows and {row.raw.description for row in rows} == {"You will write Python."}
+    assert sorted(Pages.opened) == sorted(row.raw.url for row in rows)
+    assert f"postings: {len(rows)} descriptions added" in capsys.readouterr().out
+
+
+def test_the_day_is_not_done_when_only_descriptions_could_be_added(tmp_path):
+    sources = {"simplify": broken, "postings": list}
+    argv = ["--db", str(tmp_path / "medici.db")]
+    assert command.main(argv, make_sources=lambda conn, now: sources) == 1
 
 
 def test_boards_with_no_company_to_ask_about_are_a_failure(tmp_path, monkeypatch, capsys):

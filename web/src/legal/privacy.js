@@ -47,7 +47,7 @@ export function mountPrivacy(element) {
         {},
         item(
           "search",
-          "Medici reads public web pages, such as postings and company sites, and follows each site's robots.txt.",
+          "Medici reads public web pages, such as postings and company sites, and follows each site's robots.txt. When it refreshes the list, it opens the page of each job that came without a description, once.",
         ),
         item(
           "lock",

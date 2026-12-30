@@ -8,7 +8,7 @@ Run every source once a day.
 
 ## Produce
 
-- `run.py`, `__main__.py` and `schedule.py` (prints the Windows Task Scheduler and cron commands).
+- `run.py`, `__main__.py` (which sources, in which order) and `schedule.py` (prints the Windows Task Scheduler and cron commands).
 
 ## Rules for this area
 

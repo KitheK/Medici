@@ -17,6 +17,7 @@ Fill in the description of a listing that came without one, from the page it lin
 - robots.txt, public addresses, https only, and a size limit. A redirect is followed on the same host only.
 - One request a second for each site. All customers of one hiring service (`*.myworkdayjobs.com`) are one site.
 - A site that says it is busy is left alone for a minute, or as long as it asks; after the third time, until the next refresh. No login, no way around a block.
+- A blank description, unlike NULL, named someone who asked to be left out. Never read or fill it again.
 - The text is untrusted, like every posting's.
 
 ## Tests

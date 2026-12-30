@@ -5,8 +5,8 @@ from __future__ import annotations
 import shlex
 from pathlib import PurePath
 
-_DAILY = ("/TN \"Medici refresh\" /SC DAILY /ST 07:00", "0 7 * * *")
-_AT_START = ("/TN \"Medici refresh at logon\" /SC ONLOGON", "@reboot")
+_DAILY = ('/TN "Medici refresh" /SC DAILY /ST 07:00', "0 7 * * *")
+_AT_START = ('/TN "Medici refresh at logon" /SC ONLOGON', "@reboot")
 
 
 def _arguments(database: PurePath, at_start: bool) -> list[str]:
@@ -17,8 +17,7 @@ def _arguments(database: PurePath, at_start: bool) -> list[str]:
 def windows_command(python: PurePath, database: PurePath, *, at_logon: bool = False) -> str:
     """For Command Prompt; PowerShell treats the inner quotes differently."""
     arguments = " ".join(
-        rf"\"{part}\"" if part == str(database) else part
-        for part in _arguments(database, at_logon)
+        rf"\"{part}\"" if part == str(database) else part for part in _arguments(database, at_logon)
     )
     when = (_AT_START if at_logon else _DAILY)[0]
     return f'schtasks /Create {when} /TR "\\"{python}\\" {arguments}"'
