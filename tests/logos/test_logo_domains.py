@@ -131,3 +131,9 @@ def test_a_page_may_add_or_leave_out_a_word_such_as_technologies():
     assert not same_company("Technology", "Group")
     # The address is still made from the whole name.
     assert sites_for("Oakmoss Group", None, None)[0].domain == "oakmossgroup.com"
+
+
+@pytest.mark.parametrize("word", ["Air", "Health", "Statistics"])
+def test_canada_is_kept_where_the_rest_would_be_another_name(word):
+    assert sites_for(f"{word} Canada", None, None)[0].domain == f"{word.lower()}canada.com"
+    assert not same_company(f"{word} Canada", word)
