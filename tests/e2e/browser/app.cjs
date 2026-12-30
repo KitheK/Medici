@@ -353,8 +353,10 @@ async function failedSave(browser) {
   await page.waitForResponse((response) => response.status() === 500);
   await page.waitForTimeout(100);
   const other = jobOpen(page).nth(1);
+  const question = page.waitForEvent("dialog");
   await other.click();
-  await page.waitForTimeout(300);
+  await question;
+  await answered;
   const stayed = { at: new URL(page.url()).hash, text: await awards.inputValue().catch(() => null) };
   answer = true;
   await other.click();
