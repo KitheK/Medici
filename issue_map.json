@@ -3467,6 +3467,50 @@
       "status": "review",
       "passes": false,
       "notes": "Owner's proposals, 2026-12-30. Not taken: a bundled icon set (Simple Icons had 6 of 89 real companies), og:image (a banner, not a logo), and trusting every address in a posting (one job named gptzero.me)."
+    },
+    {
+      "id": "E15-13",
+      "title": "Sharper logos: rank icons by their real size and show small ones as they are",
+      "epic": "E15",
+      "depends_on": [
+        "E15-12",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:frontend"
+      ],
+      "files_allowed": [
+        "src/medici/logos/**",
+        "src/medici/api/**",
+        "tests/logos/**",
+        "tests/api/**",
+        "tests/e2e/**",
+        "web/src/app/**",
+        "web/tests/**",
+        "web/styles/logos.css",
+        "docs/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/logos tests/api -q",
+        "$ npm test --prefix web",
+        "An icon is ranked by the width and height in its own bytes (PNG, JPEG, WebP, and every picture inside an ICO); the size a page declares only decides what is fetched first; a plain SVG ranks first; no new dependency (tested)",
+        "The search stops at an icon that measures 128 pixels; otherwise it goes on, and keeps the largest: other icons of the page, its manifest, the logo in its structured data, /apple-touch-icon.png, /favicon.ico; at most 8 images for a site (tested)",
+        "A logo in structured data counts only when the entry is about the company itself, and its sides are within 0.8 to 1.25 of each other (tested)",
+        "An icon is never drawn larger than it is, and sits in the middle of a white badge (tested)",
+        "A logo that an earlier version kept, and that measures under 128 pixels, is looked up again once; the old one stays until a larger one is there, and the browser does not go on showing the old one (tested)",
+        "Bank of Montreal has its logo built in, tied to bmo.com, because that site does not answer programs: it is shown at once, and nobody is asked; a job on another employer's own board does not get it (tested)",
+        "Every rule of E15-12 still holds: the company check, robots.txt, one request a second, public addresses, never LinkedIn, 256 KB, only a plain SVG, and the page asks only Medici (tested, privacy)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Owner, 2026-12-30. Not taken: og:image and twitter:image. Of the real sites looked at, none had a square one."
     }
   ]
 }
