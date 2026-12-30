@@ -144,3 +144,10 @@ def test_a_page_may_add_or_leave_out_a_word_such_as_technologies():
 def test_canada_is_kept_where_the_rest_would_be_another_name(word):
     assert sites_for(f"{word} Canada", None, None)[0].domain == f"{word.lower()}canada.com"
     assert not same_company(f"{word} Canada", word)
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize("company", ["LinkedIn", "Linkedin Canada", "Workday", "Gusto", "Indeed"])
+def test_a_guess_never_leads_to_a_site_medici_does_not_read(company):
+    assert not [s for s in sites_for(company, None, None) if site_of(s.domain) != s.domain]
+    assert "linkedin.com" not in [s.domain for s in sites_for(company, None, None)]
