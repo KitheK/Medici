@@ -12,6 +12,7 @@ from medici.listings.models import RawListing
 from medici.listings.store import add_listings, init_listings, remove_expired
 
 DUE_AFTER = timedelta(hours=24)
+DESCRIPTIONS = "postings"  # the source that adds to listings and finds none
 
 _STATE_DDL = """
 CREATE TABLE IF NOT EXISTS refresh_state (
@@ -42,8 +43,9 @@ class RefreshReport:
 
     @property
     def loaded(self) -> bool:
-        """True when at least one source loaded; only such a run counts as done for the day."""
-        return any(source.error is None for source in self.sources)
+        """True when at least one source of listings loaded; only such a run counts as done for the
+        day."""
+        return any(s.error is None for s in self.sources if s.name != DESCRIPTIONS)
 
 
 def refresh(

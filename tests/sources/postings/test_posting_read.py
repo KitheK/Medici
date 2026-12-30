@@ -37,6 +37,7 @@ class Web:
         self.asked: list[str] = []
         self.sent: list[tuple[str, float]] = []
         self.now = 100.0
+        self.retry_after = ""
         self._lock = threading.Lock()
 
     def open(self, request, timeout=None):
@@ -46,13 +47,17 @@ class Web:
             self.asked.append(url)
             self.sent.append((urlsplit(url).netloc, self.now))
         answer = self.pages.get(url, 404)
+        if isinstance(answer, list):  # one answer after the other
+            answer = answer.pop(0) if len(answer) > 1 else answer[0]
         if isinstance(answer, bytes):
             return Response(answer)
         if isinstance(answer, Exception):
             raise answer
         location = answer if isinstance(answer, str) else ""
         code = 302 if isinstance(answer, str) else answer
-        raise HTTPError(url, code, "no", {"Location": location}, None)
+        raise HTTPError(
+            url, code, "no", {"Location": location, "Retry-After": self.retry_after}, None
+        )
 
     def sleep(self, seconds: float) -> None:
         with self._lock:
@@ -137,13 +142,34 @@ def test_being_offline_does_not_mean_a_page_has_none(conn, failure):
 
 
 @pytest.mark.parametrize("busy", [429, 503])
-def test_a_site_that_is_busy_is_left_alone_until_the_next_refresh(conn, busy):
+@pytest.mark.parametrize("where", ["page", "robots"])
+def test_a_busy_site_is_left_alone_for_a_minute_and_then_until_the_next_refresh(conn, busy, where):
     """All customers of a hiring service count: it is one site to them too."""
     first, second = "https://a.jobsite.example/1", "https://b.jobsite.example/2"
-    web = Web({first: busy, second: PAGE, URL: PAGE})
-    found = run(conn, web, listing(first), listing(second), listing())
-    assert found == [None, None, TEXT.strip()]
+    asked = first if where == "page" else "https://a.jobsite.example/robots.txt"
+    web = Web({asked: busy, first: busy, second: PAGE})
+    assert run(conn, web, listing(first), listing(second)) == [None, None]
     assert second not in web.asked
+    times = [at for (_host, at), url in zip(web.sent, web.asked, strict=True) if url == asked]
+    assert len(times) == 3
+    assert all(b - a >= 60 for a, b in zip(times, times[1:], strict=False))
+
+
+def test_a_site_that_was_busy_for_a_moment_is_read(conn):
+    web = Web({URL: [429, PAGE]})
+    assert run(conn, web, listing()) == [TEXT.strip()]
+
+
+@pytest.mark.parametrize(("said", "least"), [("90", 90), ("5", 5), ("soon", 60), ("86400", None)])
+def test_a_site_may_say_how_long_to_wait(conn, said, least):
+    web = Web({URL: [429, PAGE]})
+    web.retry_after = said
+    found = run(conn, web, listing())
+    if least is None:  # too long for one refresh
+        assert found == [None] and web.now < 1000
+    else:
+        times = [at for (_h, at), url in zip(web.sent, web.asked, strict=True) if url == URL]
+        assert found == [TEXT.strip()] and least <= times[1] - times[0] <= least + 1
 
 
 def test_one_request_a_second_for_each_site(conn):

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -28,6 +29,9 @@ _MAX_REDIRECTS = 3
 _TIMEOUT = 20
 _AT_ONCE = 8  # sites, never two requests to one
 _BUSY = frozenset({429, 503})
+_PAUSE = 60.0  # seconds to leave a busy site alone, unless it says how long
+_LONGEST_PAUSE = 120.0
+_TIMES_BUSY = 3  # then it is left until the next refresh
 
 # Nothing but the listing's number: it goes when the listing goes.
 _DDL = """
@@ -129,34 +133,58 @@ class PostingReader:
     ) -> None:
         self._open = urlopen_fn or checked_opener().open  # follows no redirect
         self._down: set[str] = set()  # hosts whose robots.txt could not be read
+        self._sleep = sleep or time.sleep
         self._limiter = RateLimiter(clock=clock, sleep=sleep)
         self._robots = RobotsCache()
+        self._times_busy = 0
+        self._pause: float | None = None  # what the last busy answer asked for
 
     def _wait(self, host: str) -> None:
         self._limiter.wait(_site(f"https://{host}"))
 
     def description(self, url: str) -> str | None:
         """The description, None when there is none to have, or ``Later``."""
-        page = self._get(_public_json(_ascii(url)))
-        return description_in(page) if page else None
+        while True:
+            try:
+                page = self._get(_public_json(_ascii(url)))
+                return description_in(page) if page else None
+            except Busy:
+                self._leave_alone()
+
+    def _leave_alone(self) -> None:
+        self._times_busy += 1
+        pause, self._pause = self._pause or _PAUSE, None
+        if self._times_busy >= _TIMES_BUSY or pause > _LONGEST_PAUSE:
+            raise Busy
+        self._robots = RobotsCache()  # it may not have given its rules
+        self._sleep(pause)
 
     def _open_robots(self, request: Request, timeout: int) -> Any:
         try:
             return self._open(request, timeout=timeout)
         except HTTPError as error:
-            if error.code >= 500:
+            if error.code in _BUSY:
+                self._note_pause(error)
+            elif error.code >= 500:
                 self._down.add(request.host)
             raise
         except Exception:
             self._down.add(request.host)
             raise
 
+    def _note_pause(self, error: HTTPError) -> None:
+        said = (error.headers.get("Retry-After") or "").strip()
+        self._pause = float(said) if re.fullmatch(r"[1-9]\d{0,6}", said) else _PAUSE
+
     def _get(self, url: str) -> str | None:
         host = urlsplit(url).netloc
         for _hop in range(_MAX_REDIRECTS + 1):
-            if not self._robots.can_fetch(
+            allowed = self._robots.can_fetch(
                 url, urlopen_fn=self._open_robots, before_fetch=self._wait
-            ):
+            )
+            if self._pause is not None:
+                raise Busy
+            if not allowed:
                 if host in self._down:
                     raise Later
                 return None
@@ -168,6 +196,7 @@ class PostingReader:
             except HTTPError as error:
                 error.close()
                 if error.code in _BUSY:
+                    self._note_pause(error)
                     raise Busy from None
                 if error.code >= 500:
                     raise Later from None

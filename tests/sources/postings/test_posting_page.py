@@ -75,7 +75,7 @@ def test_a_marked_up_description_that_is_not_a_job_is_left():
 
 
 def test_a_hiring_service_that_puts_its_data_in_the_page():
-    data = json.dumps({"Opportunity": {"Title": "Intern", "Description": f"<p>{LONG}</p>"}})
+    data = json.dumps({"Title": "Intern", "Description": f"<p>{LONG}</p>"})
     page = f"<script>var opportunity = new US.Opportunity.CandidateOpportunityDetail({data});"
     assert description_in(page + "</script>") == LONG.strip()
 

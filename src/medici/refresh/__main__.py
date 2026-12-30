@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 from medici.listings.models import RawListing
@@ -17,6 +18,7 @@ from medici.logging.names import saved_names
 from medici.logging.safe import RedactingFilter, install
 from medici.refresh.reader import HttpsReader
 from medici.refresh.run import (
+    DESCRIPTIONS,
     RefreshReport,
     RefreshRunning,
     SourceReport,
@@ -53,9 +55,14 @@ def remember_lists(get_text: Callable[[str], str]) -> Callable[[str], str]:
 
 
 def real_sources(
-    conn: sqlite3.Connection, now: datetime, *, get_text: Callable[[str], str] | None = None
+    conn: sqlite3.Connection,
+    now: datetime,
+    *,
+    get_text: Callable[[str], str] | None = None,
+    new_reader: Callable[[], Any] | None = None,
 ) -> Sources:
-    """The two repositories, then the job boards of every company the repositories link to."""
+    """The two repositories, the job boards of every company they link to, then the own page of
+    each listing that still has no description."""
     get_text = remember_lists(get_text or HttpsReader())
 
     # Imported inside each source, so that a problem in one is reported and the rest still run.
@@ -81,7 +88,12 @@ def real_sources(
         # longest.
         return fetch_boards(get_text, companies, now=now, schedule=BoardSchedule(conn))
 
-    return {"simplify": simplify, "canadian": canadian, "boards": boards}
+    def postings() -> list[RawListing]:
+        from medici.sources.postings.read import PostingReader, fetch_descriptions
+
+        return fetch_descriptions(conn, new_reader or PostingReader, now=now)
+
+    return {"simplify": simplify, "canadian": canadian, "boards": boards, DESCRIPTIONS: postings}
 
 
 def main(
@@ -143,6 +155,8 @@ def _show(report: RefreshReport) -> None:
 def _outcome(source: SourceReport) -> str:
     if source.error:
         return f"failed ({source.error})"
+    if source.name == DESCRIPTIONS:
+        return f"{source.duplicate} descriptions added"
     return (
         f"{source.added} added, {source.duplicate} already here, "
         f"{source.already_expired} expired before, {source.over_limit} over the limit"

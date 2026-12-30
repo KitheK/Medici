@@ -45,7 +45,7 @@ def _published(page: str) -> Iterator[object]:
     elif parser.is_job and parser.marked:
         yield "<br>".join(parser.marked)
     elif found := _UKG.search(page):
-        yield _at(_json(page[found.end() :]), "Opportunity", "Description")
+        yield _at(_json(page[found.end() :]), "Description")
 
 
 def _plain(text: object) -> str | None:
