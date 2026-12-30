@@ -198,7 +198,7 @@ def test_robots_txt_is_obeyed(conn):
         "https://127.0.0.1/1",
         "https://printer.local/1",
         "https://careers.oakmoss.example:8443/1",
-        "https://user:secret@careers.oakmoss.example/1",
+        "https://user:secret@jobs.example.test/1",
     ],
 )
 def test_an_address_medici_may_not_read_is_never_asked(conn, url):
