@@ -3407,10 +3407,10 @@
         "$ pytest tests/sources tests/refresh -q",
         "$ npm test --prefix web",
         "After the lists and boards, a refresh opens the own page of each live listing that has no description, once, and keeps the description that the page publishes for programs: schema.org JobPosting, or the site's own public JSON (tested)",
-        "robots.txt, public addresses, https and the size limit hold; one request a second for each site, where all customers of one hiring service count as one site; a site that answers that it is busy is left alone until the next refresh (tested)",
+        "robots.txt, public addresses, https and the size limit hold; one request a second for each site, where all customers of one hiring service count as one site; a site that answers that it is busy is left alone for as long as it asks, or a minute, and after the third time until the next refresh (tested)",
         "LinkedIn is never read, a redirect is followed only on the same host, and nothing logs in or gets around a block (tested)",
         "A page without a description is not opened again; one that could not be reached is tried at the next refresh (tested)",
-        "All boards behind the lists are read in one refresh, different hosts at the same time, and a board role that is already listed gives it its description whatever its title (tested)",
+        "All boards behind the lists are read in one refresh, different hosts at the same time, and a board that has closed is not reported as a failure (tested)",
         "AGENTS.md, the privacy page and the notice name this reading"
       ],
       "status": "todo",
