@@ -1,8 +1,8 @@
 """Which web address may stand for a company. Nothing here asks anyone.
 
 A posting is untrusted, and most link to a hiring site. A wrong logo is worse than letters, so an
-address is trusted only when it is named after the company, or is on the short list below. Another is
-checked against its own home page first (``source.py``).
+address is trusted only when it is named after the company, or is on the short list below. Any
+other is checked against its own home page first (``source.py``).
 """
 
 from __future__ import annotations
