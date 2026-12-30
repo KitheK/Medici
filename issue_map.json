@@ -3441,6 +3441,10 @@
       ],
       "files_allowed": [
         "src/medici/logos/**",
+        "src/medici/fetch/**",
+        "src/medici/sources/postings/**",
+        "tests/fetch/**",
+        "tests/sources/postings/**",
         "src/medici/api/**",
         "tests/logos/**",
         "tests/api/**",
@@ -3457,7 +3461,7 @@
         "A home page may name the company in its title, its site name, its copyright line, or by its initials when the address is those initials and was not guessed (tested)",
         "When a page has no icon of 128 pixels, the ones in its web app manifest are tried; an SVG is taken only without scripts, links or outside parts, and is served so that nothing in it can run or load (tested, privacy)",
         "The icon may be on another public host over https, such as an image server, when the home page of the company names it (the owner's exception to the allowlist, 2026-12-30); robots.txt holds there too, and LinkedIn is never asked (tested, privacy)",
-        "Up to 6 sites are read at the same time, and still never more than one request a second to one site (tested)"
+        "Up to 6 sites are read at the same time, and still never more than one request a second to one site, counted together with the pages that a refresh or the search for people reads in the same program (tested)"
       ],
       "status": "todo",
       "passes": false,
