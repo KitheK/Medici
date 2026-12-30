@@ -3457,7 +3457,7 @@
         "The icon may be on another public host over https, such as an image server, when the home page of the company names it (the owner's exception to the allowlist, 2026-12-30); robots.txt holds there too, and LinkedIn is never asked (tested, privacy)",
         "Up to 6 sites are read at the same time, and still never more than one request a second to one site (tested)"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Owner's proposals, 2026-12-30. Not taken: a bundled icon set (Simple Icons had 6 of 89 real companies), og:image (a banner, not a logo), and trusting every address in a posting (one job named gptzero.me)."
     }
