@@ -220,7 +220,7 @@ def test_several_sites_are_read_at_the_same_time(world):
 
 
 def test_an_address_in_the_description_is_tried(world):
-    world.live[9] = Role("Oakmoss", "", None, "Write to jobs@oakmoss.example")
+    world.live[9] = Role("Oakmoss", "", None, "See https://oakmoss.example")
     world.ask(9)
     world.work()
     assert world.source.asked[0][1][0] == "oakmoss.example"

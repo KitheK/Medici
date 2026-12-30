@@ -161,9 +161,9 @@ def text_sites(company: str, text: str) -> list[Site]:
 @pytest.mark.parametrize(
     ("company", "text"),
     [
-        ("Oakmoss", "Write to careers@oakmoss.dev."),
+        ("Oakmoss", "Write to https://oakmoss.example."),
         ("Oakmoss", "See https://www.oakmoss.dev/privacy for more"),
-        ("Oakmoss Labs", "Email people@oakmosslabs.ai"),
+        ("Oakmoss Labs", "Email https://oakmosslabs.example"),
         ("Oakmoss AI", "We are at https://oakmoss.ai"),
     ],
 )
@@ -172,9 +172,14 @@ def test_an_address_in_the_description_that_carries_the_name_is_trusted(company,
     assert site.trusted and site.domain.startswith("oakmoss")
 
 
+def test_an_email_address_names_a_site_too():
+    (first, *_guesses) = sites_for("Example", None, None, "Write to careers@mail.example.com.")
+    assert first == Site("example.com", trusted=True)
+
+
 def test_other_addresses_in_the_description_are_checked_first():
     """A real posting for one company named the site of another."""
-    text = "Checked by https://otherfirm.example. Benefits: x@helper.example, y@helper.example"
+    text = "Checked by https://otherfirm.example. Benefits: https://helper.example, https://helper.example"
     assert text_sites("Oakmoss", text) == [
         Site("helper.example", trusted=False),
         Site("otherfirm.example", trusted=False),
@@ -183,7 +188,7 @@ def test_other_addresses_in_the_description_are_checked_first():
 
 def test_social_hiring_and_broken_addresses_in_a_description_are_left():
     text = (
-        "https://www.linkedin.com/x https://x.com/a https://jobs.lever.co/a a@gmail.com"
+        "https://www.linkedin.com/x https://x.com/a https://jobs.lever.co/a https://www.gmail.com/"
         " https://notion.site/z We ship rockets.com.This is fun. www.youtube.com/oakmoss"
         " https://forms.google.com/1 https://127.0.0.1/"
     )
@@ -191,11 +196,11 @@ def test_social_hiring_and_broken_addresses_in_a_description_are_left():
 
 
 def test_only_a_few_addresses_of_a_description_are_tried():
-    assert len(text_sites("Oakmoss", " ".join(f"a@site{n}.example" for n in range(50)))) == 3
+    assert len(text_sites("Oakmoss", " ".join(f"https://site{n}.example" for n in range(50)))) == 3
 
 
 def test_the_board_comes_before_the_guesses():
-    found = sites_for("Oakmoss", "https://jobs.lever.co/oakmoss/1", None, "x@helper.example")
+    found = sites_for("Oakmoss", "https://jobs.lever.co/oakmoss/1", None, "https://helper.example")
     assert [site.domain for site in found] == [
         "https://jobs.lever.co/oakmoss",
         "helper.example",
