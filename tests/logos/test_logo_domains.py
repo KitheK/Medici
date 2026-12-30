@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from medici.logos.domains import Site, same_company, site_of, sites_for
+from medici.logos.domains import KNOWN, Site, same_company, site_of, sites_for
 
 
 @pytest.mark.parametrize(
@@ -96,3 +96,38 @@ def test_a_country_that_is_part_of_the_name_is_kept():
         "unionofcanada.com",
         "unionofcanada.ca",
     ]
+
+
+@pytest.mark.parametrize(
+    ("company", "domain"),
+    [
+        ("Bank of Montreal", "bmo.com"),
+        ("BANK OF MONTREAL Inc.", "bmo.com"),
+        ("Royal Bank of Canada", "rbc.com"),
+        ("Canadian National Railway", "cn.ca"),
+    ],
+)
+def test_a_well_known_company_whose_address_cannot_be_guessed(company, domain):
+    """It comes after an address the user gave, and before the posting's and the guesses."""
+    assert sites_for(company, "https://x.wd3.myworkdayjobs.com/1", None)[0] == Site(domain, True)
+    given = sites_for(company, None, "oakmoss.example")
+    assert [site.domain for site in given[:2]] == ["oakmoss.example", domain]
+
+
+def test_the_well_known_list_is_tidy():
+    for company, domain in KNOWN.items():
+        assert site_of(domain) == domain
+        assert sites_for(company, None, None)[0].domain == domain
+
+
+def test_a_name_that_only_starts_like_a_well_known_one_is_another_company():
+    assert "bmo.com" not in [s.domain for s in sites_for("Bank of Montreal Lake", None, None)]
+
+
+def test_a_page_may_add_or_leave_out_a_word_such_as_technologies():
+    assert same_company("Oakmoss", "Oakmoss Technology, Inc.")
+    assert same_company("Oakmoss Group", "Oakmoss")
+    assert not same_company("Oakmoss", "Oakmoss Bakery")
+    assert not same_company("Technology", "Group")
+    # The address is still made from the whole name.
+    assert sites_for("Oakmoss Group", None, None)[0].domain == "oakmossgroup.com"

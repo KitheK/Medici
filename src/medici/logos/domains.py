@@ -34,7 +34,20 @@ _ENDINGS = frozenset(
     "ab ag bv canada co company corp corporation gmbh inc incorporated kk limited llc llp lp ltd"
     " nv oy plc pty sa sas spa srl ulc".split()
 )
+# A site often adds one of these to its name, or leaves it out. They stay in a guessed address.
+_COMMON = frozenset("group holdings technologies technology".split())
 _GUESSES = ("com", "ca")
+# Large employers whose address cannot be made from their name. A name must match in full.
+KNOWN = {
+    "Analog Devices": "analog.com",
+    "Bank of Montreal": "bmo.com",
+    "Canadian National Railway": "cn.ca",
+    "iA Financial Group": "ia.ca",
+    "Kepler Communications": "kepler.space",
+    "MaRS Discovery District": "marsdd.com",
+    "McGill University": "mcgill.ca",
+    "Royal Bank of Canada": "rbc.com",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,8 +86,12 @@ def _words(name: object) -> list[str]:
 
 def same_company(asked: object, found: object) -> bool:
     """True only when the names agree, apart from case, accents, spacing and "Inc." or the like."""
-    name = "".join(_words(asked))
-    return bool(name) and name == "".join(_words(found))
+    names = []
+    for words in (_words(asked), _words(found)):
+        while len(words) > 1 and words[-1] in _COMMON:
+            words.pop()
+        names.append("".join(words))
+    return bool(names[0]) and names[0] == names[1]
 
 
 def _named_after(domain: str, words: list[str]) -> bool:
@@ -84,12 +101,15 @@ def _named_after(domain: str, words: list[str]) -> bool:
 
 
 def sites_for(company: str, link: str | None, given: str | None) -> list[Site]:
-    """The addresses to try, best first: the one the user gave, the posting's, then two guesses."""
+    """The addresses to try, best first: the user's, a well-known one, the posting's, guesses."""
     words = _words(company)
     found: dict[str, Site] = {}
     own = site_of(given)
     if own:
         found[own] = Site(own, trusted=True)
+    known = next((KNOWN[name] for name in KNOWN if same_company(company, name)), None)
+    if known:
+        found.setdefault(known, Site(known, trusted=True))
     linked = site_of(link)
     if linked and words:
         found.setdefault(linked, Site(linked, trusted=_named_after(linked, words)))
