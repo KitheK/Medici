@@ -88,3 +88,11 @@ def test_a_name_that_makes_no_address_is_not_guessed(company):
 def test_no_address_is_given_twice():
     found = sites_for("Oakmoss", "https://oakmoss.com/1", "www.oakmoss.com")
     assert [site.domain for site in found] == ["oakmoss.com", "oakmoss.ca"]
+
+
+def test_a_country_that_is_part_of_the_name_is_kept():
+    """Else "Royal Bank of Canada" would lead to royalbankof.com."""
+    assert [site.domain for site in sites_for("Union of Canada", None, None)] == [
+        "unionofcanada.com",
+        "unionofcanada.ca",
+    ]

@@ -1,6 +1,6 @@
 """Fetch a company's icon from the company's own site, and from nowhere else.
 
-For each address: the home page, then its icon nearest to 128 pixels and no smaller, then
+For each address: the home page, then its largest icon, then
 ``/favicon.ico``. A guessed address is left after its home page unless that names the company.
 robots.txt, public addresses, one request a second for each host and the size limits hold as for
 every page Medici reads. Google's icon address is closed to programs by its robots.txt.
@@ -23,7 +23,6 @@ from medici.fetch.robots import REDIRECT_CODES, USER_AGENT, RobotsCache
 from medici.logos.domains import Site, same_company, site_of
 from medici.logos.images import MAX_IMAGE, image_type
 
-WANTED = 128  # pixels
 _MAX_PAGE = 512 * 1024  # the icons are named at the start of a page
 _MAX_REDIRECTS = 3
 _MAX_ICONS = 3
@@ -163,11 +162,7 @@ class Sites:
         return head.home
 
     def _icon(self, home: _Home) -> bytes | None:
-        # Nearest to the size wanted from above; failing that, the largest.
-        wanted = sorted(
-            dict.fromkeys(home.icons),
-            key=lambda icon: (icon[0] < WANTED, icon[0] if icon[0] >= WANTED else -icon[0]),
-        )
+        wanted = sorted(dict.fromkeys(home.icons), key=lambda icon: -icon[0])
         own = [address for _size, address in wanted if _same_site(home.address, address)]
         for address in [*own[:_MAX_ICONS], urljoin(home.address, "/favicon.ico")]:
             _address, body = self._get(address, MAX_IMAGE)

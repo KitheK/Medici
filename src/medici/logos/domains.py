@@ -66,7 +66,7 @@ def _words(name: object) -> list[str]:
     plain = unicodedata.normalize("NFKD", name).casefold().replace("&", " and ")
     plain = "".join(c for c in plain if not unicodedata.combining(c) and c not in ".'’")
     words = re.findall(r"\w+", plain)
-    while len(words) > 1 and words[-1] in _ENDINGS:
+    while len(words) > 1 and words[-1] in _ENDINGS and words[-2] != "of":
         words.pop()
     return words
 

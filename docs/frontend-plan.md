@@ -31,7 +31,7 @@ letters stay, on a colour made from the company's name.
    such as Workday or Greenhouse; else the company's name with `.com`, then `.ca`. Most jobs from the daily refresh link to a
    hiring site, so many logos come from a guess. An address that is guessed, or not named after the company, counts only when
    its home page names the same company.
-2. **Which icon.** In the home page, the one nearest to 128 pixels and no smaller, on the same site; then `/favicon.ico`.
+2. **Which icon.** In the home page, the largest one on the same site; then `/favicon.ico`.
    PNG, JPEG, WebP or ICO up to 256 KB, judged by content. SVG is refused.
 3. **How often.** Once. "None" is remembered for 7 days, and a site that could not be reached is tried again after an hour.
    The usual rules hold: robots.txt, public addresses only, one request a second for each host.

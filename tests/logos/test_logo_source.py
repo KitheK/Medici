@@ -79,16 +79,16 @@ class Web:
         return [url for url in self.asked if not url.endswith(("robots.txt", ".example/"))]
 
 
-def test_the_icon_nearest_to_128_pixels_and_no_smaller_is_taken():
+def test_the_largest_icon_is_taken():
     links = [
         icon("/32.png", sizes="32x32"),
         icon("/512.png", sizes="512x512"),
         icon("/192.png", sizes="any 192x192"),
         icon("/touch.png", rel="apple-touch-icon"),  # 180 when it does not say
     ]
-    web = Web({HOME: page(*links), "https://oakmoss.example/touch.png": png(180)})
-    assert web.find() == ("oakmoss.example", png(180))
-    assert web.icons == ["https://oakmoss.example/touch.png"]
+    web = Web({HOME: page(*links), "https://oakmoss.example/512.png": png(512)})
+    assert web.find() == ("oakmoss.example", png(512))
+    assert web.icons == ["https://oakmoss.example/512.png"]
 
 
 def test_an_icon_that_cannot_be_used_makes_way_for_the_next():
