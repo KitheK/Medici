@@ -142,6 +142,27 @@ def test_filling_a_gap_is_a_save_too(conn):
     assert list_live(conn, now=NOW)[0].raw.description is None
 
 
+def test_the_company_that_the_listing_has_counts_whatever_another_source_calls_it(conn):
+    """Lists, boards and the user write one company in different ways."""
+    opt_out_person(conn, WREN)
+    text = "Ask Wren de la Tallow."
+    save(conn, None)
+    assert save(conn, text, company="Oakmoss Canada") == ""
+    # In one refresh, the first row gives the listing its company.
+    link = "https://jobs.example.test/7"
+    first = replace(ROW, url=link)
+    second = replace(ROW, url=link, company="Oakmoss Canada", description=text)
+    add_listings(conn, [first, second], now=NOW)
+    held = conn.execute("SELECT description FROM listings WHERE url = ?", (link,)).fetchone()
+    assert held[0] == ""
+
+
+def test_a_namesake_at_the_company_that_the_listing_has_stays(conn):
+    opt_out_person(conn, WREN)
+    save(conn, None, company="Fernhill")
+    assert save(conn, "Ask Wren de la Tallow.") == "Ask Wren de la Tallow."
+
+
 def test_descriptions_that_are_already_here_are_checked_too(conn):
     """Saved by an earlier version, after the opt-out."""
     save(conn, PLAIN)

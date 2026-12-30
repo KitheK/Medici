@@ -103,11 +103,11 @@ def add_listings(
     duplicate = expired = 0
     opt_outs = OptOuts.load(conn)
     # Before the write lock: hundreds of descriptions take seconds, and the app may have to write.
-    ready = [_checked(conn, row, opt_outs) for row in rows]
+    ready = _checked(conn, rows, opt_outs)
     with write(conn):
         _remove_expired(conn, now)
         if (latest := OptOuts.load(conn)) != opt_outs:  # someone opted out in the meantime
-            ready = [_checked(conn, row, latest) for row in rows]
+            ready = _checked(conn, rows, latest)
         for key_hash, row in zip(map(_key_hash, rows), ready, strict=True):
             if conn.execute(
                 "SELECT 1 FROM removed_listings WHERE key_hash = ?", (key_hash,)
@@ -127,23 +127,34 @@ def _key_hash(row: RawListing) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
-def _checked(conn: sqlite3.Connection, row: RawListing, opt_outs: OptOuts) -> RawListing:
-    """The row with the description that may be kept: "" for one that names someone who opted out.
+def _checked(
+    conn: sqlite3.Connection, rows: Sequence[RawListing], opt_outs: OptOuts
+) -> list[RawListing]:
+    """The rows with the descriptions that may be kept."""
+    companies: dict[str, str] = {}  # of the listings that these rows will make, by key
+    ready = []
+    for row in rows:
+        key_hash = _key_hash(row)
+        held = conn.execute(
+            "SELECT company, description FROM listings WHERE key_hash = ?", (key_hash,)
+        ).fetchone()
+        # The listing keeps the company of its first source, and an opt-out names a company.
+        company = held["company"] if held else companies.setdefault(key_hash, row.company)
+        gap = held is None or held["description"] is None
+        text = _description(row, company, opt_outs) if row.description and gap else None
+        ready.append(replace(row, description=text))
+    return ready
+
+
+def _description(row: RawListing, company: str, opt_outs: OptOuts) -> str | None:
+    """What may be kept of a description: "" when it names someone who opted out.
 
     When there is no telling whom it names, a text from the web is not kept, and a later refresh
     fills it in. What the user pasted is their own, and is checked by ``blank_opted_out`` later.
     """
-    if not row.description:
-        return replace(row, description=None)
     if not opt_outs.can_tell:
-        return row if row.source == "pasted" else replace(row, description=None)
-    held = conn.execute(
-        "SELECT description FROM listings WHERE key_hash = ?", (_key_hash(row),)
-    ).fetchone()
-    if held and held["description"] is not None:
-        return replace(row, description=None)  # there is no gap to fill
-    named = opt_outs.named_in(row.description, row.company)
-    return replace(row, description="") if named else row
+        return row.description if row.source == "pasted" else None
+    return "" if opt_outs.named_in(row.description or "", company) else row.description
 
 
 def blank_opted_out(conn: sqlite3.Connection) -> int:

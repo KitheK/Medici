@@ -185,7 +185,7 @@ There are two ways in the app. Both record an opt-out and remove the person.
    `opt_out_person` as Remove (`src/medici/optout/service.py`).
    - Name and company are required, because they are what research checks before it suggests
      anyone (`src/medici/research/run.py`, `suppressed`). An email alone, or a profile link,
-     would be recorded but never matched, so the page does not offer that
+     would be recorded and matched only in job descriptions, not in research, so the page does not offer that
      (`src/medici/api/service.py`, `_opt_out_fields`).
    - The email, when given, is checked too, after research guesses an address.
    - The company must match how listings name it. Case, accents, punctuation and endings such as
