@@ -34,6 +34,8 @@ _ENDINGS = frozenset(
     "ab ag bv canada co company corp corporation gmbh inc incorporated kk limited llc llp lp ltd"
     " nv oy plc pty sa sas spa srl ulc".split()
 )
+# "Royal Bank of Canada", "Air Canada": without the country it is another name.
+_BEFORE_CANADA = frozenset("air elections health of parks statistics transport".split())
 # A site often adds one of these to its name, or leaves it out. They stay in a guessed address.
 _COMMON = frozenset("group holdings technologies technology".split())
 _GUESSES = ("com", "ca")
@@ -79,7 +81,7 @@ def _words(name: object) -> list[str]:
     plain = unicodedata.normalize("NFKD", name).casefold().replace("&", " and ")
     plain = "".join(c for c in plain if not unicodedata.combining(c) and c not in ".'’")
     words = re.findall(r"\w+", plain)
-    while len(words) > 1 and words[-1] in _ENDINGS and words[-2] != "of":
+    while len(words) > 1 and words[-1] in _ENDINGS and words[-2] not in _BEFORE_CANADA:
         words.pop()
     return words
 
