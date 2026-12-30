@@ -17,9 +17,11 @@ import pytest
 
 from medici.listings.models import RawListing
 from medici.listings.store import add_listings, init_listings, list_live
+from medici.optout.service import opt_out_person
 from medici.sources.postings import read as page_reader
 from medici.sources.postings.read import MAX_PAGES, PostingReader, fetch_descriptions
-from medici.store.db import connect
+from medici.store.db import connect, init_schema
+from medici.store.identity import PersonKey
 
 NOW = datetime(2026, 12, 30, tzinfo=UTC)
 TEXT = "You will write Python with a small team that ships every week. " * 4
@@ -89,6 +91,7 @@ def listing(url: str = URL, **changes) -> RawListing:
 @pytest.fixture
 def conn(tmp_path):
     conn = connect(tmp_path / "medici.db")
+    init_schema(conn)
     init_listings(conn)
     yield conn
     conn.close()
@@ -369,3 +372,27 @@ def test_nothing_about_a_posting_is_logged(conn, caplog, capfd):
     web = Web({URL: URLError("careers.oakmoss.example")})
     run(conn, web, listing())
     assert "akmoss" not in caplog.text + "".join(capfd.readouterr())
+
+
+@pytest.mark.privacy
+def test_no_page_is_opened_while_nobody_can_tell_who_opted_out(conn, monkeypatch, tmp_path):
+    """Its text could not be kept, so the visit would be for nothing, at every refresh."""
+    monkeypatch.setenv("MEDICI_SUPPRESSION_KEY", "invented-opt-out-key-of-32-bytes-or-more")
+    opt_out_person(conn, PersonKey(name="Wren Tallow", company="Oakmoss"))
+    monkeypatch.delenv("MEDICI_SUPPRESSION_KEY")
+    monkeypatch.setenv("MEDICI_KEYS_DIR", str(tmp_path / "no-keys"))
+    web = Web({URL: PAGE})
+    assert run(conn, web, listing()) == [None]
+    assert web.asked == []
+    monkeypatch.setenv("MEDICI_SUPPRESSION_KEY", "invented-opt-out-key-of-32-bytes-or-more")
+    assert run(conn, web, listing()) == [TEXT.strip()]
+
+
+@pytest.mark.privacy
+def test_a_page_that_names_someone_who_opted_out_is_opened_once_and_not_kept(conn, monkeypatch):
+    monkeypatch.setenv("MEDICI_SUPPRESSION_KEY", "invented-opt-out-key-of-32-bytes-or-more")
+    opt_out_person(conn, PersonKey(name="Wren Tallow", company="Oakmoss"))
+    web = Web({URL: PAGE.replace(b"small team", b"small team of Wren Tallow")})
+    assert run(conn, web, listing()) == [None]
+    run(conn, web)
+    assert web.opened == [URL]

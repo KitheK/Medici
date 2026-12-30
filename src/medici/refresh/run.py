@@ -9,7 +9,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from medici.listings.models import RawListing
-from medici.listings.store import add_listings, init_listings, remove_expired
+from medici.listings.store import (
+    add_listings,
+    blank_opted_out,
+    init_listings,
+    remove_expired,
+)
 
 DUE_AFTER = timedelta(hours=24)
 DESCRIPTIONS = "postings"  # the source that adds to listings and finds none
@@ -86,6 +91,7 @@ def _refresh(
     init_listings(conn)
     conn.execute(_STATE_DDL)
     removed = remove_expired(conn, now=now)
+    blank_opted_out(conn)  # what an earlier version saved after an opt-out
     report = RefreshReport(
         removed, tuple(_load(conn, name, load, now) for name, load in sources.items())
     )

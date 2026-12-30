@@ -29,6 +29,7 @@ from medici.listings.models import (
     RawListing,
     listing_key,
 )
+from medici.listings.optouts import OptOuts
 from medici.listings.schema import LISTINGS_DDL
 from medici.profile.carry import carry_over
 from medici.resume.schema import UserFacts
@@ -95,13 +96,19 @@ def add_listings(
 
     At most 200 live listings may come from the job boards. The newest by posting date stay, except
     that a listing with people or drafts is never removed to make room.
+
+    A description that names someone who opted out is blanked.
     """
     new_ids: set[int] = set()
     duplicate = expired = 0
+    opt_outs = OptOuts.load(conn)
+    # Before the write lock: hundreds of descriptions take seconds, and the app may have to write.
+    ready = [_checked(conn, row, opt_outs) for row in rows]
     with write(conn):
         _remove_expired(conn, now)
-        for row in rows:
-            key_hash = _key_hash(row)
+        if (latest := OptOuts.load(conn)) != opt_outs:  # someone opted out in the meantime
+            ready = [_checked(conn, row, latest) for row in rows]
+        for key_hash, row in zip(map(_key_hash, rows), ready, strict=True):
             if conn.execute(
                 "SELECT 1 FROM removed_listings WHERE key_hash = ?", (key_hash,)
             ).fetchone():
@@ -118,6 +125,45 @@ def _key_hash(row: RawListing) -> str:
     # A pasted job may have no link; its text then tells it apart.
     key = listing_key(row.url) or json.dumps([row.company, row.title, row.description])
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+
+def _checked(conn: sqlite3.Connection, row: RawListing, opt_outs: OptOuts) -> RawListing:
+    """The row with the description that may be kept: "" for one that names someone who opted out.
+
+    When there is no telling whom it names, a text from the web is not kept, and a later refresh
+    fills it in. What the user pasted is their own, and is checked by ``blank_opted_out`` later.
+    """
+    if not row.description:
+        return replace(row, description=None)
+    if not opt_outs.can_tell:
+        return row if row.source == "pasted" else replace(row, description=None)
+    held = conn.execute(
+        "SELECT description FROM listings WHERE key_hash = ?", (_key_hash(row),)
+    ).fetchone()
+    if held and held["description"] is not None:
+        return replace(row, description=None)  # there is no gap to fill
+    named = opt_outs.named_in(row.description, row.company)
+    return replace(row, description="") if named else row
+
+
+def blank_opted_out(conn: sqlite3.Connection) -> int:
+    """Check the descriptions that are already here. Returns how many were blanked."""
+    opt_outs = OptOuts.load(conn)
+    if not opt_outs.digests or not opt_outs.can_tell:
+        return 0
+    rows = conn.execute(
+        "SELECT id, company, description FROM listings WHERE description != ''"
+    ).fetchall()
+    # Not under the write lock. Whoever opts out meanwhile has them checked by ``forget_person``.
+    naming = [(row["id"],) for row in rows if opt_outs.named_in(row["description"], row["company"])]
+    with write(conn):
+        _blank(conn, naming)
+    return len(naming)
+
+
+def _blank(conn: sqlite3.Connection, ids: Sequence[tuple[int]]) -> None:
+    # Blank, not NULL: the next refresh fills in NULL and would bring the name back.
+    conn.executemany("UPDATE listings SET description = '' WHERE id = ?", ids)
 
 
 def _insert(conn: sqlite3.Connection, key_hash: str, row: RawListing, now: datetime) -> int:
@@ -138,7 +184,7 @@ def _insert(conn: sqlite3.Connection, key_hash: str, row: RawListing, now: datet
             json.dumps(row.locations),
             _iso(row.posted_at) if row.posted_at else None,
             row.company_domain or None,
-            row.description or None,
+            row.description,
             _iso(now),
             _iso(now + LISTING_LIFE),
         ),
@@ -164,7 +210,7 @@ def _fill_gaps(conn: sqlite3.Connection, key_hash: str, row: RawListing) -> bool
             row.source,
             _iso(row.posted_at) if row.posted_at else None,
             row.company_domain or None,
-            row.description or None,
+            row.description,
             key_hash,
         ),
     )
@@ -498,8 +544,7 @@ def _forget_descriptions(conn: sqlite3.Connection, target: Target) -> None:
     naming = [
         (row["id"],) for row in rows if target.mentioned_in(row["description"], row["company"])
     ]
-    # Blank, not NULL: the next refresh fills in NULL and would bring the name back.
-    conn.executemany("UPDATE listings SET description = '' WHERE id = ?", naming)
+    _blank(conn, naming)
 
 
 # Drafts and the user's own facts

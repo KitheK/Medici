@@ -3552,7 +3552,7 @@
         "When people opted out but the key that recognises them is missing, no description from the web is saved or fetched until it is back (tested, privacy)",
         "Nothing about the person is logged or stored; the privacy notice says how it works"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Found in the review of E10-5. An opt-out blanked the descriptions that were here, but one read later could name the person again."
     }
