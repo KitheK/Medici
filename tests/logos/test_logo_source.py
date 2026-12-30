@@ -177,6 +177,16 @@ def test_a_redirect_is_followed_within_the_site_and_nowhere_else():
         web.find()
 
 
+def test_a_redirect_to_plain_http_on_the_same_site_is_followed_over_https():
+    """Many sites send "oakmoss.example" to "http://www.oakmoss.example" and from there to https."""
+    www = "https://www.oakmoss.example/"
+    web = Web(
+        {HOME: www.replace("https", "http"), www: page(icon("/i.png")), f"{www}i.png": png(180)}
+    )
+    assert web.find()[1] == png(180)
+    assert all(url.startswith("https://") for url in web.asked)
+
+
 def test_robots_txt_is_obeyed():
     rules = b"User-agent: *\nDisallow: /private\nDisallow: /favicon.ico\n"
     web = Web(
@@ -215,6 +225,16 @@ def test_a_guess_is_used_when_its_home_page_names_the_company(said):
     links = [icon("/i.png"), said.get("more", "")]
     web = Web({HOME: page(*links, title=said["title"]), "https://oakmoss.example/i.png": png(180)})
     assert web.find(sites=GUESSED)[1] == png(180)
+
+
+@pytest.mark.parametrize(
+    "text", ["<title>Shop</title><script>Oakmoss</script>", "<svg><title>Oakmoss</title></svg>"]
+)
+def test_only_the_title_of_the_page_itself_can_name_the_company(text):
+    page_text = f"<html><head>{text}</head><body> | Oakmoss | </body>".encode()
+    web = Web({HOME: page_text, "https://oakmoss.example/favicon.ico": ico()})
+    with pytest.raises(NoLogo):
+        web.find(sites=GUESSED)
 
 
 @pytest.mark.parametrize(

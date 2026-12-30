@@ -27,7 +27,8 @@ as that role. Rows get shorter: logo, title, company, place, one line of tags, S
 company's own site, keeps the file on this computer for good and serves it to the page. While there is none, the
 letters stay, on a colour made from the company's name.
 
-1. **Which site.** The address the user gave for a pasted job; else the posting's own, unless it is a known hiring site
+1. **Which site.** The address the user gave for a pasted job; else a short list of large employers in the code
+   (`KNOWN`, such as Bank of Montreal and `bmo.com`); else the posting's own, unless it is a known hiring site
    such as Workday or Greenhouse; else the company's name with `.com`, then `.ca`. Most jobs from the daily refresh link to a
    hiring site, so many logos come from a guess. An address that is guessed, or not named after the company, counts only when
    its home page names the same company.

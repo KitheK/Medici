@@ -62,11 +62,14 @@ class _Head(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.home = _Home(address)
         self._base = address
-        self._title: list[str] | None = None
+        self._title: list[str] | None = None  # the text of the one being read
+        self._drawing = False  # an <svg> names its parts with <title> too
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         given = {name: value or "" for name, value in attrs}
-        if tag == "title" and self._title is None:
+        if tag == "svg":
+            self._drawing = True
+        elif tag == "title" and not self._drawing:
             self._title = []
         elif tag == "base" and given.get("href"):
             self._base = _joined(self._base, given["href"]) or self._base
@@ -82,10 +85,12 @@ class _Head(HTMLParser):
             self._title.append(data)
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "title" and self._title is not None:
+        if tag == "svg":
+            self._drawing = False
+        elif tag == "title" and self._title is not None:
             # "Oakmoss | Careers": each part may be the name.
             self.home.names += re.split(r"\s+[-–—|·•:]\s+|\s*[|:]\s+", "".join(self._title).strip())
-            self._title = []
+            self._title = None
 
     def _icon(self, given: dict[str, str]) -> None:
         kinds = set(given.get("rel", "").lower().split())
@@ -99,9 +104,12 @@ class _Head(HTMLParser):
         self.home.icons.append((max(sizes, default=180 if touch else 32), address))
 
 
-def _joined(base: str, href: str) -> str | None:
+def _joined(base: str, href: str, *, secure: bool = False) -> str | None:
+    """The address, only over https. ``secure`` asks an http one over https instead."""
     try:
         address = urljoin(base, href.strip())
+        if secure:
+            address = re.sub(r"^http:", "https:", address)
         return address if urlsplit(address).scheme == "https" else None
     except ValueError:
         return None
@@ -188,7 +196,7 @@ class Sites:
                     length = response.headers.get("Content-Length")
             except HTTPError as error:
                 error.close()
-                target = _joined(address, error.headers.get("Location") or "")
+                target = _joined(address, error.headers.get("Location") or "", secure=True)
                 if error.code not in REDIRECT_CODES or not target:
                     return address, None
                 if not _same_site(address, target):
