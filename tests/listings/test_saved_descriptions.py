@@ -79,11 +79,32 @@ def test_the_name_is_recognised_however_it_is_written(conn, text):
             PersonKey(profile_url="https://profiles.example.test/wren"),
             "(profiles.example.test/wren)",
         ),
+        (PersonKey(profile_url="https://wren.example.test"), "Her site is wren.example.test."),
     ],
 )
 def test_an_address_of_the_person_counts_at_any_company(conn, person, text):
     opt_out_person(conn, person)
     assert save(conn, text, company="Fernhill") == ""
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Ana-Maria del Carmen de la Tallow Wren", "A. B. C. D. E. F. G. H. O'Tallow Wren", "Wren"],
+)
+def test_long_and_short_names_count(conn, name):
+    opt_out_person(conn, PersonKey(name=name, company="Oakmoss"))
+    assert save(conn, f"Before {name.upper()} after.") == ""
+
+
+@pytest.mark.parametrize("company", ["Oakmoss", '\u00c9cole "Oak" & Moss Ltd', "\u6728"])
+def test_a_text_is_hashed_as_the_opt_out_store_hashes_a_person(conn, company):
+    """If the two ever differed, nobody would be recognised any more."""
+    name = "Zo\u00eb \u674e O'Tallow"
+    opt_outs = OptOuts(
+        frozenset(opt_out_digests(PersonKey(name, company), KEY.encode())), KEY.encode()
+    )
+    assert opt_outs.named_in(f"x {name} y", company)
+    assert not opt_outs.named_in("x Zo\u00eb Tallow y", company)
 
 
 def test_an_opt_out_of_the_first_release_still_counts(conn):
@@ -197,9 +218,7 @@ def test_the_app_can_write_while_descriptions_are_checked(conn, monkeypatch, tmp
     other.close()
 
 
-def test_someone_who_opts_out_during_the_check_counts_too(
-    conn, monkeypatch, tmp_path
-):
+def test_someone_who_opts_out_during_the_check_counts_too(conn, monkeypatch, tmp_path):
     check, other, done = OptOuts.named_in, connect(tmp_path / "medici.db"), []
 
     def meanwhile(self, text, company):

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import re
 import sqlite3
 import unicodedata
@@ -19,9 +20,10 @@ from medici.store import identity
 from medici.store.identity import PersonKey
 from medici.store.suppression import suppression_key_from_env
 
-_MOST_WORDS = 6  # in a name
+_MOST_WORDS = 12  # in a name, where each part of a hyphenated one counts
+_MOST_WORDS_AT_FIRST = 4
 _EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_ADDRESS = re.compile(r"(?<![\w.-])(?:[\w-]+\.)+[\w-]+(?::\d+)?/[^\s<>\"']+")
+_ADDRESS = re.compile(r"(?<![\w.-])(?:[\w-]+\.)+[\w-]+(?::\d+)?(?:/[^\s<>\"']*)?")
 _AFTER = ".,;:!?)]}\u2019\u201d"  # what a sentence puts behind an address
 
 
@@ -58,28 +60,34 @@ class OptOuts:
         ]
         if any(self.digests & identity.lookup_digests(point, self.key) for point in points):
             return True
-        started = hmac.new(self.key, digestmod=hashlib.sha256)
-        for form in set(_forms(text, company)):
-            mac = started.copy()
-            mac.update(form.encode("utf-8"))
-            if mac.hexdigest() in self.digests:
-                return True
-        return False
+        return any(digest in self.digests for digest in _digests(text, company, self.key))
 
 
-def _forms(text: str, company: str) -> Iterator[str]:
-    """What an opt-out by name would have been recorded as, for each run of words."""
-    about = identity._company_words(company)
-    words = list(_words(text))
-    for first in range(len(words)):
-        name: list[str] = []
-        for word, _start, end in words[first : first + _MOST_WORDS]:
-            name += word
-            if about:
-                yield identity._tagged("person", name, about).lower()
-            else:  # as in lookup_digests: a namesake cannot be told apart
-                yield identity._tagged("name", name).lower()
-            yield text[words[first][1] : end].lower()  # as the first release recorded a name
+def _digests(text: str, company: str, key: bytes) -> Iterator[str]:
+    """What an opt-out by name would have been recorded as, for each run of words.
+
+    The same as ``identity.lookup_digests`` for each run, but each is hashed on from the one before:
+    a description has thousands.
+    """
+    about = json.dumps(" ".join(identity._company_words(company)))
+    # Without a company, a namesake cannot be told apart, so the name alone is compared.
+    tag, end = ("person", f'", {about}]') if about != '""' else ("name", '"]')
+    start = hmac.new(key, f'["{tag}", "'.encode(), hashlib.sha256)
+    words = [(json.dumps(" ".join(word))[1:-1], at, to) for word, at, to in _words(text)]
+    seen: set[str] = set()
+    for first, (_word, at, _to) in enumerate(words):
+        mac, run = start.copy(), ""
+        for number, (word, _at, to) in enumerate(words[first : first + _MOST_WORDS]):
+            more = f" {word}" if run else word
+            mac.update(more.encode())
+            run += more
+            if run not in seen:
+                seen.add(run)
+                whole = mac.copy()
+                whole.update(end.encode())
+                yield whole.hexdigest()
+            if number < _MOST_WORDS_AT_FIRST:  # the first release recorded a name as it was typed
+                yield hmac.new(key, text[at:to].lower().encode(), hashlib.sha256).hexdigest()
 
 
 def _words(text: str) -> Iterator[tuple[list[str], int, int]]:

@@ -203,7 +203,7 @@ An opt-out does three things:
   `suppress_and_delete`).
 
 It also holds for what comes later. Every job description is checked when it is saved, and again at each refresh: each run of up
-to six words is hashed as a name at the job's company and compared with the list, and so is every email and profile address in
+to twelve words is hashed as a name at the job's company and compared with the list, and so is every email and profile address in
 it. A description that names someone who opted out is blanked, and stays blank (`src/medici/listings/optouts.py`,
 `src/medici/listings/store.py`, `blank_opted_out`). If the key behind the list is missing, Medici cannot tell, so it saves no
 description from the web until the key is back. A person named only by a first name, a nickname or a role is not recognised.
