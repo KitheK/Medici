@@ -443,7 +443,7 @@ export function mountListings(
     const drawn = found.slice(0, limit);
     const matchingCount = filterListings(listings, { preferences: filters.preferences }, now()).length;
     const tab = (button, shape, name, number) =>
-      button.replaceChildren(shape, word(name), number === null ? "" : ` (${number})`);
+      button.replaceChildren(shape, word(number === null ? name : `${name} (${number})`));
     tab(allButton, icon("roles"), "All jobs", listings.length);
     tab(savedButton, icon("saved", { filled: filters.saved }), "Saved", marks.count("saved"));
     // Until it is pressed the preferences are not read, so there is nothing to count.

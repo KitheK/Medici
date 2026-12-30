@@ -263,6 +263,7 @@ def test_the_app_works_in_a_browser(app):
     for width, layout in seen["layout"].items():
         assert layout == {
             "places": 5,
+            "tabs": "",
             "words": [],
             "named": True,
             "search": [True, False],
