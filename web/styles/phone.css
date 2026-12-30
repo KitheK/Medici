@@ -172,6 +172,11 @@
   .filter-pills select {
     width: 100%;
     max-width: none;
+  }
+  input:not([type="checkbox"]),
+  select,
+  .filter-pills select,
+  .app-card select {
     min-height: 44px;
   }
   .rail,
