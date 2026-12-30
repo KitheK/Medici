@@ -118,6 +118,7 @@ def sites_for(company: str, link: str | None, given: str | None) -> list[Site]:
         found.setdefault(linked, Site(linked, trusted=_named_after(linked, company)))
     name = "".join(words)
     if re.search(r"\w", company) and re.fullmatch(r"[a-z0-9]{2,40}", name):
-        for ending in _GUESSES:
-            found.setdefault(f"{name}.{ending}", Site(f"{name}.{ending}", trusted=False))
+        for guess in (f"{name}.{ending}" for ending in _GUESSES):
+            if site_of(guess) == guess:  # a company may be a hiring site, or LinkedIn
+                found.setdefault(guess, Site(guess, trusted=False))
     return list(found.values())
