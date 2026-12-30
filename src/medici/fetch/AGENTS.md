@@ -15,7 +15,7 @@ The only code path allowed to touch the network for page content. Everything els
 - `company.py`: `company_fetcher(domain)`, the one way to build a fetcher for a company's site.
 - `connect.py`: looks a name up once, refuses it unless every address is public, and connects to
   the address it checked. Only http and https, and no proxies.
-- `ratelimit.py`: 1 request per second per host.
+- `ratelimit.py`: 1 request per second per site, counted together for the whole program.
 - `html.py`: HTML to Markdown conversion, dropping scripts, styles and hidden elements.
 
 ## Rules for this area

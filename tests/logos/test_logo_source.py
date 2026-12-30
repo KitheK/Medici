@@ -168,6 +168,7 @@ def test_an_image_server_is_asked_only_once_the_page_names_the_company():
     assert not [url for url in web.asked if "cdn" in url]
 
 
+@pytest.mark.privacy
 def test_the_rules_of_the_image_server_hold():
     rules = b"User-agent: *\nDisallow: /x\n"
     web = Web({HOME: page(icon(CDN)), CDN: png(180), "https://cdn.files.example/robots.txt": rules})
@@ -372,6 +373,19 @@ def test_the_link_may_be_at_the_foot_of_a_long_board():
     web = Web({LEVER: b"<p>job</p>" * 100_000 + board(), HOME: page(icon("/i.png"))})
     web.pages["https://oakmoss.example/i.png"] = png(180)
     assert web.find(sites=[BOARD])[0] == "oakmoss.example"
+
+
+class Broken(Response):
+    def read(self, *_args):
+        raise ConnectionResetError
+
+
+@pytest.mark.parametrize("answer", [500, 502, 504, Broken(b"")])
+def test_a_board_with_a_fault_is_no_reason_to_guess_either(answer):
+    web = Web({LEVER: answer, "https://oakmoss.com/": page(icon("/i.png"))})
+    with pytest.raises(Later):
+        web.find(sites=[BOARD, GUESS])
+    assert "https://oakmoss.com/" not in web.asked
 
 
 def test_a_guessed_site_that_is_busy_exists_so_it_is_tried_again():

@@ -19,7 +19,7 @@ Find a company's logo on its own site and hand it to the web app. How and why: `
 - Ask only the company's board, its own site, and the image server that its verified home page names for the icon: no logo
   service, no search engine.
 - A wrong logo is worse than letters. A guessed address, or one not named after the company, counts only when its home
-  page names the same company (`same_company`). Never loosen that to get more logos.
+  page names the same company (`names`). Never loosen that to get more logos.
 - Add a company to `KNOWN` only when its address is certain and cannot be guessed.
 - Add a hiring site to `HIRING_SITES` when one shows up. A missing one is still caught by the check above.
 - The shared fetch rules hold: robots.txt, public addresses, at most 1 request a second for each host. A redirect is

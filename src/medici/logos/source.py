@@ -22,7 +22,7 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import Request
 
 from medici.fetch.connect import checked_opener
-from medici.fetch.ratelimit import RateLimiter
+from medici.fetch.ratelimit import limiter_for, site_key
 from medici.fetch.robots import REDIRECT_CODES, USER_AGENT, RobotsCache
 from medici.logos.board import website_in
 from medici.logos.domains import Site, names, site_of
@@ -196,11 +196,6 @@ def _host(address: str) -> str:
     return (urlsplit(address).hostname or "").lower()
 
 
-def _shared(host: str) -> str:
-    """The last two parts of a name: "www." and all customers of one service are one site."""
-    return ".".join(host.split(".")[-2:])
-
-
 class Sites:
     """Several threads may search at the same time. Each site is asked by one of them at a time.
 
@@ -215,7 +210,7 @@ class Sites:
         sleep: Callable[[float], None] | None = None,
     ) -> None:
         self.open = urlopen_fn or checked_opener().open  # follows no redirect
-        self._limiter = RateLimiter(clock=clock, sleep=sleep)
+        self._limiter = limiter_for(clock, sleep)
         self.robots = RobotsCache(may_redirect=_same_site)
         self.without_rules: set[str] = set()  # hosts whose robots.txt could not be read
         self._turns: dict[str, threading.Lock] = {}
@@ -223,12 +218,12 @@ class Sites:
 
     def turn(self, address: str) -> threading.Lock:
         """Held while a site is asked anything, so that its requests follow one another."""
-        site = _shared(_host(address))
+        site = site_key(_host(address))
         with self._guard:
             return self._turns.setdefault(site, threading.Lock())
 
     def wait(self, host: str) -> None:
-        self._limiter.wait(_shared(host.lower().partition(":")[0]))
+        self._limiter.wait(host)
 
     def find(
         self, company: str, sites: Sequence[Site], *, still_listed: Callable[[], bool]
@@ -266,9 +261,12 @@ class _Search:
         self._web = web
         self.failed = self.answered = False
         self.busy = False  # so it exists
+        self.broken = False  # a fault of its own, or an answer that was cut off
 
     def website(self, board: str) -> str | None:
         _address, body = self._get(board, _MAX_BOARD, whole=False)
+        if body is None and self.broken:
+            self.failed = True  # it is there, so its answer is worth waiting for
         return website_in(body.decode("utf-8", "replace")) if body else None
 
     def logo(self, site: Site, company: str) -> bytes | None:
@@ -341,6 +339,7 @@ class _Search:
                 address = target
                 continue
             except Exception:
+                self.broken = True
                 return address, None  # its message could quote the company
             if not whole:
                 return address, body[:limit]
@@ -379,6 +378,7 @@ class _Search:
                 self.failed = self.busy = True
             else:
                 self.answered = True
+                self.broken |= error.code >= 500
             raise
         except Exception:
             self.failed = True

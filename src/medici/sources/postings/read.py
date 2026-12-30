@@ -19,7 +19,7 @@ from urllib.request import Request
 
 from medici.fetch.allowlist import NotAllowed, company_host
 from medici.fetch.connect import checked_opener
-from medici.fetch.ratelimit import RateLimiter
+from medici.fetch.ratelimit import limiter_for, site_key
 from medici.fetch.robots import REDIRECT_CODES, USER_AGENT, RobotsCache
 from medici.listings.models import RawListing
 from medici.listings.store import list_live
@@ -125,7 +125,7 @@ def _same_host(url: str, other: str) -> bool:
 
 def _site(url: str) -> str:
     """The last two parts of the name, which all customers of a hiring service share."""
-    return ".".join((urlsplit(url).hostname or "").split(".")[-2:])
+    return site_key(urlsplit(url).hostname or "")
 
 
 def _public_json(url: str) -> str:
@@ -147,13 +147,13 @@ class PostingReader:
         self._open = urlopen_fn or checked_opener().open  # follows no redirect
         self._down: set[str] = set()  # hosts whose robots.txt could not be read
         self._sleep = sleep or time.sleep
-        self._limiter = RateLimiter(clock=clock, sleep=sleep)
+        self._limiter = limiter_for(clock, sleep)
         self._robots = RobotsCache(may_redirect=_same_host)
         self._times_busy = 0
         self._pause: float | None = None  # what the last busy answer asked for
 
     def _wait(self, host: str) -> None:
-        self._limiter.wait(_site(f"https://{host}"))
+        self._limiter.wait(host)
 
     def description(self, url: str) -> str | None:
         """The description, None when there is none to have, or ``Later``."""
