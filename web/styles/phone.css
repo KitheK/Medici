@@ -188,6 +188,9 @@
     border: 0;
     background: none;
   }
+  button,
+  .button,
+  .small,
   .rail button {
     min-height: 44px;
   }
@@ -249,6 +252,10 @@
     z-index: 4;
     top: 6px;
     box-shadow: var(--shadow);
+  }
+  .lane,
+  .drafts {
+    scroll-margin-top: 72px; /* The tabs are over the first 60. */
   }
   .role-tab {
     min-height: 46px;

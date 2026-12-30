@@ -24,7 +24,6 @@ def clean(monkeypatch, tmp_path):
         "ANTHROPIC_API_KEY",
         "OPENAI_API_KEY",
         "GEMINI_API_KEY",
-        "OPENAI_API_KEY",
         "MEDICI_SUPPRESSION_KEY",
         "MEDICI_SUPPRESSION_KEY_FILE",
         "MEDICI_MODEL_PROVIDER",

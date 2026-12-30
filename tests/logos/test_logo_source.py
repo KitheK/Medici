@@ -291,6 +291,22 @@ def test_a_site_that_is_busy_is_tried_again_sooner(status):
         Web({HOME: status}).find()
 
 
+OTHER = Site("oakmoss.other", trusted=False)
+NO_NAME = {"https://oakmoss.other/robots.txt": URLError("no such name")}
+
+
+def test_a_guess_that_does_not_exist_does_not_hide_the_answer_of_another():
+    """Most ".ca" guesses do not exist. Else the same question is asked every hour."""
+    with pytest.raises(NoLogo):
+        Web({HOME: page(title="Someone else"), **NO_NAME}).find(sites=[*GUESSED, OTHER])
+
+
+def test_a_companys_own_site_that_is_down_is_tried_again_whatever_the_guesses_say():
+    web = Web({HOME: 503, "https://oakmoss.other/": page(title="Someone else")})
+    with pytest.raises(Later):
+        web.find(sites=[*TRUSTED, OTHER])
+
+
 def test_a_long_page_is_read_only_at_its_start():
     body = page(icon("/i.png")) + b"x" * 5_000_000
     web = Web({HOME: body, "https://oakmoss.example/i.png": png(180)})

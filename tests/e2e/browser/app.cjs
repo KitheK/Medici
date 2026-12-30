@@ -217,7 +217,21 @@ async function roleOnAPhone(browser) {
     el.textContent,
     getComputedStyle(el, "::after").content,
   ]);
-  seen.role = { stage, outside, quote };
+  // The tabs stay in reach far down a part. The next part then starts at its top, below the tabs.
+  await page.getByRole("tab", { name: "Overview & fit" }).click();
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.getByRole("tab", { name: "People & proof" }).click();
+  const below = (selector) => page.evaluate((part) => {
+    const [bar, box] = [".role-tabs", part].map((s) => document.querySelector(s).getBoundingClientRect());
+    return box.top >= bar.bottom - 1 && box.top < innerHeight / 2;
+  }, selector);
+  const nextPart = await below(".lane-people");
+  await page.getByRole("button", { name: `Write to ${person}` }).first().click();
+  await page.waitForTimeout(600);
+  const low = await page.locator("main button").evaluateAll((all) =>
+    all.filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 43.5).map((el) => el.textContent.trim()),
+  );
+  seen.role = { stage, outside, quote, nextPart, drafts: await below(".drafts"), low };
   await page.close();
 }
 
