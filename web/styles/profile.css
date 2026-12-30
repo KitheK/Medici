@@ -64,6 +64,13 @@
   padding: 0.35rem 0.85rem;
   border-color: transparent;
   border-radius: var(--radius);
+  color: var(--muted);
+  font-weight: 560;
+  text-decoration: none;
+}
+.profile-links a:hover {
+  background: var(--sunken);
+  color: var(--text);
 }
 .profile-links a[aria-current] {
   border-color: transparent;

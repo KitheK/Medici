@@ -217,7 +217,21 @@ async function roleOnAPhone(browser) {
     el.textContent,
     getComputedStyle(el, "::after").content,
   ]);
-  seen.role = { stage, outside, quote };
+  // The tabs stay in reach far down a part. The next part then starts at its top, below the tabs.
+  await page.getByRole("tab", { name: "Overview & fit" }).click();
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.getByRole("tab", { name: "People & proof" }).click();
+  const below = (selector) => page.evaluate((part) => {
+    const [bar, box] = [".role-tabs", part].map((s) => document.querySelector(s).getBoundingClientRect());
+    return box.top >= bar.bottom - 1 && box.top < innerHeight / 2;
+  }, selector);
+  const nextPart = await below(".lane-people");
+  await page.getByRole("button", { name: `Write to ${person}` }).first().click();
+  await page.waitForTimeout(600);
+  const low = await page.locator("main button").evaluateAll((all) =>
+    all.filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 43.5).map((el) => el.textContent.trim()),
+  );
+  seen.role = { stage, outside, quote, nextPart, drafts: await below(".drafts"), low };
   await page.close();
 }
 
@@ -244,14 +258,88 @@ async function backOnAPhone(browser) {
   await page.close();
 }
 
+/** The phone layout: what is in reach, what shows only an icon, and what an open role hides. */
+async function phoneLayout(browser) {
+  seen.layout = {};
+  for (const width of [320, 375, 430]) {
+    const page = await open(browser, width, 760);
+    await page.goto(`${origin}/#/`);
+    await page.locator(".jobs li").first().waitFor();
+    // A word may be there for a screen reader, but it must take no room.
+    const words = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll(".nav-rail nav .word, #theme .word, #nav-paste .word, .feed-tabs .word, .role-tab .word, .bookmark-btn .word")]
+          .filter((el) => el.checkVisibility() && el.getBoundingClientRect().width > 1)
+          .map((el) => el.textContent),
+      );
+    const places = await page.evaluate(() =>
+      [...document.querySelectorAll(".nav-rail nav a")].filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight && box.top > innerHeight / 2;
+      }).length,
+    );
+    const overlapping = await page.evaluate(() => {
+      const row = document.querySelector(".jobs li .job-fresh");
+      const [left, tag] = [row.firstChild, row.querySelector(".tag")];
+      if (!tag) return false;
+      const range = document.createRange();
+      range.selectNode(left);
+      return range.getBoundingClientRect().right > tag.getBoundingClientRect().left - 2;
+    });
+    const listWords = await words();
+    // Text beside the icon that is not in a .word, such as a count, would stay on the screen.
+    await page.locator(".filters-button").click(); // Shows every field.
+    // The fields too: a rem is 14px here, so 2.75rem is too low.
+    const low = await page.locator("input:not([type=checkbox]), select").evaluateAll((fields) =>
+      fields.filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 44).length,
+    );
+    await page.locator(".filters-button").click();
+    const tabs = await page.locator(".feed-tabs .pill").evaluateAll((pills) =>
+      pills.flatMap((pill) => [...pill.childNodes].filter((node) => node.nodeType === 3).map((node) => node.data)).join(""),
+    );
+    const named = [];
+    for (const name of [/^Jobs/, /^Tracker/, "Saved people", "Profile", "Privacy"]) {
+      named.push(await page.getByRole("link", { name }).first().isVisible());
+    }
+    const listWide = await sideways(page);
+    const search = page.locator(".board-toolbar");
+    const above = await search.isVisible();
+    await jobOpen(page).first().click();
+    await page.locator(".listing-head").waitFor();
+    for (const name of ["Overview & fit", "People & proof", "Drafts & resume"]) {
+      named.push(await page.getByRole("tab", { name }).isVisible());
+    }
+    seen.layout[width] = {
+      places,
+      tabs,
+      low,
+      words: [...listWords, ...(await words())],
+      named: named.every(Boolean),
+      search: [above, await search.isVisible()],
+      overlapping,
+      wide: [listWide, await sideways(page)],
+      // Room in the role's header that nothing uses, in pixels: a stacked block was once measured as if it wrapped.
+      save: Math.round((await page.locator(".listing-head .bookmark-btn").boundingBox()).width),
+      empty: await page.locator(".listing-head .tally").evaluate((el) => {
+        const boxes = [...el.children].map((child) => child.getBoundingClientRect());
+        const used = Math.max(...boxes.map((box) => box.bottom)) - Math.min(...boxes.map((box) => box.top));
+        return Math.round(el.getBoundingClientRect().height - used);
+      }),
+    };
+    await page.close();
+  }
+}
+
 /** A draft that could not be saved is not dropped by a click on another role. */
 async function failedSave(browser) {
   const page = await open(browser, 1440, 900);
   const asked = [];
   let answer = false;
+  let answered; // The page moves on before this is done, and must not be closed until it is.
   page.on("dialog", (dialog) => {
     asked.push(dialog.message());
-    return answer ? dialog.accept() : dialog.dismiss();
+    answered = answer ? dialog.accept() : dialog.dismiss();
+    return answered;
   });
   await page.goto(`${origin}/#/listing/1`);
   const awards = page.locator(".resume-form").getByLabel("Awards");
@@ -265,16 +353,23 @@ async function failedSave(browser) {
   await page.waitForResponse((response) => response.status() === 500);
   await page.waitForTimeout(100);
   const other = jobOpen(page).nth(1);
-  await other.click();
-  await page.waitForTimeout(300);
-  const stayed = { at: new URL(page.url()).hash, text: await awards.inputValue().catch(() => null) };
+  const clickAndAnswer = async () => {
+    const question = page.waitForEvent("dialog");
+    await other.click();
+    await question;
+    await answered;
+  };
+  await clickAndAnswer();
+  // The page puts the address back after the answer.
+  await page.waitForFunction(() => location.hash === "#/listing/1", null, { timeout: 5000 }).catch(() => {});
+  const stayed = { at: await page.evaluate(() => location.hash), text: await awards.inputValue().catch(() => null) };
   answer = true;
-  await other.click();
+  await clickAndAnswer(); // The address changes before the question, so it is no sign of an answer.
   await page.waitForFunction(() => location.hash !== "#/listing/1");
   seen.failedSave = { asked, ...stayed };
-  // The browser notes the refusals made here itself.
-  seen.problems = seen.problems.filter((text) => !/status of 500/.test(text));
   await page.close();
+  // The browser notes the refusals made here itself, sometimes late: so after the page has closed.
+  seen.problems = seen.problems.filter((text) => !/status of 500/.test(text));
 }
 
 /** The number of roles, the theme and a wrong address, as the frame shows them. */
@@ -392,6 +487,7 @@ async function oldLink(browser) {
   try {
     await keyThenResearch(browser);
     await writeWithAnother(browser);
+    await phoneLayout(browser);
     await failedSave(browser);
     await frame(browser);
     await darkHover(browser);

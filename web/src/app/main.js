@@ -10,7 +10,7 @@ import { mountSaved } from "../saved/saved.js";
 import { rightAddress } from "./address.js";
 import { createApi } from "./api.js";
 import { brand } from "./brand.js";
-import { h } from "./dom.js";
+import { h, word } from "./dom.js";
 import { icon } from "./icons.js";
 import { createMarks } from "./marks.js";
 import { useTheme, watchTheme } from "./theme.js";
@@ -43,7 +43,7 @@ let theme = null;
 const themeButton = document.getElementById("theme");
 watchTheme((mode) => {
   theme = mode;
-  themeButton.replaceChildren(icon(mode === "dark" ? "sun" : "moon"), mode === "dark" ? "Light" : "Dark");
+  themeButton.replaceChildren(icon(mode === "dark" ? "sun" : "moon"), word(mode === "dark" ? "Light" : "Dark"));
   themeButton.setAttribute("aria-label", mode === "dark" ? "Use light colours" : "Use dark colours");
 });
 themeButton.addEventListener("click", () => useTheme(theme === "dark" ? "light" : "dark", "button"));
@@ -54,7 +54,12 @@ api.profile().then(
 
 const applicationsLink = document.getElementById("applications-link");
 function countApplications() {
-  applicationsLink.replaceChildren(icon("board"), `Tracker (${marks.onBoard()})`);
+  const count = marks.onBoard();
+  applicationsLink.replaceChildren(
+    icon("board"),
+    word(`Tracker (${count})`),
+    ...(count ? [h("span", { class: "count-badge", "aria-hidden": "true" }, String(count))] : []),
+  );
 }
 function marked() {
   countApplications();

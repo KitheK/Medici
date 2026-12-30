@@ -2991,7 +2991,7 @@
         "The search, the cards and the open role follow the room they have, not fixed widths; no label runs into another",
         "web/DESIGN.md describes the layout as it is"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Owner, 2026-12-29, after seeing the job board: keep the blue, rework the phone view, icons in place of words for its toggles."
     },

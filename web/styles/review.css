@@ -197,12 +197,6 @@
     margin: calc(-1 * clamp(1.1rem, 2.5vw, 2rem)) calc(-1 * clamp(1rem, 3vw, 2.5rem)) 0;
   }
 }
-@media (max-width: 56rem) {
-  .head-slot .listing-head {
-    margin-inline: calc(-1 * clamp(1rem, 3vw, 2.5rem));
-    border-top: 1px solid var(--line);
-  }
-}
 .head-slot .listing-head {
   display: flex;
   flex-wrap: wrap;
@@ -262,19 +256,6 @@
     display: none;
   }
 }
-@media (max-width: 56rem) {
-  .stage-jump,
-  .stage-seg {
-    min-height: 40px;
-  }
-  .stage-bar {
-    position: static;
-  }
-  .lane-people {
-    position: static;
-  }
-}
-
 /* What fits this role: one row for each part of the profile, its points folded away */
 
 .fit,

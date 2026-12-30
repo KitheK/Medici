@@ -1,0 +1,288 @@
+/* One column: a phone, or a narrow window. Loaded last, so it has the last word.
+
+   The places are always in reach at the bottom, an open role has the screen to itself, and what is
+   pressed often shows only its icon. The words stay in the page (.word) for screen readers. */
+
+@media (max-width: 56rem) {
+  :root {
+    --bar: 60px;
+    --edge: env(safe-area-inset-bottom, 0px);
+    scroll-padding-bottom: calc(var(--bar) + var(--edge) + 12px);
+  }
+  .nav-rail .word,
+  .feed-tabs .word,
+  .toolbar-button .word,
+  .role-tab .word,
+  .bookmark-btn .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The head of the page, and the bar at its foot */
+
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    padding-bottom: calc(var(--bar) + var(--edge));
+  }
+  .nav-rail {
+    position: static;
+    height: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem clamp(0.75rem, 4vw, 1.25rem);
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand {
+    min-height: 44px;
+  }
+  .nav-rail nav {
+    position: fixed;
+    z-index: 5;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    height: calc(var(--bar) + var(--edge));
+    padding: 6px clamp(6px, 3vw, 20px) calc(6px + var(--edge));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .nav-rail nav a {
+    position: relative;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0;
+    font-size: 21px;
+  }
+  .nav-rail nav .count-badge {
+    display: block;
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 7px);
+    min-width: 17px;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: var(--ink);
+    color: var(--on-ink);
+    font-size: 11px;
+    line-height: 17px;
+    text-align: center;
+  }
+  .nav-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+  }
+  .nav-foot > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 18px;
+  }
+  .local-chip {
+    order: -1;
+    border: 0;
+    background: none;
+  }
+
+  /* The list */
+
+  main {
+    padding: 0.75rem clamp(0.6rem, 3vw, 1.25rem) 1.5rem;
+  }
+  .job-board {
+    grid-template-rows: none;
+    gap: 0.75rem;
+    min-height: 0;
+  }
+  .board-toolbar {
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  /* Two rows: the search with refresh, then the tabs with the filters. */
+  .board-toolbar .field.search,
+  .board-toolbar .feed-tabs {
+    flex: 1 1 calc(100% - 46px - 8px);
+  }
+  .board-toolbar .field.search input {
+    min-height: 46px;
+    font-size: 16px; /* Smaller, and an iPhone zooms in on it. */
+  }
+  .board-toolbar .feed-tabs {
+    order: 2;
+    margin: 0;
+    padding: 3px;
+    gap: 3px;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    background: var(--sunken);
+  }
+  .feed-tabs .pill {
+    flex: 1;
+    min-height: 44px;
+    padding-inline: 0.5rem;
+    border-color: transparent;
+    background: none;
+    font-size: 15px;
+  }
+  .feed-tabs .pill[aria-pressed="true"] {
+    background: var(--surface);
+    border-color: var(--control);
+    color: var(--accent);
+    box-shadow: none;
+  }
+  .toolbar-button {
+    width: 46px;
+    min-height: 46px;
+    padding: 0;
+    font-size: 17px;
+  }
+  .toolbar-button.filters-button {
+    order: 3;
+  }
+  .board-more,
+  .board-toolbar .filter-active {
+    order: 5;
+  }
+  .filter-pills {
+    order: 4;
+    flex: 1 1 100%;
+  }
+  .board-toolbar:not(.filters-open) .filter-pills {
+    display: none;
+  }
+  .filter-pills .field {
+    flex: 1 1 9rem;
+  }
+  .filter-pills select {
+    width: 100%;
+    max-width: none;
+  }
+  input:not([type="checkbox"]),
+  select,
+  .filter-pills select,
+  .app-card select {
+    min-height: 44px;
+  }
+  .rail,
+  .job-feed {
+    position: static;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  button,
+  .button,
+  .small,
+  .rail button {
+    min-height: 44px;
+  }
+  .job-open {
+    display: flex;
+    align-items: center;
+  }
+  .bookmark-btn,
+  .job .bookmark-btn {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 16px;
+  }
+
+  /* The list or the open role, never both */
+
+  .board-split {
+    grid-template-columns: minmax(0, 1fr);
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+  }
+  .board-split:not(.shows-detail) .job-detail,
+  .board-split.shows-detail .job-feed,
+  .job-board:has(.shows-detail) .board-toolbar {
+    display: none;
+  }
+  .job-detail {
+    padding: 0;
+    background: none;
+  }
+  .job-detail .head-slot {
+    margin: 0;
+  }
+  .job-detail .head-slot .listing-head {
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--card-radius);
+  }
+  .listing-title {
+    gap: 0.75rem;
+  }
+  .job-detail .listing-head h1 {
+    font-size: clamp(1.25rem, 5.6vw, 1.6rem);
+  }
+  .listing-title .company-logo {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .board-back a {
+    min-height: 44px;
+  }
+  /* Always in reach: the parts of a role are long. */
+  .role-tabs {
+    position: sticky;
+    z-index: 4;
+    top: 6px;
+    box-shadow: var(--shadow);
+  }
+  .lane,
+  .drafts {
+    scroll-margin-top: 72px; /* The tabs are over the first 60. */
+  }
+  .role-tab {
+    min-height: 46px;
+    font-size: 19px;
+  }
+  .role-tab[aria-selected="true"] {
+    color: var(--accent);
+  }
+  .stage-jump,
+  .stage-seg {
+    min-height: 44px;
+  }
+  .stage-segments {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  }
+  .stage-picker {
+    width: 100%;
+    min-width: 0;
+  }
+  .tally {
+    gap: 0.9rem;
+  }
+}
+
+@media (max-width: 22rem) {
+  .nav-rail .wordmark {
+    font-size: 1.25rem;
+  }
+}

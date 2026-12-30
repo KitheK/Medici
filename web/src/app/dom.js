@@ -37,6 +37,9 @@ export const siteOf = (address) =>
 let lastId = 0;
 
 /** A labelled input. Returns its row, the input, and a way to show what is wrong with it. */
+/** The word beside an icon. A phone shows the icon alone, and a screen reader still reads this. */
+export const word = (text) => h("span", { class: "word" }, text);
+
 export function field({ label, type = "text", rows = 0, options, hint, value, ...props }) {
   lastId += 1;
   const id = `field-${lastId}`;

@@ -1,7 +1,7 @@
 // One listing: its contacts, then the drafts.
 
 import { daysLeft, postedOrAdded } from "../app/dates.js";
-import { failed, h, link, loading, wait } from "../app/dom.js";
+import { failed, h, link, loading, wait, word } from "../app/dom.js";
 import { createMarks, STAGES } from "../app/marks.js";
 import { companyMonogram } from "../app/monogram.js";
 import { icon } from "../app/icons.js";
@@ -48,7 +48,7 @@ function saveToggle(listing, marks, onMark, savers, where) {
   const draw = () => {
     const on = marks.has("saved", listing.id);
     control.classList.toggle("is-on", on);
-    control.replaceChildren(icon("saved", { filled: on }), on ? "Saved" : "Save");
+    control.replaceChildren(icon("saved", { filled: on }), word(on ? "Saved" : "Save"));
     control.setAttribute("aria-pressed", on ? "true" : "false");
     control.setAttribute("aria-label", on ? `Saved — ${listing.title}` : `Save ${listing.title}`);
   };
@@ -288,7 +288,7 @@ function roleTabs(parts, id, phone) {
         onclick: () => open(index),
       },
       icon(iconName),
-      name,
+      word(name),
     );
   });
   const el = h("div", { class: "role-tabs", role: "tablist", "aria-label": "This role" }, tabs);
@@ -314,6 +314,9 @@ function roleTabs(parts, id, phone) {
   function open(index) {
     chosen = index;
     draw();
+    // The tabs stay in reach while a part scrolls. The next part starts at its top all the same.
+    const panel = parts[index][2];
+    if (phone?.matches && panel.getBoundingClientRect?.().top < 0) panel.scrollIntoView({ block: "start" });
   }
 
   el.addEventListener("keydown", (event) => {

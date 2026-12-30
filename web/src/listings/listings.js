@@ -1,7 +1,7 @@
 // Every live listing, with search, filters and "Refresh now".
 
 import { dayAndTime, daysLeft } from "../app/dates.js";
-import { failed, field, h, loading, plural, wait } from "../app/dom.js";
+import { failed, field, h, loading, plural, wait, word } from "../app/dom.js";
 import { companyMonogram } from "../app/monogram.js";
 import { createMarks, STAGES } from "../app/marks.js";
 import { icon } from "../app/icons.js";
@@ -27,7 +27,7 @@ const FAILED_NAMES = { ...SOURCES, boards: "job boards", refresh: "all sources" 
 
 function iconLabel(row, iconName, text, { check = false } = {}) {
   const label = row.childNodes[check ? 1 : 0];
-  if (label?.tagName === "LABEL") label.replaceChildren(icon(iconName), text);
+  if (label?.tagName === "LABEL") label.replaceChildren(icon(iconName), word(text));
 }
 
 const byNewest = (a, b) =>
@@ -170,7 +170,7 @@ function listingRow(listing, now, { marks, onMark, onPick, fits = new Map() }) {
     save.classList.toggle("is-on", saved);
     save.setAttribute("aria-pressed", saved ? "true" : "false");
     save.setAttribute("aria-label", saved ? `Saved — ${title}` : `Save ${title}`);
-    save.replaceChildren(icon("saved", { filled: saved }), saved ? "Saved" : "Save");
+    save.replaceChildren(icon("saved", { filled: saved }), word(saved ? "Saved" : "Save"));
     contactTag.hidden = !contacts;
     contactTag.replaceChildren(...(contacts ? [plural(contacts, "contact")] : []));
     stageTag.hidden = !stage;
@@ -210,10 +210,10 @@ export function mountListings(
   const lastRun = h("p", { class: "muted" });
   const since = h("p", { class: "since", hidden: true });
   const news = h("div", { role: "status" });
-  const refreshLabel = h("span", {}, "Refresh now");
+  const refreshLabel = word("Refresh now");
   const refreshButton = h(
     "button",
-    { type: "button", class: "quiet", onclick: refreshNow },
+    { type: "button", class: "quiet toolbar-button", onclick: refreshNow },
     icon("refresh"),
     refreshLabel,
   );
@@ -289,7 +289,7 @@ export function mountListings(
   function only(saved) {
     filters.saved = saved;
     filters.matches = false;
-    if (saved) filters.preferences = null;
+    if (saved || feedOnly) filters.preferences = null;
     drawFromTop();
   }
 
@@ -442,9 +442,12 @@ export function mountListings(
     const found = matching();
     const drawn = found.slice(0, limit);
     const matchingCount = filterListings(listings, { preferences: filters.preferences }, now()).length;
-    allButton.replaceChildren(icon("roles"), `All jobs (${listings.length})`);
-    savedButton.replaceChildren(icon("saved", { filled: filters.saved }), `Saved (${marks.count("saved")})`);
-    matchesButton.replaceChildren(icon("match"), `Matches (${matchingCount})`);
+    const tab = (button, shape, name, number) =>
+      button.replaceChildren(shape, word(number === null ? name : `${name} (${number})`));
+    tab(allButton, icon("roles"), "All jobs", listings.length);
+    tab(savedButton, icon("saved", { filled: filters.saved }), "Saved", marks.count("saved"));
+    // Until it is pressed the preferences are not read, so there is nothing to count.
+    tab(matchesButton, icon("match"), "Matches", filters.matches ? matchingCount : null);
     allButton.setAttribute("aria-pressed", !filters.saved && !filters.matches ? "true" : "false");
     savedButton.setAttribute("aria-pressed", filters.saved ? "true" : "false");
     matchesButton.setAttribute("aria-pressed", filters.matches ? "true" : "false");
@@ -502,7 +505,7 @@ export function mountListings(
       label: "Search",
       type: "search",
       value: filters.query,
-      placeholder: feedOnly ? "Search title, company, or location…" : "Title, company or city",
+      placeholder: "Title, company or city",
       oninput: () => set("query", search.input.value),
     });
     search.row.setAttribute("class", "field search");
@@ -565,19 +568,35 @@ export function mountListings(
     clearAllFilters = clear;
     const narrowed = filtersAreNarrowed(filters);
     const filterPills = h("div", { class: "filter-pills" }, place.row, order.row);
+    if (feedOnly) {
+      const more = h("div", { class: "board-more", id: "board-more" }, source.row, within.row, found.row);
+      const filtersButton = h(
+        "button",
+        { type: "button", class: "quiet toolbar-button filters-button", "aria-controls": "board-more" },
+        icon("filters"),
+        word("Filters"),
+      );
+      const open = (on) => {
+        more.hidden = !on;
+        filtersButton.setAttribute("aria-expanded", on ? "true" : "false");
+        filtersButton.parentNode?.classList.toggle("filters-open", on);
+      };
+      filtersButton.addEventListener("click", () => open(more.hidden));
+      return { searchRow: search.row, filterPills, filtersButton, more, open: () => open(narrowed) };
+    }
     const panel = h(
       "div",
       { class: "filters", role: "search" },
-      feedOnly ? null : search.row,
+      search.row,
       filterPills,
       h(
         "details",
         { class: "more", open: narrowed || null },
         h("summary", { class: "filters-summary" }, icon("chevronDown"), icon("filters"), "More filters"),
-        h("div", { class: "more-body" }, source.row, within.row, found.row, feedOnly ? null : mineButton),
+        h("div", { class: "more-body" }, source.row, within.row, found.row, mineButton),
       ),
     );
-    return { panel, searchRow: search.row, filterPills };
+    return { panel };
   }
 
   function drawEmptyState() {
@@ -638,16 +657,11 @@ export function mountListings(
       : 0;
     since.hidden = fresh === 0;
     since.textContent = `${plural(fresh, "role")} added since your last visit`;
-    const { panel, searchRow, filterPills } = controls();
+    const { panel, open: openFilters, ...toolbar } = controls();
     if (feedOnly) {
       body.replaceChildren(mineNews, count, list, moreButton, nothing);
-      paintToolbar?.({
-        searchRow,
-        feedTabs: h("div", { class: "toolbar-views" }, views, mineButton),
-        filtersRow: h("div", { class: "filter-pills" }, filterPills, panel),
-        activeFilters,
-        refreshButton,
-      });
+      paintToolbar?.({ ...toolbar, views, activeFilters, refreshButton });
+      openFilters();
     } else {
       body.replaceChildren(
         h("div", { class: "views" }, views, mineButton),
