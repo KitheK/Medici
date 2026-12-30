@@ -53,6 +53,8 @@ SECURITY_HEADERS = {
 }
 # 30 days, in this browser only: a logo's address never gets another image.
 IMAGE_CACHE = "private, max-age=2592000, immutable"
+# A logo may be an SVG from another site: opened by itself, nothing in it may run or load.
+IMAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 PAGE_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -162,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
             self._write_bytes(answer.status, "application/pdf", answer.pdf)
             return
         if answer.image is not None:
-            self._write_bytes(answer.status, *answer.image, cache=IMAGE_CACHE)
+            self._write_bytes(answer.status, *answer.image, cache=IMAGE_CACHE, policy=IMAGE_CSP)
             return
         body = json.dumps(answer.data, ensure_ascii=False).encode()
         self._write_bytes(answer.status, "application/json; charset=utf-8", body)
@@ -173,13 +175,25 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(404, "not_found", "There is nothing at this address.")
         self._write_bytes(200, PAGE_TYPES[target.suffix], target.read_bytes())
 
-    def _write_bytes(self, status: int, kind: str, body: bytes, *, cache: str = "no-store") -> None:
+    def _write_bytes(
+        self,
+        status: int,
+        kind: str,
+        body: bytes,
+        *,
+        cache: str = "no-store",
+        policy: str = CSP,
+    ) -> None:
         if self._unread_body:
             self.close_connection = True  # what is left must not be read as the next request
         self.send_response_only(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        for name, value in {**SECURITY_HEADERS, "Cache-Control": cache}.items():
+        for name, value in {
+            **SECURITY_HEADERS,
+            "Cache-Control": cache,
+            "Content-Security-Policy": policy,
+        }.items():
             self.send_header(name, value)
         if self.close_connection:
             self.send_header("Connection", "close")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from medici.logos.domains import KNOWN, Site, same_company, site_of, sites_for
+from medici.logos.domains import KNOWN, Site, names, same_company, site_of, sites_for
 
 
 @pytest.mark.parametrize(
@@ -76,15 +76,15 @@ def test_a_link_to_any_other_site_must_be_checked():
 
 
 def test_with_only_a_hiring_site_two_addresses_are_guessed_and_must_be_checked():
-    assert sites_for("Oakmoss Labs Inc.", "https://jobs.lever.co/oakmoss/1", None) == [
-        Site("oakmosslabs.com", trusted=False),
-        Site("oakmosslabs.ca", trusted=False),
+    assert sites_for("Oakmoss Labs Inc.", "https://x.wd3.myworkdayjobs.com/oakmoss/1", None) == [
+        Site("oakmosslabs.com", trusted=False, guessed=True),
+        Site("oakmosslabs.ca", trusted=False, guessed=True),
     ]
 
 
 @pytest.mark.parametrize("company", ["", "&", "X", "木の会社", "a" * 80])
 def test_a_name_that_makes_no_address_is_not_guessed(company):
-    assert sites_for(company, "https://jobs.lever.co/x/1", None) == []
+    assert sites_for(company, "https://x.wd3.myworkdayjobs.com/1", None) == []
 
 
 def test_a_site_named_after_only_a_part_of_the_name_is_checked_first():
@@ -151,3 +151,75 @@ def test_canada_is_kept_where_the_rest_would_be_another_name(word):
 def test_a_guess_never_leads_to_a_site_medici_does_not_read(company):
     assert not [s for s in sites_for(company, None, None) if site_of(s.domain) != s.domain]
     assert "linkedin.com" not in [s.domain for s in sites_for(company, None, None)]
+
+
+def text_sites(company: str, text: str) -> list[Site]:
+    guesses = {site.domain for site in sites_for(company, None, None)}
+    return [s for s in sites_for(company, None, None, text) if s.domain not in guesses]
+
+
+@pytest.mark.parametrize(
+    ("company", "text"),
+    [
+        ("Oakmoss", "Write to careers@oakmoss.dev."),
+        ("Oakmoss", "See https://www.oakmoss.dev/privacy for more"),
+        ("Oakmoss Labs", "Email people@oakmosslabs.ai"),
+        ("Oakmoss AI", "We are at https://oakmoss.ai"),
+    ],
+)
+def test_an_address_in_the_description_that_carries_the_name_is_trusted(company, text):
+    (site,) = text_sites(company, text)
+    assert site.trusted and site.domain.startswith("oakmoss")
+
+
+def test_other_addresses_in_the_description_are_checked_first():
+    """A real posting for one company named the site of another."""
+    text = "Checked by https://otherfirm.example. Benefits: x@helper.example, y@helper.example"
+    assert text_sites("Oakmoss", text) == [
+        Site("helper.example", trusted=False),
+        Site("otherfirm.example", trusted=False),
+    ]
+
+
+def test_social_hiring_and_broken_addresses_in_a_description_are_left():
+    text = (
+        "https://www.linkedin.com/x https://x.com/a https://jobs.lever.co/a a@gmail.com"
+        " https://notion.site/z We ship rockets.com.This is fun. www.youtube.com/oakmoss"
+        " https://forms.google.com/1 https://127.0.0.1/"
+    )
+    assert text_sites("Oakmoss", text) == []
+
+
+def test_only_a_few_addresses_of_a_description_are_tried():
+    assert len(text_sites("Oakmoss", " ".join(f"a@site{n}.example" for n in range(50)))) == 3
+
+
+def test_the_board_comes_before_the_guesses():
+    found = sites_for("Oakmoss", "https://jobs.lever.co/oakmoss/1", None, "x@helper.example")
+    assert [site.domain for site in found] == [
+        "https://jobs.lever.co/oakmoss",
+        "helper.example",
+        "oakmoss.com",
+        "oakmoss.ca",
+    ]
+    assert found[0].board and [site.guessed for site in found] == [False, False, True, True]
+
+
+@pytest.mark.parametrize("name", ["BMO", "RBC", "TD Bank", "TD", "University of Waterloo", "EY"])
+def test_the_short_list_knows_common_short_names(name):
+    assert sites_for(name, None, None)[0].trusted
+
+
+@pytest.mark.parametrize(
+    ("company", "domain", "said", "same"),
+    [
+        ("Royal Oak Books", "rob.example", "ROB", True),
+        ("Royal Oak Books of Canada", "rob.example", "R.O.B.", True),
+        ("Royal Oak Books", "other.example", "ROB", False),  # the address is not the initials
+        ("Royal Oak", "ro.example", "RO", False),  # two letters are too few
+        ("Oakmoss", "helper.example", "Oakmoss Inc.", True),
+    ],
+)
+def test_initials_count_only_when_the_address_is_those_initials(company, domain, said, same):
+    assert names(company, Site(domain, False), said) is same
+    assert not names("Royal Oak Books", Site("rob.example", False, guessed=True), "ROB")

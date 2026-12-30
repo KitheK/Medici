@@ -34,8 +34,9 @@ accounts. `owner_id` keeps saved contacts apart in code, but nothing signs anyon
 - **Keys.** One file for each in the account's settings folder, encrypted with DPAPI on Windows and
   readable only by its owner elsewhere (`src/medici/settings/keystore.py`). No answer ever holds a key
   (`tests/api/test_keys.py`).
-- **Company logos.** Image files in the account's own folder, named by hash
-  (`src/medici/logos/folder.py`). They say which companies have open roles, and nothing about a person.
+- **Company logos.** Image files, and a note of each company's web address, in the account's own folder, named by
+  hash (`src/medici/logos/folder.py`). An SVG that could do more than be seen is refused, and logos are served under a
+  policy that lets nothing in them run or load (`IMAGE_CSP` in `src/medici/api/app.py`). They say which companies have open roles, and nothing about a person.
 - **The download** (E15-8) is a plain file wherever the browser puts it. It holds the user's facts and
   the details of saved people, never a key. The page tells the user to keep it private.
 - **A pasted resume** (E15-9) is kept nowhere. It leaves the computer only after its contact details are

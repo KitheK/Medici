@@ -1,4 +1,4 @@
-"""Hand out the logos kept here at once, and fetch missing ones one by one in the background.
+"""Hand out the logos kept here at once, and fetch missing ones in the background.
 
 The page asks for a logo for each role it shows, so a question must never wait for a company's
 site. It answers "looking" and puts the company in a short queue; the page asks again a little
@@ -22,6 +22,7 @@ from medici.logos.source import Gone, Later, NoLogo, Sites
 
 WORKER_NAME = "medici-logos"  # the thread
 MAX_WAITING = 100
+WORKERS = 6  # sites read at the same time, each by one of them
 HOUR = 3600.0
 NONE_FOR = 7 * 24 * HOUR
 
@@ -32,7 +33,8 @@ class Role:
 
     company: str
     link: str
-    domain: str | None  # the web address the user gave, if any
+    domain: str | None  # the web address found in a pasted posting, if any
+    text: str | None = None  # its description
 
 
 class Logos:
@@ -122,6 +124,11 @@ class Logos:
             self.tidy()
         except OSError:
             pass  # a file is in use: it is tried again when Medici next starts
+        for _ in range(WORKERS - 1):
+            threading.Thread(target=self._work, name=WORKER_NAME, daemon=True).start()
+        self._work()
+
+    def _work(self) -> None:
         while True:
             self.step()
 
@@ -201,4 +208,4 @@ def _texts(value: Any) -> list[str]:
 
 
 def _sites(role: Role) -> list[Site]:
-    return sites_for(clean_name(role.company), role.link, role.domain)
+    return sites_for(clean_name(role.company), role.link, role.domain, role.text)

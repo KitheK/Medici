@@ -9,20 +9,23 @@ Find a company's logo on its own site and hand it to the web app. How and why: `
 ## Produce
 
 - `domains.py`: which web address may stand for a company. Asks nobody.
-- `source.py`: reads the home page and an icon. `images.py`: what counts as an image.
+- `board.py`: the site that a company's own page at a hiring service links to. Asks nobody.
+- `source.py`: reads the board, the home page and an icon. `images.py`: what counts as an image.
 - `folder.py`: the files: one image for each address, one note for each company.
-- `worker.py`: hands out what is kept at once, and fetches missing ones in one background thread.
+- `worker.py`: hands out what is kept at once, and fetches missing ones in a few background threads.
 
 ## Rules for this area
 
-- Ask the company's own site only: no logo service, no search engine, no other host that a page names.
+- Ask only the company's board, its own site, and the image server that its verified home page names for the icon: no logo
+  service, no search engine.
 - A wrong logo is worse than letters. A guessed address, or one not named after the company, counts only when its home
   page names the same company (`same_company`). Never loosen that to get more logos.
 - Add a company to `KNOWN` only when its address is certain and cannot be guessed.
 - Add a hiring site to `HIRING_SITES` when one shows up. A missing one is still caught by the check above.
 - The shared fetch rules hold: robots.txt, public addresses, at most 1 request a second for each host. A redirect is
   followed within the site only.
-- Serve only PNG, JPEG, WebP or ICO under a size limit, judged by content. Refuse SVG: it can hold scripts.
+- Serve only PNG, JPEG, WebP, ICO or a plain SVG under a size limit, judged by content. Refuse an SVG that could do more than
+  be seen (`images.py`); never repair one. `api/app.py` serves logos under a policy that lets nothing run or load.
 - Any failure means "no logo". It never raises to the page and never delays the list.
 - `/api/logo?domain=` never has anything fetched.
 - Keep files on this computer, outside the repository and the database, until the user deletes everything. Never log a

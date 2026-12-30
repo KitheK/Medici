@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -39,23 +40,86 @@ _BEFORE_CANADA = frozenset("air elections health of parks statistics transport".
 # A site often adds one of these to its name, or leaves it out. They stay in a guessed address.
 _COMMON = frozenset("group holdings technologies technology".split())
 _GUESSES = ("com", "ca")
+_SMALL = frozenset("and for of the".split())  # left out of initials
 # Large employers whose address cannot be made from their name. A name must match in full.
 KNOWN = {
+    "Advanced Micro Devices": "amd.com",
+    "Amazon Web Services": "amazon.com",
     "Analog Devices": "analog.com",
     "Bank of Montreal": "bmo.com",
+    "Bank of Nova Scotia": "scotiabank.com",
+    "Bell Canada": "bell.ca",
+    "BMO": "bmo.com",
+    "BMO Financial Group": "bmo.com",
+    "Canadian Broadcasting Corporation": "cbc.ca",
+    "Canadian Imperial Bank of Commerce": "cibc.com",
     "Canadian National Railway": "cn.ca",
+    "CN": "cn.ca",
+    "CN Rail": "cn.ca",
+    "Electronic Arts": "ea.com",
+    "Ernst & Young": "ey.com",
+    "EY": "ey.com",
+    "General Motors": "gm.com",
+    "Hewlett Packard Enterprise": "hpe.com",
+    "Hospital for Sick Children": "sickkids.ca",
+    "HP": "hp.com",
     "iA Financial Group": "ia.ca",
+    "Johnson & Johnson": "jnj.com",
     "Kepler Communications": "kepler.space",
+    "Magna International": "magna.com",
     "MaRS Discovery District": "marsdd.com",
     "McGill University": "mcgill.ca",
+    "McMaster University": "mcmaster.ca",
+    "National Bank of Canada": "nbc.ca",
+    "Ontario Power Generation": "opg.com",
+    "Ontario Teachers' Pension Plan": "otpp.com",
+    "PricewaterhouseCoopers": "pwc.com",
+    "Procter & Gamble": "pg.com",
+    "Queen's University": "queensu.ca",
+    "RBC": "rbc.com",
+    "Rogers Communications": "rogers.com",
     "Royal Bank of Canada": "rbc.com",
+    "Simon Fraser University": "sfu.ca",
+    "Sun Life Financial": "sunlife.com",
+    "TD": "td.com",
+    "TD Bank": "td.com",
+    "Texas Instruments": "ti.com",
+    "Toronto-Dominion Bank": "td.com",
+    "University Health Network": "uhn.ca",
+    "University of Alberta": "ualberta.ca",
+    "University of British Columbia": "ubc.ca",
+    "University of Calgary": "ucalgary.ca",
+    "University of Toronto": "utoronto.ca",
+    "University of Waterloo": "uwaterloo.ca",
+    "Western University": "uwo.ca",
+    "York University": "yorku.ca",
 }
+# Sites that postings name for other reasons. They are no company's own unless it has that name.
+NOT_OWN = frozenset(
+    "apple.com bit.ly calendly.com canada.ca discord.com discord.gg dropbox.com facebook.com"
+    " forms.gle github.com gitlab.com glassdoor.ca glassdoor.com gmail.com goo.gl google.com"
+    " greenhouse.com hotmail.com instagram.com linktr.ee loom.com medium.com microsoft.com"
+    " notion.site notion.so outlook.com substack.com threads.net tiktok.com twitter.com"
+    " typeform.com vimeo.com wikipedia.org x.com yahoo.com youtu.be youtube.com zoom.us".split()
+)
+_MOST_IN_TEXT = 3
+_IN_TEXT = re.compile(
+    r"(?:https?://(?:www\.)?|\bwww\.|(?<=[\w.+-])@)((?:[a-z0-9-]+\.)+[a-z]{2,10})\b", re.I
+)
+# Else "It is built with rockets.com.This is" would name a site.
+_ENDINGS_IN_TEXT = frozenset(
+    "ai app biz cloud co com dev digital edu energy example finance fm games gov group health info"
+    " io jobs net online org pro software solutions space studio systems team tech technology vc"
+    " world xyz".split()
+)
 
 
 @dataclass(frozen=True, slots=True)
 class Site:
-    domain: str
+    domain: str  # or, for a board, the address of its page
     trusted: bool  # False: its home page must name the company first
+    guessed: bool = False  # made from the name alone
+    board: bool = False  # the company's page at a hiring service, which may link to its site
 
 
 def site_of(address: object) -> str | None:
@@ -96,29 +160,69 @@ def same_company(asked: object, found: object) -> bool:
     return bool(names[0]) and names[0] == names[1]
 
 
-def _named_after(domain: str, company: str) -> bool:
-    """Whether the domain's own word is the company's whole name."""
-    return same_company(company, " ".join(domain.split(".")[0].split("-"))) or (
-        domain.split(".")[0].replace("-", "") == "".join(_words(company))
-    )
+def names(company: str, site: Site, said: str) -> bool:
+    """Whether what a home page calls itself is this company. Its initials count when the address
+    is those initials too, and did not come from a guess."""
+    if same_company(company, said):
+        return True
+    short = "".join(_words(said))
+    return not site.guessed and short == site.domain.split(".")[0] and short in _initials(company)
 
 
-def sites_for(company: str, link: str | None, given: str | None) -> list[Site]:
-    """The addresses to try, best first: a well-known one, the posting's, its link's, guesses."""
+def _initials(company: str) -> set[str]:
     words = _words(company)
+    if words[-2:] == ["of", "canada"]:
+        words = words[:-2]
+    found = {"".join(w[0] for w in words), "".join(w[0] for w in words if w not in _SMALL)}
+    return {letters for letters in found if len(letters) >= 3}
+
+
+def _named_after(domain: str, company: str) -> bool:
+    """Whether the domain is the company's whole name, as in "oakmoss.dev" or "oakmoss.ai" for
+    "Oakmoss AI"."""
+    label, _dot, ending = domain.partition(".")
+    label, name = label.replace("-", ""), "".join(_words(company))
+    return bool(name) and (name in {label, label + ending} or same_company(company, label))
+
+
+def _in_text(text: str, company: str) -> list[Site]:
+    """The sites a description names, the most named first."""
+    found: Counter[str] = Counter()
+    for address in _IN_TEXT.findall(text):
+        domain = site_of(address)
+        if domain is None or (domain in NOT_OWN and not _named_after(domain, company)):
+            continue
+        ending = domain.rsplit(".", 1)[-1]
+        if ending in _ENDINGS_IN_TEXT or ending in {"ca", "uk", "us", "eu", "fr", "de"}:
+            found[domain] += 1
+    sites = [Site(domain, _named_after(domain, company)) for domain, _n in found.most_common()]
+    return sorted(sites, key=lambda site: not site.trusted)[:_MOST_IN_TEXT]
+
+
+def sites_for(
+    company: str, link: str | None, given: str | None, text: str | None = None
+) -> list[Site]:
+    """The addresses to try, best first: a well-known one, the posting's, its link's, the one on
+    its board, those in its description, guesses."""
+    from medici.logos.board import board_page
+
     found: dict[str, Site] = {}
-    known = next((KNOWN[name] for name in KNOWN if same_company(company, name)), None)
-    if known:
-        found.setdefault(known, Site(known, trusted=True))
-    own = site_of(given)
-    if own:
-        found.setdefault(own, Site(own, trusted=_named_after(own, company)))
-    linked = site_of(link)
-    if linked and words:
-        found.setdefault(linked, Site(linked, trusted=_named_after(linked, company)))
-    name = "".join(words)
+
+    def add(domain: str | None, trusted: bool | None = None, **kind: bool) -> None:
+        if domain:
+            sure = _named_after(domain, company) if trusted is None else trusted
+            found.setdefault(domain, Site(domain, sure, **kind))
+
+    add(next((KNOWN[name] for name in KNOWN if same_company(company, name)), None), True)
+    add(site_of(given))
+    if _words(company):
+        add(site_of(link))
+        add(board_page(link), True, board=True)
+        for site in _in_text(text or "", company):
+            found.setdefault(site.domain, site)
+    name = "".join(_words(company))
     if re.search(r"\w", company) and re.fullmatch(r"[a-z0-9]{2,40}", name):
         for guess in (f"{name}.{ending}" for ending in _GUESSES):
             if site_of(guess) == guess:  # a company may be a hiring site, or LinkedIn
-                found.setdefault(guess, Site(guess, trusted=False))
+                add(guess, False, guessed=True)
     return list(found.values())
