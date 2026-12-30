@@ -688,6 +688,7 @@ def test_a_long_page_is_read_only_at_its_start():
     [
         (png(180), (180, 180)),
         (jpeg(300, 200), (300, 200)),
+        (jpeg(300, 200).replace(b"\xff\xc2", b"\xff\xff\xff\xc2"), (300, 200)),  # filled up
         (webp(300, 200), (300, 200)),
         (webp(300, 200, b"VP8L"), (300, 200)),
         (webp(300, 200, b"VP8 "), (300, 200)),

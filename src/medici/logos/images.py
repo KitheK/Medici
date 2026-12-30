@@ -65,6 +65,9 @@ def _png(data: bytes) -> tuple[int, int] | None:
 def _jpeg(data: bytes) -> tuple[int, int] | None:
     at = 2
     while at + 9 <= len(data) and data[at] == 0xFF:
+        if data[at + 1] == 0xFF:  # a marker may be filled up
+            at += 1
+            continue
         kind, length = data[at + 1], int.from_bytes(data[at + 2 : at + 4])
         if 0xC0 <= kind <= 0xCF and kind not in {0xC4, 0xC8, 0xCC}:  # the frame, of any kind
             height, width = struct.unpack(">HH", data[at + 5 : at + 9])

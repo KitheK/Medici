@@ -46,6 +46,8 @@ letters stay, on a colour made from the company's name.
    judged by content. An SVG with scripts, animation, links or outside parts is refused, not repaired, and each logo is served
    so that nothing in it can run or load. `og:image` is not used: of the real pages looked at, none had a square one.
    The page never draws a picture larger than it is: a small one sits in the middle of a white badge.
+   Bank of Montreal's logo comes with Medici (`BUILT_IN` in `src/medici/logos/folder.py`), because bmo.com does not answer
+   programs. It was taken from the bank's own careers page.
 3. **How often.** Once. "None" is remembered for 7 days, and a site that could not be reached is tried again after an hour. A logo that
    an earlier version kept, and that has under 128 pixels, is looked up again once; it stays until a larger one is there.
    The usual rules hold: robots.txt, public addresses only, one request a second for each site. Up to 6 sites are read at the

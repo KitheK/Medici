@@ -205,6 +205,11 @@ def _in_text(text: str, company: str) -> list[Site]:
     return sorted(sites, key=lambda site: not site.trusted)[:_MOST_IN_TEXT]
 
 
+def well_known(company: str) -> str | None:
+    """The address on the short list, or None."""
+    return next((KNOWN[name] for name in KNOWN if same_company(company, name)), None)
+
+
 def sites_for(
     company: str, link: str | None, given: str | None, text: str | None = None
 ) -> list[Site]:
@@ -221,7 +226,7 @@ def sites_for(
 
     if _words(company):
         add(board_page(link), True, board=True)
-    add(next((KNOWN[name] for name in KNOWN if same_company(company, name)), None), True)
+    add(well_known(company), True)
     add(site_of(given))
     if _words(company):
         add(site_of(link))

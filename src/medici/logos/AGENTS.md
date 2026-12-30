@@ -12,7 +12,7 @@ Find a company's logo on its own site and hand it to the web app. How and why: `
 - `board.py`: the site that a company's own page at a hiring service links to. Asks nobody.
 - `source.py`: reads the board, the home page and an icon. `images.py`: what counts as an image.
   Sizes are read from the bytes, never from what a page says.
-- `folder.py`: the files: one image for each address, one note for each company.
+- `folder.py`: the few logos that come with Medici (`built_in/`, each from the company's own pages), and the files: one image for each address, one note for each company.
 - `worker.py`: hands out what is kept at once, and fetches missing ones in a few background threads.
 
 ## Rules for this area

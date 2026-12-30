@@ -16,9 +16,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from medici.logos.domains import Site, site_of, sites_for
-from medici.logos.folder import Folder, clean_name, logo_name, note_name
-from medici.logos.images import sharpness
+from medici.logos.board import board_page
+from medici.logos.domains import Site, site_of, sites_for, well_known
+from medici.logos.folder import Folder, built_in, clean_name, logo_name, note_name
+from medici.logos.images import image_type, sharpness
 from medici.logos.source import LARGE, Gone, Later, NoLogo, Sites
 
 WORKER_NAME = "medici-logos"  # the thread
@@ -70,6 +71,9 @@ class Logos:
         name = note_name(role.company)
         if not name:
             return None, False
+        known = well_known(clean_name(role.company))
+        if known and built_in(known) and not board_page(role.link):
+            return known, False
         note = self._note(name)
         domain = note.get("domain")
         kept = self.kept(domain) if domain else None
@@ -94,6 +98,9 @@ class Logos:
     def kept(self, domain: object) -> tuple[str, bytes] | None:
         """The logo of this domain and its type, if it is here. Asks nobody."""
         own = site_of(domain)
+        ready = built_in(own) if own else None
+        if ready:
+            return image_type(ready) or "", ready
         return self._folder.read(logo_name(own)) if own else None
 
     def clear(self) -> int:
@@ -176,13 +183,10 @@ class Logos:
             ):
                 note["at"] = before["at"]
                 note["tried"] += [d for d in _texts(before.get("tried")) if d not in note["tried"]]
-        # Sites are tried best first, so another one than before is believed, even with a small
-        # logo: the earlier could be a guess. On the same site only a larger one replaces it.
-        if (
-            old
-            and (image is None or note["domain"] == before["domain"])
-            and not _larger(image, old[1])
-        ):
+        # On the same site, or a guessed one, only a larger logo replaces the old. The site that the
+        # employer's own board names is believed in any case: the old one may be another company's.
+        other = image is not None and note["domain"] != before.get("domain")
+        if old and not (other and board_page(role.link)) and not _larger(image, old[1]):
             note["domain"], image = before["domain"], None  # the one that is here stays
             note["size"] = sharpness(old[1])
         elif image is not None:
