@@ -11,7 +11,7 @@ import pytest
 from medici.api.demo import demo_stages
 from medici.logos.folder import DIRECTORY_ENV, Folder, logo_name
 from medici.logos.source import Sites
-from medici.logos.worker import WORKER_NAME
+from medici.logos.worker import WORKER_NAME, WORKERS
 from tests.logos.test_logo_source import png
 
 pytestmark = pytest.mark.integration
@@ -103,6 +103,17 @@ def test_asking_for_a_domain_never_makes_medici_fetch_anything(app, asked, folde
     assert asked == [] and not folder.exists()
 
 
+@pytest.mark.privacy
+def test_nothing_in_a_drawing_can_run_or_load(app, folder):
+    drawing = b'<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h9v9z"/></svg>'
+    folder.write(logo_name("oakmoss.example"), drawing)
+    reply = app.get("/api/logo?domain=oakmoss.example")
+    assert (reply.headers["content-type"], reply.body) == ("image/svg+xml", drawing)
+    policy = reply.headers["content-security-policy"]
+    assert policy == "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    assert reply.headers["x-content-type-options"] == "nosniff"
+
+
 def test_a_role_that_is_gone_has_no_logo_and_nothing_is_asked(app, asked, folder):
     reply = app.get("/api/logos/999999")
     assert (reply.status, reply.json) == (200, NONE)  # a 404 would stand in the browser's console
@@ -135,7 +146,7 @@ def test_no_folder_to_keep_logos_in_means_no_logo(app, asked, monkeypatch):
     assert asked == []
 
 
-def test_each_part_of_the_app_has_one_worker(app, asked):
+def test_each_part_of_the_app_has_its_own_few_workers(app, asked):
     before = threading.enumerate()  # the threads, not their numbers: those are used again
     rows = app.get("/api/listings").json["listings"]
     for row in rows:
@@ -150,4 +161,5 @@ def test_each_part_of_the_app_has_one_worker(app, asked):
     deadline = time.monotonic() + 10
     while len(asked) < len(companies) and time.monotonic() < deadline:
         time.sleep(0.01)
-    assert (len(workers), sorted(asked)) == (1, sorted(companies))
+    assert 1 <= len(workers) <= WORKERS
+    assert sorted(asked) == sorted(companies)

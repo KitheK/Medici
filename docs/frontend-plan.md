@@ -27,15 +27,23 @@ as that role. Rows get shorter: logo, title, company, place, one line of tags, S
 company's own site, keeps the file on this computer for good and serves it to the page. While there is none, the
 letters stay, on a colour made from the company's name.
 
-1. **Which site.** A short list of large employers in the code (`KNOWN`, such as Bank of Montreal and
-   `bmo.com`); else the address found in a pasted job; else the posting's own, unless it is a known hiring site
-   such as Workday or Greenhouse; else the company's name with `.com`, then `.ca`. Most jobs from the daily refresh link to a
-   hiring site, so many logos come from a guess. An address that is guessed, or not named after the company, counts only when
-   its home page names the same company.
-2. **Which icon.** In the home page, the largest one on the same site; then `/favicon.ico`.
-   PNG, JPEG, WebP or ICO up to 256 KB, judged by content. SVG is refused.
+1. **Which site**, best first:
+   - for Greenhouse, Lever and Ashby, the site that the employer's own board links to. Then nothing else is tried: another
+     address can be another company of the same name (a real "Kensington" was `kensingtontours.com`);
+   - a short list of large employers in the code (`KNOWN`, such as Bank of Montreal and `bmo.com`);
+   - the address found in a pasted job, then the site the posting is on, unless it is a known hiring site;
+   - up to three addresses in the job's description, never social or hiring sites;
+   - the company's name with `.com`, then `.ca`.
+
+   An address that does not carry the company's name counts only when its home page names the company: in its title, its site
+   name or its copyright line, or by initials when the address is those initials and was not guessed.
+2. **Which icon.** The largest one the home page names, an SVG first. When none has 128 pixels, those in its web app manifest.
+   Then `/favicon.ico`. It may be on another host, such as an image server, when the company's page names it (owner,
+   2026-12-30). PNG, JPEG, WebP, ICO or SVG up to 256 KB, judged by content. An SVG with scripts, animation, links or outside
+   parts is refused, not repaired, and each logo is served so that nothing in it can run or load.
 3. **How often.** Once. "None" is remembered for 7 days, and a site that could not be reached is tried again after an hour.
-   The usual rules hold: robots.txt, public addresses only, one request a second for each host.
+   The usual rules hold: robots.txt, public addresses only, one request a second for each site. Up to 6 sites are read at the
+   same time.
 
 - Google's icon address (`google.com/s2/favicons`) is not used: Google's robots.txt closes it to programs.
 - `MEDICI_LOGOS=off` in the terminal turns logos off.

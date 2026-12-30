@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import struct
+import threading
+import time
 from io import BytesIO
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -101,7 +103,6 @@ def test_an_icon_that_cannot_be_used_makes_way_for_the_next():
         }
     )
     assert web.find()[1] == png(48)
-    assert not [url for url in web.asked if url.endswith(".svg")]
 
 
 def test_a_small_business_with_only_a_favicon():
@@ -148,20 +149,52 @@ def test_an_image_that_is_too_large_or_cut_short_is_not_used():
             Web({HOME: page(icon("/i.png")), "https://oakmoss.example/i.png": bad}).find()
 
 
-def test_icons_on_other_sites_are_never_asked_for():
+CDN = "https://cdn.files.example/x/i.png"
+
+
+def test_the_icon_may_be_on_the_image_server_the_companys_page_names():
+    web = Web({HOME: page(icon(CDN, sizes="180x180")), CDN: png(180)})
+    assert web.find()[1] == png(180)
+    assert [url for url in web.asked if "cdn" in url] == [
+        "https://cdn.files.example/robots.txt",
+        CDN,
+    ]
+
+
+def test_an_image_server_is_asked_only_once_the_page_names_the_company():
+    web = Web({HOME: page(icon(CDN), title="Someone else"), CDN: png(180)})
+    with pytest.raises(NoLogo):
+        web.find(sites=GUESSED)
+    assert not [url for url in web.asked if "cdn" in url]
+
+
+@pytest.mark.privacy
+def test_the_rules_of_the_image_server_hold():
+    rules = b"User-agent: *\nDisallow: /x\n"
+    web = Web({HOME: page(icon(CDN)), CDN: png(180), "https://cdn.files.example/robots.txt": rules})
+    with pytest.raises(NoLogo):
+        web.find()
+    assert CDN not in web.asked
+
+
+@pytest.mark.privacy
+def test_some_places_are_never_asked_for_an_icon():
     links = [
-        icon("https://cdn.example/i.png"),
-        icon("//tracker.example/i.png"),
         icon("http://oakmoss.example/plain.png"),
         icon("data:image/png;base64,AAAA"),
-        icon("https://static.oakmoss.example/i.png", sizes="16x16"),
+        icon("https://media.linkedin.com/i.png"),
+        icon("https://media.licdn.com/i.png"),
+        icon("https://lnkd.in/i.png"),
+        '<link rel="manifest" href="https://static.licdn.com/m.json">',
+        icon("https://127.0.0.1/i.png"),
+        icon("https://printer.local/i.png"),
+        icon("https://user:secret@cdn.example.test/i.png"),
+        icon("https://cdn.files.example:8443/i.png"),
     ]
-    web = Web({HOME: page(*links), "https://static.oakmoss.example/i.png": png(64)})
-    assert web.find()[1] == png(64)
-    assert {urlsplit(url).hostname for url in web.asked} == {
-        "oakmoss.example",
-        "static.oakmoss.example",
-    }
+    web = Web({HOME: page(*links)})
+    with pytest.raises(NoLogo):
+        web.find()
+    assert {urlsplit(url).netloc for url in web.asked} == {"oakmoss.example"}
 
 
 def test_a_redirect_is_followed_within_the_site_and_nowhere_else():
@@ -312,6 +345,300 @@ def test_a_companys_own_site_that_is_down_is_tried_again_whatever_the_guesses_sa
     web = Web({HOME: 503, "https://oakmoss.test/": page(title="Someone else")})
     with pytest.raises(Later):
         web.find(sites=[*TRUSTED, OTHER])
+
+
+LEVER = "https://jobs.lever.co/oakmoss"
+BOARD = Site(LEVER, trusted=True, board=True)
+GUESS = Site("oakmoss.com", trusted=False, guessed=True)
+
+
+def board(address: str = "https://www.oakmoss.example") -> bytes:
+    return f'<a href="{address}">Oakmoss Home Page</a>'.encode()
+
+
+def test_the_address_on_the_job_board_is_used_and_nothing_is_guessed():
+    """A guess can lead to another company of the same name."""
+    guess = "https://oakmoss.com/"
+    web = Web({LEVER: board(), HOME: page(title="Hello"), guess: page(icon("/i.png"))})
+    with pytest.raises(NoLogo):
+        web.find(sites=[BOARD, GUESS])
+    assert HOME in web.asked and guess not in web.asked
+    web.pages[HOME] = page(icon("/i.png"), title="Hello")
+    web.pages["https://oakmoss.example/i.png"] = png(180)
+    assert web.find(sites=[BOARD, GUESS]) == ("oakmoss.example", png(180))
+
+
+def test_the_link_may_be_at_the_foot_of_a_long_board():
+    """Lever's pages were over half a megabyte, with the link at the end."""
+    web = Web({LEVER: b"<p>job</p>" * 100_000 + board(), HOME: page(icon("/i.png"))})
+    web.pages["https://oakmoss.example/i.png"] = png(180)
+    assert web.find(sites=[BOARD])[0] == "oakmoss.example"
+
+
+class Broken(Response):
+    def read(self, *_args):
+        raise ConnectionResetError
+
+
+@pytest.mark.parametrize("answer", [500, 502, 504, Broken(b"")])
+def test_a_board_with_a_fault_is_no_reason_to_guess_either(answer):
+    web = Web({LEVER: answer, "https://oakmoss.com/": page(icon("/i.png"))})
+    with pytest.raises(Later):
+        web.find(sites=[BOARD, GUESS])
+    assert "https://oakmoss.com/" not in web.asked
+
+
+def test_a_guessed_site_that_is_busy_exists_so_it_is_tried_again():
+    web = Web({LEVER: b"<p>Jobs</p>", "https://oakmoss.com/": 429})
+    with pytest.raises(Later):
+        web.find(sites=[BOARD, GUESS])
+
+
+def test_once_the_board_names_the_site_nobody_else_is_visited():
+    other = Site("helper.example", trusted=False)
+    web = Web({LEVER: board(), HOME: page()})
+    with pytest.raises(NoLogo):
+        web.find(sites=[BOARD, other, GUESS])
+    assert not [url for url in web.asked if "helper" in url]
+
+
+def test_a_small_company_does_not_get_the_logo_of_a_large_one_with_its_name():
+    web = Web({LEVER: board(), HOME: page()})
+    with pytest.raises(NoLogo):
+        web.find("TD", sites=[BOARD, Site("td.com", trusted=True)])
+    assert not [url for url in web.asked if "td.com" in url]
+
+
+def test_a_board_that_names_no_site_leaves_the_other_addresses():
+    guess = "https://oakmoss.com/"
+    web = Web({LEVER: b"<p>Jobs</p>", guess: page(icon("/i.png")), f"{guess}i.png": png(180)})
+    assert web.find(sites=[BOARD, GUESS])[0] == "oakmoss.com"
+
+
+def test_a_board_that_cannot_be_read_now_is_no_reason_to_guess():
+    web = Web({LEVER: 503, "https://oakmoss.com/": page(icon("/i.png"))})
+    with pytest.raises(Later):
+        web.find(sites=[BOARD, GUESS])
+    assert "https://oakmoss.com/" not in web.asked
+
+
+@pytest.mark.parametrize(
+    "line", ["&copy; 2026 Oakmoss Inc. All rights reserved.", "Copyright © 2019–2026 Oakmoss"]
+)
+def test_the_copyright_line_may_name_the_company(line):
+    body = page(icon("/i.png"), title="Maps for all") + f"<footer><p>{line}</p>".encode()
+    web = Web({HOME: body, "https://oakmoss.example/i.png": png(180)})
+    assert web.find(sites=GUESSED)[1] == png(180)
+
+
+SVG = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h9v9z"/></svg>'
+
+
+@pytest.mark.parametrize("line", ["© 2026 oakmoss.com", "© Oakmoss.example, all rights reserved"])
+def test_an_address_in_the_copyright_line_is_not_a_name(line):
+    """A page for a parked address says only this."""
+    body = page(icon("/i.png"), title="Welcome") + f"<p>{line}</p>".encode()
+    with pytest.raises(NoLogo):
+        Web({HOME: body, "https://oakmoss.example/i.png": png(180)}).find(sites=GUESSED)
+
+
+def test_a_drawing_is_taken_before_any_picture():
+    web = Web(
+        {
+            HOME: page(icon("/512.png", sizes="512x512"), icon("/i.svg", sizes="any")),
+            "https://oakmoss.example/i.svg": SVG,
+        }
+    )
+    assert web.find()[1] == SVG
+    assert image_type(b"\xef\xbb\xbf<?xml version='1.0'?>\n<!-- x -->" + SVG) == "image/svg+xml"
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize(
+    "part",
+    [
+        "<script>1</script>",
+        "<SCRIPT/>",
+        '<path onload="x()"/>',
+        "<path onclick = 'x()'/>",
+        "<foreignObject/>",
+        '<image href="https://tracker.example/i.png"/>',
+        '<use xlink:href="//tracker.example/a.svg#x"/>',
+        "<style>@import 'https://tracker.example/a.css';</style>",
+        "<style>a{background:url(https://tracker.example/i.png)}</style>",
+        '<a href="javascript:x()"/>',
+        '<animate attributeName="href"/>',
+        "<animateTransform/>",
+        '<style><g/>@import "https://tracker.example/a.css";</style>',
+        '<a-b:script xmlns:a-b="http://www.w3.org/2000/svg"/>',
+        '<x:div xmlns:x="http://www.w3.org/1999/xhtml"/>',
+        '<path style="fill:\\75rl(https://tracker.example/i.png)"/>',
+        "<style>a{background:image-set('https://tracker.example/i.png' 1x)}</style>",
+        '<path fill="url(&#104;ttps://tracker.example/a.svg)"/>',
+    ],
+)
+def test_a_drawing_that_could_do_more_than_be_seen_is_refused(part):
+    assert image_type(SVG.replace(b"<path", part.encode() + b"<path", 1)) is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        b'<!DOCTYPE svg [<!ENTITY a "aaaa">]>' + SVG,
+        b"<html>" + SVG,
+        b"<svg><path/></svg>",
+        SVG.replace(b"M0", b"\xff\xfe"),
+    ],
+)
+def test_what_only_looks_like_a_drawing_is_refused(bad):
+    assert image_type(bad) is None
+
+
+def test_a_hostile_file_is_refused_at_once():
+    """Work that grows with each comment, or depth, would stop the whole app."""
+    started = time.monotonic()
+    for bad in (
+        b"<!---->" * 30_000,
+        b"<!--" * 60_000,
+        b" " * 250_000,
+        SVG.replace(b"<path", b"<g>" * 60_000 + b"<path"),
+        SVG.replace(b"<path", b"<g>" * 30_000 + b"</g>" * 30_000 + b"<script/><path"),
+    ):
+        assert image_type(bad) is None
+    assert time.monotonic() - started < 5
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "<title>a" + " " * 400_000 + "a</title>",
+        "copyright" + "\n" * 400_000,
+        "© " * 200_000,
+        "<title>" + "-" * 400_000,
+        '"publicWebsite"' + " " * 400_000,
+    ],
+)
+def test_a_hostile_page_takes_no_time(part):
+    started = time.monotonic()
+    web = Web({LEVER: part.encode(), HOME: f"<html>{part}".encode()})
+    with pytest.raises(NoLogo):
+        web.find(sites=[BOARD, *GUESSED])
+    assert time.monotonic() - started < 5
+
+
+def test_a_drawing_that_doubles_itself_again_and_again_is_refused():
+    """Thirty small groups, each drawing the next one twice, would hold the browser up."""
+    groups = "".join(
+        f'<g id="a{n}"><use href="#a{n + 1}"/><use href="#a{n + 1}"/></g>' for n in range(30)
+    )
+    assert image_type(SVG.replace(b"<path", groups.encode() + b"<path", 1)) is None
+
+
+def test_a_drawing_from_an_editor_keeps_its_notes():
+    notes = b'<metadata><n:x xmlns:n="http://editor.example/ns">Made here</n:x></metadata><path'
+    assert image_type(SVG.replace(b"<path", notes, 1)) == "image/svg+xml"
+
+
+def test_a_drawing_that_is_refused_makes_way_for_the_manifest():
+    links = [icon("/i.svg"), icon("/16.png", sizes="16x16"), '<link rel="manifest" href="/m">']
+    web = Web({HOME: page(*links), "https://oakmoss.example/i.svg": b"<svg><script/></svg>"})
+    web.pages |= {
+        "https://oakmoss.example/m": MANIFEST,
+        "https://oakmoss.example/512.png": png(512),
+        "https://oakmoss.example/16.png": png(16),
+    }
+    assert web.find()[1] == png(512)
+
+
+def test_a_drawing_may_use_its_own_parts():
+    inside = b'<defs><g id="a"/></defs><use href="#a"/><path fill="url(#b)"/><path'
+    assert image_type(SVG.replace(b"<path", inside, 1)) == "image/svg+xml"
+
+
+MANIFEST = b"""{"icons": [{"src": "icons/192.png", "sizes": "192x192"},
+ {"src": "/512.png", "sizes": "384x384 512x512"},
+ {"src": "/mono.png", "sizes": "900x900", "purpose": "monochrome"}]}"""
+
+
+def test_small_icons_make_way_for_the_ones_in_the_manifest():
+    link = '<link rel="manifest" href="/app/site.webmanifest">'
+    web = Web(
+        {
+            HOME: page(icon("/32.png", sizes="32x32"), link),
+            "https://oakmoss.example/app/site.webmanifest": MANIFEST,
+            "https://oakmoss.example/app/icons/192.png": png(192),
+        }
+    )
+    assert web.find()[1] == png(192)
+    assert web.icons[1:] == [
+        "https://oakmoss.example/512.png",
+        "https://oakmoss.example/app/icons/192.png",
+    ]
+
+
+@pytest.mark.privacy
+def test_a_manifest_cannot_send_medici_to_a_host_the_page_did_not_name():
+    cdn = "https://cdn.files.example"
+    link = f'<link rel="manifest" href="{cdn}/m.json">'
+    icons = (
+        b'{"icons": [{"src": "https://third.example/i.png", "sizes": "512x512"},'
+        b' {"src": "i.png", "sizes": "192x192"}]}'
+    )
+    web = Web({HOME: page(link), f"{cdn}/m.json": icons, f"{cdn}/i.png": png(192)})
+    assert web.find()[1] == png(192)
+    assert not [url for url in web.asked if "third" in url]
+
+
+def test_the_manifest_is_not_read_when_the_page_has_a_large_icon():
+    link = '<link rel="manifest" href="/m.json">'
+    web = Web({HOME: page(icon("/i.png", sizes="180x180"), link)})
+    web.pages["https://oakmoss.example/i.png"] = png(180)
+    web.find()
+    assert "https://oakmoss.example/m.json" not in web.asked
+
+
+@pytest.mark.parametrize("bad", [b"[]", b"{", b'{"icons": 5}', b'{"icons": [5, {"src": 5}]}'])
+def test_a_damaged_manifest_changes_nothing(bad):
+    link = '<link rel="manifest" href="/m.json">'
+    web = Web({HOME: page(icon("/32.png", sizes="32x32"), link)})
+    web.pages |= {"https://oakmoss.example/m.json": bad, "https://oakmoss.example/32.png": png(32)}
+    assert web.find()[1] == png(32)
+
+
+def test_several_searches_share_the_wait_for_one_site():
+    """Two threads, one source: still a second between two requests to a site."""
+    web = Web({HOME: page()})
+    source = Sites(urlopen_fn=web.open, clock=lambda: web.now, sleep=web.sleep)
+
+    def search():
+        with pytest.raises(NoLogo):
+            source.find("Oakmoss", TRUSTED, still_listed=lambda: True)
+
+    threads = [threading.Thread(target=search) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(20)
+    times = [at for _host, at in web.sent_at]
+    assert len(times) == 1 + 4 * 2 and web.asked.count(web.asked[0]) == 1  # robots.txt once
+    assert all(b - a >= 1 for a, b in zip(times, times[1:], strict=False))
+
+
+def test_the_names_of_one_site_share_the_wait():
+    www = "https://www.oakmoss.example/"
+    web = Web({HOME: www, www: page(icon(f"{HOME}i.png")), f"{HOME}i.png": png(180)})
+    web.find()
+    times = [at for _host, at in web.sent_at]
+    assert len({host for host, _at in web.sent_at}) == 2
+    assert all(b - a >= 1 for a, b in zip(times, times[1:], strict=False))
+
+
+def test_rules_that_could_not_be_read_are_no_answer_for_another_name_either():
+    web = Web({"https://oakmoss.example/robots.txt": URLError("offline")})
+    source = Sites(urlopen_fn=web.open, clock=lambda: web.now, sleep=web.sleep)
+    for company in ("Oakmoss", "Oakmoss Inc."):
+        with pytest.raises(Later):
+            source.find(company, TRUSTED, still_listed=lambda: True)
 
 
 def test_a_long_page_is_read_only_at_its_start():

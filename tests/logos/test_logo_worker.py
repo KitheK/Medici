@@ -33,7 +33,7 @@ class World:
     def __init__(self, tmp_path) -> None:
         self.folder = Folder(tmp_path / "logos")
         self.source = Source()
-        lever = "https://jobs.lever.co/x/1"
+        lever = "https://x.wd3.myworkdayjobs.com/1"
         self.live = {
             1: Role("Brightloom", "https://brightloom.example/jobs/1", None),
             2: Role("Oakmoss", lever, None),
@@ -160,7 +160,7 @@ def test_a_site_that_could_not_be_reached_is_tried_again_in_an_hour(world):
 
 
 def test_a_company_with_no_address_to_try_asks_nobody(world):
-    world.live[5] = Role("木の会社", "https://jobs.lever.co/x/1", None)
+    world.live[5] = Role("木の会社", "https://x.wd3.myworkdayjobs.com/1", None)
     assert world.ask(5) == (None, False)
     assert world.logos.waiting == 0
 
@@ -196,6 +196,34 @@ def test_asking_never_waits_for_a_site(world):
     while logos.get(1, role)[0] is None and time.monotonic() < deadline:
         time.sleep(0.01)
     assert logos.get(1, role)[0] == "brightloom.example"
+
+
+def test_several_sites_are_read_at_the_same_time(world):
+    together = threading.Barrier(3, timeout=10)
+
+    def find(company, sites, *, still_listed):
+        together.wait()
+        return sites[0].domain, PNG
+
+    world.source.find = find
+    logos = world.build()
+    names = ("Fernhill", "Saltmarsh", "Pinegrove")
+    for number, name in enumerate(names, start=20):
+        world.live[number] = Role(name, "", None)
+        logos.get(number, world.live[number])
+    deadline = time.monotonic() + 10
+    while logos.waiting and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert [logos.get(n, world.live[n])[0] for n in (20, 21, 22)] == [
+        f"{name.lower()}.com" for name in names
+    ]
+
+
+def test_an_address_in_the_description_is_tried(world):
+    world.live[9] = Role("Oakmoss", "", None, "See https://oakmoss.example")
+    world.ask(9)
+    world.work()
+    assert world.source.asked[0][1][0] == "oakmoss.example"
 
 
 def test_the_queue_is_bounded(world):

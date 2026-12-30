@@ -22,11 +22,13 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
 )
 SWITCH = "MEDICI_LOGOS"
 _lock = threading.Lock()
-_logos: WeakKeyDictionary[Any, Logos] = WeakKeyDictionary()  # one, with one worker, per Service
+_logos: WeakKeyDictionary[Any, Logos] = WeakKeyDictionary()  # one per Service
 
 
 def _role(listing: Any) -> Role:
-    return Role(listing.raw.company, listing.raw.url, listing.raw.company_domain)
+    return Role(
+        listing.raw.company, listing.raw.url, listing.raw.company_domain, listing.raw.description
+    )
 
 
 def _logos_for(service: Any) -> Logos:

@@ -60,7 +60,7 @@ export function mountPrivacy(element) {
         item("filters", "Your preferences never leave this computer. Medici adds the end of an email itself."),
         item(
           "roles",
-          "To show a company's logo, Medici reads the icon from that company's own site, once. When a job has no address for the company, Medici tries the likely one, such as its name with .com, and uses it only if that page names the company. It sends nothing about you, a person or the role. To turn logos off, set MEDICI_LOGOS to off in the terminal.",
+          "To show a company's logo, Medici reads the icon from that company's own site, once, or from the image server that site uses. To find the site, it may read the company's page on a job board, or try an address in the job's text or the likely one, such as its name with .com. It uses such an address only if it carries the company's name or its page names the company. It sends nothing about you, a person or the role. To turn logos off, set MEDICI_LOGOS to off in the terminal.",
         ),
         item(
           "no",

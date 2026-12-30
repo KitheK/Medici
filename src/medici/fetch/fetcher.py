@@ -17,7 +17,7 @@ from medici.fetch.allowlist import (
 )
 from medici.fetch.connect import Connect, Resolve, checked_opener
 from medici.fetch.html import html_to_markdown
-from medici.fetch.ratelimit import RateLimiter
+from medici.fetch.ratelimit import limiter_for
 from medici.fetch.robots import REDIRECT_CODES, USER_AGENT, RobotsCache
 
 MAX_REDIRECT_HOPS = 3
@@ -82,7 +82,7 @@ class Fetcher:
     ) -> None:
         self._company_hosts = company_hosts
         self._allow_fixture_hosts = allow_fixture_hosts
-        self._limiter = RateLimiter(clock=clock, sleep=sleep)
+        self._limiter = limiter_for(clock, sleep)
         self._robots = RobotsCache(may_redirect=self._robots_may_redirect)
         if urlopen_fn is None:
             urlopen_fn = checked_opener(

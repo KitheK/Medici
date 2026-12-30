@@ -105,3 +105,11 @@ def outside_contacts(request: pytest.FixtureRequest) -> Iterator[list[str]]:
     _running_test = request.node.nodeid
     yield _contacts
     _report()
+
+
+@pytest.fixture(autouse=True)
+def _own_request_limit(monkeypatch):
+    """The program counts its requests to a site together. Each test is a program of its own."""
+    from medici.fetch.ratelimit import PROGRAM
+
+    monkeypatch.setattr(PROGRAM, "_last", {})

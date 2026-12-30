@@ -1,14 +1,18 @@
-"""Fetch a company's icon from the company's own site, and from nowhere else.
+"""Fetch a company's icon from the company's own site, or the image server that site names.
 
-For each address: the home page, then its largest icon, then
-``/favicon.ico``. A guessed address is left after its home page unless that names the company.
+For each address: the home page, then its largest icon, or those in its web app manifest when it has
+no large one, then ``/favicon.ico``. A guessed address is left after its home page unless that names
+the company. The company's page on a job board is read only for the address of its site.
 robots.txt, public addresses, one request a second for each host and the size limits hold as for
 every page Medici reads. Google's icon address is closed to programs by its robots.txt.
 """
 
 from __future__ import annotations
 
+import html
+import json
 import re
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
@@ -18,16 +22,26 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import Request
 
 from medici.fetch.connect import checked_opener
-from medici.fetch.ratelimit import RateLimiter
+from medici.fetch.ratelimit import limiter_for, site_key
 from medici.fetch.robots import REDIRECT_CODES, USER_AGENT, RobotsCache
-from medici.logos.domains import Site, same_company, site_of
+from medici.logos.board import website_in
+from medici.logos.domains import Site, names, site_of
 from medici.logos.images import MAX_IMAGE, image_type
 
 _MAX_PAGE = 512 * 1024  # the icons are named at the start of a page
+_MAX_BOARD = 3 * 1024 * 1024  # Lever puts the link after all the jobs
 _MAX_REDIRECTS = 3
 _MAX_ICONS = 3
 _TIMEOUT = 10
 _BUSY = frozenset({429, 503})
+_LARGE = 128  # pixels
+_DRAWING = 10_000  # an SVG is sharp at any size, so it comes first
+_MAX_TITLE = 500  # characters
+_COPYRIGHT = re.compile(r"©|\(c\)|copyright", re.IGNORECASE)
+_OWNER = re.compile(
+    r"(?:(?:©|\(c\)|copyright) ?)*(?:\d{4}(?: ?[-–] ?\d{4})?)?[ ,]*([^<>|©.]{2,80})(?!\.\w)",
+    re.IGNORECASE,
+)
 _FOR_SALE = re.compile(r"\bfor sale\b|\bparked\b|\bbuy this domain\b", re.IGNORECASE)
 
 
@@ -54,6 +68,7 @@ class _Home:
     address: str
     names: list[str] = field(default_factory=list)
     icons: list[tuple[int, str]] = field(default_factory=list)  # size in pixels, address
+    manifest: str | None = None
 
 
 class _Head(HTMLParser):
@@ -89,7 +104,8 @@ class _Head(HTMLParser):
         if tag == "svg":
             self._drawing = False
         elif tag == "title" and self._title is not None:
-            title = "".join(self._title).strip()
+            # Runs of spaces are closed up: the pattern below would try every way to split them.
+            title = " ".join("".join(self._title).split())[:_MAX_TITLE]
             if not _FOR_SALE.search(title):
                 # "Oakmoss | Careers": each part may be the name.
                 self.home.names += re.split(r"\s+[-–—|·•:]\s+|\s*[|:]\s+", title)
@@ -99,12 +115,46 @@ class _Head(HTMLParser):
         kinds = set(given.get("rel", "").lower().split())
         touch = bool(kinds & {"apple-touch-icon", "apple-touch-icon-precomposed"})
         address = _joined(self._base, given.get("href", ""))
+        if "manifest" in kinds:
+            self.home.manifest = address
         if not (touch or "icon" in kinds) or address is None:
             return
         if urlsplit(address).path.lower().endswith(".svg"):
+            self.home.icons.append((_DRAWING, address))
             return
-        sizes = [int(size) for size in re.findall(r"(\d{1,4})x\d", given.get("sizes", "").lower())]
-        self.home.icons.append((max(sizes, default=180 if touch else 32), address))
+        self.home.icons.append((_largest(given.get("sizes")) or (180 if touch else 32), address))
+
+
+def _owner(text: str) -> str | None:
+    """The name in the copyright line, the last such line: the first may be a script's."""
+    marks = [mark.start() for mark in _COPYRIGHT.finditer(text)]
+    for start in reversed(marks[-5:]):
+        line = " ".join(re.sub(r"<[^<>]{0,300}>", " ", text[start : start + 600]).split())
+        found = _OWNER.match(line)
+        if found:
+            return re.sub(r"\ball rights.*", "", found[1], flags=re.IGNORECASE).strip()
+    return None
+
+
+def _largest(sizes: object) -> int:
+    """The largest of "32x32 192x192", or 0."""
+    found = re.findall(r"(\d{1,4})x\d", sizes.lower()) if isinstance(sizes, str) else []
+    return max(map(int, found), default=0)
+
+
+def _manifest_icons(body: bytes, address: str) -> list[tuple[int, str]]:
+    try:
+        icons = json.loads(body.decode("utf-8-sig"))["icons"]
+        given = [icon for icon in icons if isinstance(icon, dict)]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return []
+    found = []
+    for icon in given:
+        where = _joined(address, icon["src"]) if isinstance(icon.get("src"), str) else None
+        if where and icon.get("purpose") != "monochrome":
+            drawing = urlsplit(where).path.lower().endswith(".svg")
+            found.append((_DRAWING if drawing else _largest(icon.get("sizes")), where))
+    return found
 
 
 def _joined(base: str, href: str, *, secure: bool = False) -> str | None:
@@ -131,8 +181,26 @@ def _same_site(one: str, other: str) -> bool:
         return False
 
 
+def _public(address: str) -> bool:
+    """Whether an icon may be fetched from here: many sites keep theirs on an image server. Never
+    from LinkedIn, a hiring site or an address on a private network."""
+    try:
+        parts = urlsplit(address)
+        plain = parts.netloc.lower() == (parts.hostname or "")  # no password and no port
+        return parts.scheme == "https" and plain and site_of(address) is not None
+    except ValueError:
+        return False
+
+
+def _host(address: str) -> str:
+    return (urlsplit(address).hostname or "").lower()
+
+
 class Sites:
-    """``urlopen_fn``, ``clock`` and ``sleep`` replace the network and the waiting, for tests."""
+    """Several threads may search at the same time. Each site is asked by one of them at a time.
+
+    ``urlopen_fn``, ``clock`` and ``sleep`` replace the network and the waiting, for tests.
+    """
 
     def __init__(
         self,
@@ -141,32 +209,69 @@ class Sites:
         clock: Callable[[], float] | None = None,
         sleep: Callable[[float], None] | None = None,
     ) -> None:
-        self._open_url = urlopen_fn or checked_opener().open  # follows no redirect
-        self._limiter = RateLimiter(clock=clock, sleep=sleep)
-        self._robots = RobotsCache(may_redirect=_same_site)
-        self._failed = self._answered = False  # by the site being asked
+        self.open = urlopen_fn or checked_opener().open  # follows no redirect
+        self._limiter = limiter_for(clock, sleep)
+        self.robots = RobotsCache(may_redirect=_same_site)
+        self.without_rules: set[str] = set()  # hosts whose robots.txt could not be read
+        self._turns: dict[str, threading.Lock] = {}
+        self._guard = threading.Lock()
+
+    def turn(self, address: str) -> threading.Lock:
+        """Held while a site is asked anything, so that its requests follow one another."""
+        site = site_key(_host(address))
+        with self._guard:
+            return self._turns.setdefault(site, threading.Lock())
+
+    def wait(self, host: str) -> None:
+        self._limiter.wait(host)
 
     def find(
         self, company: str, sites: Sequence[Site], *, still_listed: Callable[[], bool]
     ) -> tuple[str, bytes]:
         """The domain and its logo, or one of the exceptions above."""
         answered = failed = own_failed = False
-        for site in sites:
+        left = list(sites)
+        while left:
+            site = left.pop(0)
             if not still_listed():
                 raise Gone
-            self._failed = self._answered = False
-            image = self._from(site, company)
-            if image is not None:
-                return site.domain, image
-            answered |= self._answered
-            failed |= self._failed
-            own_failed |= self._failed and site.trusted
+            search = _Search(self)
+            if site.board:
+                own = search.website(site.domain, company)
+                if own:
+                    # The employer says which site is its own. Any other could be another company's.
+                    left = [Site(own, trusted=True)]
+            else:
+                image = search.logo(site, company)
+                if image is not None:
+                    return site.domain, image
+            answered |= search.answered
+            failed |= search.failed
+            own_failed |= search.busy or (search.failed and site.trusted)
+            if site.board and search.failed:
+                break
         # Most guesses do not exist, which looks like a failure: it counts only when none answered.
         raise Later if own_failed or (failed and not answered) else NoLogo
 
-    def _from(self, site: Site, company: str) -> bytes | None:
+
+class _Search:
+    """What one thread asks one site, and whether the site answered."""
+
+    def __init__(self, web: Sites) -> None:
+        self._web = web
+        self.failed = self.answered = False
+        self.busy = False  # so it exists
+        self.broken = False  # a fault of its own, or an answer that was cut off
+
+    def website(self, board: str, company: str) -> str | None:
+        _address, body = self._get(board, _MAX_BOARD, whole=False)
+        if body is None and self.broken:
+            self.failed = True  # it is there, so its answer is worth waiting for
+        return website_in(body.decode("utf-8", "replace"), company) if body else None
+
+    def logo(self, site: Site, company: str) -> bytes | None:
         home = self._home(site.domain)
-        named = home and any(same_company(company, name) for name in home.names)
+        named = home and any(names(company, site, name) for name in home.names)
         if not site.trusted and not named:
             return None
         return self._icon(home or _Home(f"https://{site.domain}/"))
@@ -175,35 +280,55 @@ class Sites:
         address, body = self._get(f"https://{domain}/", _MAX_PAGE, whole=False)
         if body is None:
             return None
+        text = body.decode("utf-8", errors="replace")
         head = _Head(address)
-        head.feed(body.decode("utf-8", errors="replace"))
+        head.feed(text)
+        head.home.names += filter(None, [_owner(html.unescape(text))])
         return head.home
 
     def _icon(self, home: _Home) -> bytes | None:
-        wanted = sorted(dict.fromkeys(home.icons), key=lambda icon: -icon[0])
-        own = [address for _size, address in wanted if _same_site(home.address, address)]
-        for address in [*own[:_MAX_ICONS], urljoin(home.address, "/favicon.ico")]:
+        icons = [icon for icon in home.icons if _public(icon[1])]
+        large = [icon for icon in icons if icon[0] >= _LARGE]
+        small = [icon for icon in icons if icon[0] < _LARGE]
+        return (
+            self._first(large)
+            or self._first([*self._in_manifest(home), *small])
+            or self._first([(0, urljoin(home.address, "/favicon.ico"))])
+        )
+
+    def _first(self, icons: list[tuple[int, str]]) -> bytes | None:
+        """The largest that is an image Medici can show."""
+        wanted = sorted(dict.fromkeys(icons), key=lambda icon: -icon[0])[:_MAX_ICONS]
+        for _size, address in wanted:
             _address, body = self._get(address, MAX_IMAGE)
             if body is not None and image_type(body) is not None:
                 return body
         return None
 
+    def _in_manifest(self, home: _Home) -> list[tuple[int, str]]:
+        """Its icons, but only where the page itself led: its own site, or a host it named."""
+        if not home.manifest or not _public(home.manifest):
+            return []
+        address, body = self._get(home.manifest, _MAX_PAGE)
+        hosts = {_host(where) for where in (home.manifest, *(icon[1] for icon in home.icons))}
+        return [
+            icon
+            for icon in (_manifest_icons(body, address) if body else [])
+            if _public(icon[1]) and (_same_site(home.address, icon[1]) or _host(icon[1]) in hosts)
+        ]
+
     def _get(self, address: str, limit: int, *, whole: bool = True) -> tuple[str, bytes | None]:
         """Where the answer came from, and its body, or None when there is none to use."""
         for _hop in range(_MAX_REDIRECTS + 1):
             try:
-                if not self._robots.can_fetch(
-                    address, urlopen_fn=self._open, before_fetch=self._limiter.wait
-                ):
-                    return address, None
-            except Exception:
-                return address, None  # such as a name that leads to a private address
-            self._limiter.wait(urlsplit(address).netloc)
-            try:
-                request = Request(address, headers={"User-Agent": USER_AGENT})
-                with self._open(request, timeout=_TIMEOUT) as response:
-                    body = _read(response, limit + 1)
-                    length = response.headers.get("Content-Length")
+                with self._web.turn(address):
+                    if not self._may_ask(address):
+                        return address, None
+                    self._web.wait(_host(address))
+                    request = Request(address, headers={"User-Agent": USER_AGENT})
+                    with self._open(request, timeout=_TIMEOUT) as response:
+                        body = _read(response, limit + 1)
+                        length = response.headers.get("Content-Length")
             except HTTPError as error:
                 error.close()
                 target = _joined(address, error.headers.get("Location") or "", secure=True)
@@ -214,6 +339,7 @@ class Sites:
                 address = target
                 continue
             except Exception:
+                self.broken = True
                 return address, None  # its message could quote the company
             if not whole:
                 return address, body[:limit]
@@ -221,19 +347,43 @@ class Sites:
             return address, body if complete else None
         return address, None
 
-    def _open(self, request: Request, timeout: int) -> Any:
+    def _may_ask(self, address: str) -> bool:
+        """What robots.txt says. When it could not be read, no: but that is no answer."""
+        allowed = self._web.robots.can_fetch(
+            address, urlopen_fn=self._open_rules, before_fetch=self._web.wait
+        )
+        if not allowed and _host(address) in self._web.without_rules:
+            self.failed = True
+        return allowed
+
+    def _open_rules(self, request: Request, timeout: int) -> Any:
+        host = _host(request.full_url)
         try:
-            response = self._open_url(request, timeout=timeout)
+            response = self._open(request, timeout)
         except HTTPError as error:
-            if error.code in _BUSY:
-                self._failed = True
-            else:
-                self._answered = True
+            if error.code >= 500:
+                self._web.without_rules.add(host)
             raise
         except Exception:
-            self._failed = True
+            self._web.without_rules.add(host)
             raise
-        self._answered = True
+        self._web.without_rules.discard(host)
+        return response
+
+    def _open(self, request: Request, timeout: int) -> Any:
+        try:
+            response = self._web.open(request, timeout=timeout)
+        except HTTPError as error:
+            if error.code in _BUSY:
+                self.failed = self.busy = True
+            else:
+                self.answered = True
+                self.broken |= error.code >= 500
+            raise
+        except Exception:
+            self.failed = True
+            raise
+        self.answered = True
         return response
 
 

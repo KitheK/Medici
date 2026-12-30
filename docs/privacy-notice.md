@@ -82,9 +82,10 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
   (`web/src/listings/filter.js`). The user's own line at the end of an email is added after the model
   has answered (`src/medici/drafts/email.py`).
 - **Company sites, for their logo.** For a live listing whose logo the page asks for, Medici reads the home page of the
-  company's site and one icon on it, once. When a listing has no address for the company, it tries the company's name with
-  `.com` and `.ca`, and goes no further than the home page unless that names the company (`src/medici/logos/domains.py`,
-  `src/medici/logos/source.py`). The site sees an ordinary visit from this computer and nothing about a person, a role or
+  company's site and an icon that page names, which may be on an image server, once. To find the site it may first read the
+  company's page on Greenhouse, Lever or Ashby. Otherwise it tries addresses in the job's description, then the company's name
+  with `.com` and `.ca`, and goes no further than the home page unless that names the company (`src/medici/logos/domains.py`,
+  `src/medici/logos/source.py`). These sites see an ordinary visit from this computer and nothing about a person, a role or
   the user. No logo service is asked. `MEDICI_LOGOS=off` turns this off.
 - **Key tests.** Pressing Test asks that key's own service one fixed question with that key. It sends
   nothing about the user and runs no model (`src/medici/settings/keys.py`, `test`).

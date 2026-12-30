@@ -34,8 +34,9 @@ accounts. `owner_id` keeps saved contacts apart in code, but nothing signs anyon
 - **Keys.** One file for each in the account's settings folder, encrypted with DPAPI on Windows and
   readable only by its owner elsewhere (`src/medici/settings/keystore.py`). No answer ever holds a key
   (`tests/api/test_keys.py`).
-- **Company logos.** Image files in the account's own folder, named by hash
-  (`src/medici/logos/folder.py`). They say which companies have open roles, and nothing about a person.
+- **Company logos.** Image files, and a note of each company's web address, in the account's own folder, named by
+  hash (`src/medici/logos/folder.py`). An SVG that could do more than be seen is refused, and logos are served under a
+  policy that lets nothing in them run or load (`IMAGE_CSP` in `src/medici/api/app.py`). They say which companies have open roles, and nothing about a person.
 - **The download** (E15-8) is a plain file wherever the browser puts it. It holds the user's facts and
   the details of saved people, never a key. The page tells the user to keep it private.
 - **A pasted resume** (E15-9) is kept nowhere. It leaves the computer only after its contact details are
@@ -205,7 +206,8 @@ no real contacts in fixtures (`tests/privacy/test_no_real_contacts.py`), owner s
    answering one by itself. What it has seen stays with it and its provider, also after an opt-out. The setup guide
    (`docs/mcp.md`) says to connect only an app the user trusts.
 8. **The web app and the MCP server are two programs.** Each keeps its own limit of one request a second for a
-   site, so together they can reach two.
+   site, so together they can reach two. Inside one program the pages that a refresh, the search for people and
+   the logos read count together; the feeds of the job boards, on other hosts, count apart (`PROGRAM` in `src/medici/fetch/ratelimit.py`).
 
 ## The Postgres move: working choices
 
