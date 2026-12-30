@@ -91,7 +91,7 @@ def test_real_issue_map_is_valid_and_complete():
     assert im.validate(data) == []
     # 37 plan, 5 H1, 3 MVP, 13 listings, 7 production, 8 wiring, 11 frontend, 3 resume, 4 polish,
     # 7 providers, 3 MCP
-    assert len(data["issues"]) == 104
+    assert len(data["issues"]) == 105
     index = im.by_id(data)
     for i in data["issues"]:
         if i["owner"] != "human":
