@@ -3419,6 +3419,54 @@
       "status": "review",
       "passes": false,
       "notes": "Owner, 2026-12-30: Medici may read each job's own posting page once. On that day 177 of 209 live jobs had no description."
+    },
+    {
+      "id": "E15-12",
+      "title": "More and sharper logos: the address on the job board, several sites at once",
+      "epic": "E15",
+      "depends_on": [
+        "E15-11",
+        "E10-5",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M",
+        "stream:frontend"
+      ],
+      "files_allowed": [
+        "src/medici/logos/**",
+        "src/medici/fetch/**",
+        "src/medici/sources/postings/**",
+        "tests/fetch/**",
+        "tests/conftest.py",
+        "tests/sources/postings/**",
+        "src/medici/api/**",
+        "tests/logos/**",
+        "tests/api/**",
+        "docs/**",
+        "web/src/legal/**",
+        "web/tests/legal/**",
+        "AGENTS.md"
+      ],
+      "acceptance": [
+        "$ pytest tests/logos tests/api -q",
+        "$ npm test --prefix web",
+        "For a job on Greenhouse, Lever or Ashby, the company's address is the one its own board links to, and then no address is guessed (tested)",
+        "Addresses and emails in a job's description are tried too: one that carries the company's name is taken, any other only when its home page names the company; social and hiring sites never (tested)",
+        "A home page may name the company in its title, its site name, its copyright line, or by its initials when the address is those initials and was not guessed (tested)",
+        "When a page has no icon of 128 pixels, the ones in its web app manifest are tried; an SVG is taken only without scripts, links or outside parts, and is served so that nothing in it can run or load (tested, privacy)",
+        "The icon may be on another public host over https, such as an image server, when the home page of the company names it (the owner's exception to the allowlist, 2026-12-30); robots.txt holds there too, and LinkedIn is never asked (tested, privacy)",
+        "Up to 6 sites are read at the same time, and still never more than one request a second to one site, counted together with the pages that a refresh or the search for people reads in the same program (tested)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Owner's proposals, 2026-12-30. Not taken: a bundled icon set (Simple Icons had 6 of 89 real companies), og:image (a banner, not a logo), and trusting every address in a posting (one job named gptzero.me)."
     }
   ]
 }
