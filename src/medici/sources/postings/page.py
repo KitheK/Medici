@@ -19,6 +19,7 @@ from medici.sources.boards.text import bounded, html_to_text
 
 _SHORTEST = 100  # characters: anything less says nothing about the work
 _MARKED = frozenset({"description", "responsibilities", "qualifications", "skills"})
+_NEVER_CLOSED = frozenset({"meta", "link", "img", "input", "br", "hr"})
 _UKG = re.compile(r"\bCandidateOpportunityDetail\(\s*(?=\{)")
 
 
@@ -103,7 +104,7 @@ class _Page(HTMLParser):
         elif self._tag is not None:
             self._open += tag == self._tag
             self.marked[-1] += f"<{tag}>"
-        elif _MARKED & set(given.get("itemprop", "").split()):
+        elif tag not in _NEVER_CLOSED and _MARKED & set(given.get("itemprop", "").split()):
             self._tag, self._open = tag, 1
             self.marked.append("")
 

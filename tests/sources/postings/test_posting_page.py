@@ -69,6 +69,14 @@ def test_marked_up_html():
     )
 
 
+def test_a_mark_on_a_tag_that_never_closes_does_not_take_the_rest_of_the_page():
+    start = '<div itemtype="https://schema.org/JobPosting">'
+    meta = f'{start}<meta itemprop="description" content="Short"><p>{LONG}</p>'
+    assert description_in(meta) is None
+    marked = f'{meta}<div itemprop="description">{LONG}<br><img src="x"></div><p>Cookies</p>'
+    assert description_in(marked) == LONG.strip()
+
+
 def test_a_marked_up_description_that_is_not_a_job_is_left():
     page = f'<div itemtype="http://schema.org/Product"><p itemprop="description">{LONG}</p></div>'
     assert description_in(page) is None

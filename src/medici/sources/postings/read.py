@@ -85,7 +85,9 @@ def fetch_descriptions(
                     empty.add(number)
     with conn:
         conn.executemany(
-            "INSERT OR IGNORE INTO postings_without_description VALUES (?)",
+            # A listing may have gone while its page was read.
+            "INSERT OR IGNORE INTO postings_without_description"
+            " SELECT id FROM listings WHERE id = ?",
             [(number,) for number in empty],
         )
     return found
@@ -180,9 +182,9 @@ class PostingReader:
             elif error.code >= 500:
                 self._down.add(request.host)
             raise
-        except Exception:
+        except Exception as error:
             self._down.add(request.host)
-            raise
+            raise OSError("robots.txt could not be read") from error  # as RobotsCache expects
 
     def _note_pause(self, error: HTTPError) -> None:
         said = (error.headers.get("Retry-After") or "").strip()

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import threading
+from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
+from http.client import IncompleteRead
 from io import BytesIO
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -263,6 +265,37 @@ def test_rules_that_were_cut_off_do_not_mean_a_page_has_none(conn):
     assert run(conn, web, listing()) == [None]
     web.pages[robots] = b""
     assert run(conn, web, listing()) == [TEXT.strip()]
+
+
+def test_rules_cut_off_by_the_server_do_not_mean_a_page_has_none(conn):
+    robots = "https://careers.oakmoss.example/robots.txt"
+    web = Web({robots: IncompleteRead(b"User"), URL: PAGE})
+    assert run(conn, web, listing()) == [None]
+    del web.pages[robots]
+    assert run(conn, web, listing()) == [TEXT.strip()]
+
+
+def test_a_listing_that_goes_meanwhile_does_not_cost_the_others_theirs(conn):
+    second = "https://careers.oakmoss.example/job/2"
+    add_listings(conn, [listing(), listing(second)], now=NOW)
+    web = Web({second: PAGE})
+    path = conn.execute("PRAGMA database_list").fetchone()[2]
+
+    def reader():
+        with closing(connect(path)) as other:
+            other.execute("DELETE FROM listings WHERE url = ?", (URL,))
+            other.commit()
+        return web.reader()
+
+    assert [raw.url for raw in fetch_descriptions(conn, reader, now=NOW)] == [second]
+
+
+def test_pages_are_opened_with_the_opener_that_checks_addresses(monkeypatch):
+    local = [(2, 1, 6, "", ("127.0.0.1", 443))]
+    monkeypatch.setattr("socket.getaddrinfo", lambda *_args, **_options: local)
+    monkeypatch.setattr("socket.socket.connect", lambda *_args: pytest.fail("it connected"))
+    with pytest.raises(page_reader.Later):
+        PostingReader(sleep=lambda _seconds: None).description(URL)
 
 
 def test_endless_rules_are_not_read_to_the_end(conn):
