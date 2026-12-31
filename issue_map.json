@@ -3620,6 +3620,7 @@
         "src/medici/logos/**",
         "src/medici/listings/**",
         "src/medici/batch/**",
+        "src/medici/tools/**",
         "tests/research/**",
         "tests/logos/**",
         "tests/listings/**",
@@ -3643,6 +3644,7 @@
         "An address made from the company's name alone never counts: it may be a namesake's, and an email guess at it would go to a stranger (tested, privacy)",
         "When the employer's job board cannot be read, no other address is tried, and the next search looks again (tested)",
         "A website that is already saved is never replaced or looked up again (tested)",
+        "Someone who opted out by email alone is left out of the result as soon as the website is known (tested, privacy)",
         "Nothing is looked up before the keys and the opt-out key are there, nor on a refresh (tested, privacy)",
         "robots.txt, one request a second for each site and public addresses only hold as for logos; no LinkedIn (tested, privacy)",
         "The privacy notice and the root guide say it"
