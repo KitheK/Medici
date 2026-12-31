@@ -178,6 +178,7 @@ def app(tmp_path, monkeypatch):
         raise NoLogo
 
     monkeypatch.setattr("medici.logos.source.Sites.find", find)
+    monkeypatch.setattr("medici.logos.source.Sites.website", lambda *_: None)
     # The resume's PDF is made up too, so the test is the same with and without LaTeX.
     monkeypatch.setattr("medici.resume.edit.edit.compile_pdf", lambda _tex: b"%PDF-1.4 invented")
     stages = replace(load_stages(tmp_path / "medici.db"), refresh=None)

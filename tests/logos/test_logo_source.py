@@ -874,13 +874,18 @@ def test_an_address_in_the_posting_that_has_the_companys_whole_name_is_its_websi
 def test_a_site_only_for_jobs_is_not_where_the_people_are(ending):
     web = Web({})
     assert website(web, link=f"https://www.oakmoss.{ending}/en/1") is None
-    assert website(web, link=f"https://oakmoss.{ending}/1", text="https://oakmoss.example") == "oakmoss.example"
+    assert (
+        website(web, link=f"https://oakmoss.{ending}/1", text="https://oakmoss.example")
+        == "oakmoss.example"
+    )
     assert web.asked == []
 
 
 @pytest.mark.parametrize(("title", "found"), [("Oakmoss", "omoss.example"), ("Fernhill", None)])
 def test_any_other_address_in_the_posting_must_name_the_company(title, found):
-    web = Web({"https://omoss.example/robots.txt": b"", "https://omoss.example/": page(title=title)})
+    web = Web(
+        {"https://omoss.example/robots.txt": b"", "https://omoss.example/": page(title=title)}
+    )
     assert website(web, text="See https://omoss.example for more.") == found
 
 
