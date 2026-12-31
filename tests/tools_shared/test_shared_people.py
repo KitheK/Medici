@@ -32,6 +32,15 @@ def test_find_people_saves_them_and_says_what_each_stage_found(bench):
     assert bench.budget.spent.model_calls > 0
 
 
+def test_find_people_first_finds_the_website_of_a_job_that_has_none(bench, monkeypatch):
+    monkeypatch.setattr("medici.research.website.find_website", lambda _raw: HOSTS[0])
+    role_id = bench.role(company=COMPANY, company_domain=None)
+    found = bench.run("find_people", role_id=role_id)
+    assert found["found"]["company_pages_read"] > 0
+    with bench.open() as conn:
+        assert store.get_listing(conn, role_id, now=NOW).raw.company_domain == HOSTS[0]
+
+
 def test_find_people_asks_before_it_replaces_anyone(bench):
     role_id = bench.brightloom(someone(OLD))
     asked = bench.run("find_people", role_id=role_id)

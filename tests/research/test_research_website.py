@@ -10,13 +10,17 @@ from datetime import UTC, datetime
 
 import pytest
 
+from medici.agent.tools import build_tools
 from medici.batch.budget import Budget
 from medici.batch.runner import FetcherPool, run_batch
 from medici.listings.models import RawListing
 from medici.listings.store import add_listings, get_listing, init_listings, list_live
+from medici.refresh.run import refresh
 from medici.research import website
 from medici.research.run import Tools, research_listing
 from medici.store.db import connect, init_schema
+from tests.batch.batch_fixture import NOW as BATCH_NOW
+from tests.batch.batch_fixture import Rig, database
 from tests.research.test_research_run import FakeFetcher, FakeSearch
 
 NOW = datetime(2026, 12, 31, tzinfo=UTC)
@@ -61,9 +65,7 @@ def tools(crawled: list) -> Tools:
         crawled.append((url, fetcher))
         return []
 
-    return Tools(
-        None, FakeSearch(), FakeFetcher(), lambda _: False, lambda _: True, crawl
-    )
+    return Tools(None, FakeSearch(), FakeFetcher(), lambda _: False, lambda _: True, crawl)
 
 
 def test_the_app_finds_the_website_saves_it_and_reads_it(conn, asked, monkeypatch):
@@ -162,3 +164,32 @@ def test_only_the_company_its_link_and_its_text_are_used(monkeypatch):
     monkeypatch.setattr(website, "_sites", Recorder)
     website.find_website(replace(ROW, description="See https://www.linkedin.com/in/x"))
     assert given == ["Oakmoss", "https://jobs.lever.co/oakmoss", "oakmoss.com", "oakmoss.ca"]
+
+
+@pytest.mark.privacy
+def test_a_refresh_looks_for_no_website(conn, asked):
+    add(conn)
+    other = replace(ROW, url="https://jobs.lever.co/oakmoss/2")
+    refresh(conn, {"boards": lambda: [ROW, other]}, now=NOW)
+    listings = list_live(conn, now=NOW)
+    assert [row.raw.company_domain for row in listings] == [None, None]
+    assert asked == []
+
+
+def test_the_agent_finds_it_too(asked):
+    rig = Rig()
+    conn, (listing_id,) = database(1)
+    conn.execute("UPDATE listings SET company_domain = NULL")
+    conn.commit()
+    given = build_tools(
+        conn,
+        now=BATCH_NOW,
+        budget=Budget("1"),
+        approve=lambda *_: True,
+        make_tools=rig.make_tools,
+        pool=FetcherPool(rig.make_fetcher),
+    )
+    assert given["research_listing"].run({"listing_id": listing_id})["status"] == "done"
+    assert conn.execute("SELECT company_domain FROM listings").fetchone()[0]
+    assert len(asked) == 1
+    conn.close()

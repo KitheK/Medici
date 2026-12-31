@@ -324,7 +324,9 @@ class Sites:
             search = _Search(self)
             if site.board:
                 own = search.website(site.domain, company)
-                if own or search.failed:  # any other could be another company's
+                if search.unread:  # any other could be another company's
+                    return None
+                if own and not own.endswith(_ONLY_JOBS):
                     return own
             elif site.guessed or site.domain.endswith(_ONLY_JOBS):
                 continue
@@ -340,10 +342,12 @@ class _Search:
         self._web = web
         self.failed = self.answered = False
         self.busy = False  # so it exists
+        self.unread = False  # its job board gave no page, for whatever reason
         self.broken = False  # a fault of its own, or an answer that was cut off
 
     def website(self, board: str, company: str) -> str | None:
         _address, body = self._get(board, _MAX_BOARD, whole=False)
+        self.unread = body is None
         if body is None and self.broken:
             self.failed = True  # it is there, so its answer is worth waiting for
         return website_in(body.decode("utf-8", "replace"), company) if body else None

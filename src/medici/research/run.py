@@ -138,7 +138,7 @@ def research_listing(
     brings ``tools`` does that before, because their fetcher belongs to one site.
 
     Raises ``LookupError`` when the listing is gone, and ``NoWebSearchError`` when there is
-    nowhere to look, both before anything is changed, and ``WebSearchError`` when the search fails.
+    nowhere to look, both before anyone is changed, and ``WebSearchError`` when the search fails.
     People the user confirmed are kept by the
     store. Returns the listing's people as saved.
     """

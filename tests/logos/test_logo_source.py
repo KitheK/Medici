@@ -897,7 +897,7 @@ def test_an_address_made_from_the_name_alone_is_never_the_website():
     assert web.asked == []
 
 
-@pytest.mark.parametrize("answer", [URLError("no"), 503])
+@pytest.mark.parametrize("answer", [URLError("no"), 503, 403, 404, "https://other.example/"])
 def test_when_the_job_board_cannot_be_read_no_other_address_is_tried(answer):
     web = Web({**ON_BOARD, OWN_BOARD: answer})
     assert website(web, link=f"{OWN_BOARD}/1", text="https://oakmoss.example") is None
@@ -911,5 +911,12 @@ def test_a_job_board_that_names_no_website_leaves_the_posting_to_say():
 @pytest.mark.privacy
 def test_robots_txt_closes_a_job_board_for_the_website_too():
     web = Web({**ON_BOARD, "https://jobs.lever.co/robots.txt": b"User-agent: *\nDisallow: /\n"})
-    assert website(web, link=f"{OWN_BOARD}/1") is None
+    assert website(web, link=f"{OWN_BOARD}/1", text="https://oakmoss.example") is None
     assert OWN_BOARD not in web.asked
+
+
+def test_a_site_only_for_jobs_does_not_count_on_a_job_board_either():
+    board = b'<a href="https://oakmoss.careers/">Oakmoss Home Page</a>'
+    web = Web({**ON_BOARD, OWN_BOARD: board})
+    assert website(web, link=f"{OWN_BOARD}/1") is None
+    assert website(web, link=f"{OWN_BOARD}/1", text="https://oakmoss.example") == "oakmoss.example"
