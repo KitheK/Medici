@@ -1,6 +1,6 @@
 # Privacy notice and opt-out page
 
-Issues: E8-2, E14-8, E17-6, E18-3, E15-11, E10-5, E15-12, E3-7. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E8-2, E14-8, E17-6, E18-3, E15-11, E10-5, E15-12, E3-7, E11-3. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 

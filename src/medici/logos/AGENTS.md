@@ -1,6 +1,6 @@
 # Company logos
 
-Issues: E15-3, E15-8, E15-11, E15-12, E15-13. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
+Issues: E15-3, E15-8, E15-11, E15-12, E15-13, E11-3. Read the issue's `acceptance` list in `issue_map.json`; this file says what to produce and the rules to respect. Shared rules are in the root `AGENTS.md`.
 
 ## Purpose
 

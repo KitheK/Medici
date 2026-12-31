@@ -3596,6 +3596,62 @@
       "status": "done",
       "passes": true,
       "notes": "Found in the review of E3-7."
+    },
+    {
+      "id": "E11-3",
+      "title": "Find the company's website for listed jobs, so people can be confirmed and emails guessed",
+      "epic": "E11",
+      "depends_on": [
+        "E11-2",
+        "E15-13",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:M"
+      ],
+      "files_allowed": [
+        "src/medici/research/**",
+        "src/medici/logos/**",
+        "src/medici/listings/**",
+        "src/medici/batch/**",
+        "src/medici/tools/**",
+        "tests/research/**",
+        "tests/logos/**",
+        "tests/listings/**",
+        "tests/batch/**",
+        "tests/agent/**",
+        "tests/api/**",
+        "tests/tools_shared/**",
+        "tests/mcp/**",
+        "tests/integration/**",
+        "tests/e2e/**",
+        "AGENTS.md",
+        "docs/**",
+        "web/src/legal/**",
+        "web/tests/legal/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/research tests/logos tests/listings tests/batch tests/agent tests/tools_shared -q",
+        "$ npm test --prefix web",
+        "When people are looked for and the job has no company website, Medici finds it and saves it with the job, from the app, the batch, the agent and the shared tools (tested)",
+        "Only an address with evidence counts: the one the employer's own job board gives, the short list of large employers, or one in the posting or its link that is named after the company or whose home page names it (tested)",
+        "An address made from the company's name alone never counts: it may be a namesake's, and an email guess at it would go to a stranger (tested, privacy)",
+        "When the employer's job board cannot be read, no other address is tried, and the next search looks again (tested)",
+        "A website that is already saved is never replaced or looked up again (tested)",
+        "Someone who opted out by email alone is left out of the result as soon as the website is known (tested, privacy)",
+        "Nothing is looked up before the keys and the opt-out key are there, nor on a refresh (tested, privacy)",
+        "robots.txt, one request a second for each site and public addresses only hold as for logos; no LinkedIn (tested, privacy)",
+        "The privacy notice and the root guide say it"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Owner, 2026-12-31: find company websites for listed jobs. None of 243 real listings had one, so no address was ever guessed and nobody was confirmed on the company's site."
     }
   ]
 }
