@@ -3652,6 +3652,47 @@
       "status": "done",
       "passes": true,
       "notes": "Owner, 2026-12-31: find company websites for listed jobs. None of 243 real listings had one, so no address was ever guessed and nobody was confirmed on the company's site."
+    },
+    {
+      "id": "E3-9",
+      "title": "The app's own search leaves out who opted out by email alone, with or without a guess",
+      "epic": "E3",
+      "depends_on": [
+        "E3-7",
+        "E11-2",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:S"
+      ],
+      "files_allowed": [
+        "src/medici/research/**",
+        "src/medici/agent/**",
+        "src/medici/tools/**",
+        "tests/research/**",
+        "tests/agent/**",
+        "tests/tools_shared/**",
+        "tests/batch/**",
+        "tests/api/**",
+        "docs/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/research tests/agent tests/tools_shared tests/batch -q",
+        "Research saves nobody whose usual addresses at the company's website, or an address beside their name, opted out, also when it guesses no address for them (tested, privacy)",
+        "The next person found takes the place (tested, privacy)",
+        "This holds when the website was only found during that search (tested, privacy)",
+        "Research, the agent and the shared tools use one rule in one place",
+        "The addresses that are checked are never shown, stored or logged (tested, privacy)"
+      ],
+      "status": "review",
+      "passes": false,
+      "notes": "Found in the reviews of E11-3: the shared tools checked this, but the app's own search compared only the address that it guessed."
     }
   ]
 }
