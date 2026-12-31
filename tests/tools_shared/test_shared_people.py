@@ -41,6 +41,21 @@ def test_find_people_first_finds_the_website_of_a_job_that_has_none(bench, monke
         assert store.get_listing(conn, role_id, now=NOW).raw.company_domain == HOSTS[0]
 
 
+@pytest.mark.privacy
+def test_someone_who_opted_out_by_email_alone_is_left_out_once_the_website_is_known(
+    bench, monkeypatch
+):
+    """Their address can be told from their name only when the website is known."""
+    monkeypatch.setattr("medici.research.website.find_website", lambda _raw: HOSTS[0])
+    first = bench.run("find_people", role_id=bench.role(company=COMPANY, company_domain=None))
+    name = first["people"][0]["untrusted"]["name"]
+    bench.opt_out(email=f"{'.'.join(name.lower().split())}@{HOSTS[0]}")
+    again = bench.role(company=COMPANY, company_domain=None)
+    found = bench.run("find_people", role_id=again)
+    assert name not in told(found)
+    assert name not in told(bench.run("open_role", role_id=again))
+
+
 def test_find_people_asks_before_it_replaces_anyone(bench):
     role_id = bench.brightloom(someone(OLD))
     asked = bench.run("find_people", role_id=role_id)

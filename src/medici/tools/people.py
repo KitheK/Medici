@@ -136,7 +136,8 @@ def find_people(session: Session, call: Call) -> dict[str, Any] | NeedsConfirmat
                 view.listing(role_id)  # says that the role is gone
             raise ToolProblem(_NOWHERE if run.error == "NoWebSearchError" else NO_ANSWER)
         view = session.view_of(view.conn)
-        people = view.people_result(listing)
+        # Read again: it may have its company's website now, which tells more about who opted out.
+        people = view.people_result(view.listing(role_id))
         return {
             "role_id": listing.id,
             "found": {
