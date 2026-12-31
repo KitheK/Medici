@@ -162,7 +162,7 @@ export function mountPrivacy(element) {
         "p",
         { class: "with-icon" },
         icon("lock"),
-        "The opt-out list keeps a keyed hash of each, not the name, company or email itself, so it can recognise the person without holding their details.",
+        "The opt-out list keeps a keyed hash of each, not the name, company or email itself, so it can recognise the person without holding their details. Every job description is checked against it when it is saved, and one that names the person is not kept. A first name alone, or a nickname, is not recognised.",
       ),
       h("h2", { class: "with-icon" }, icon("caution"), "What Medici never does"),
       h(

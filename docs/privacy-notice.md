@@ -185,7 +185,7 @@ There are two ways in the app. Both record an opt-out and remove the person.
    `opt_out_person` as Remove (`src/medici/optout/service.py`).
    - Name and company are required, because they are what research checks before it suggests
      anyone (`src/medici/research/run.py`, `suppressed`). An email alone, or a profile link,
-     would be recorded but never matched, so the page does not offer that
+     would be recorded and matched only in job descriptions, not in research, so the page does not offer that
      (`src/medici/api/service.py`, `_opt_out_fields`).
    - The email, when given, is checked too, after research guesses an address.
    - The company must match how listings name it. Case, accents, punctuation and endings such as
@@ -201,6 +201,12 @@ An opt-out does three things:
   job descriptions that name them (`src/medici/listings/store.py`, `forget_person`).
 - It deletes matching rows in the contacts store for every owner (`src/medici/store/contacts.py`,
   `suppress_and_delete`).
+
+It also holds for what comes later. Every job description is checked when it is saved, and again at each refresh: each run of up
+to twelve words is hashed as a name at the job's company and compared with the list, and so is every email and profile address in
+it. A description that names someone who opted out is blanked, and stays blank (`src/medici/listings/optouts.py`,
+`src/medici/listings/store.py`, `blank_opted_out`). If the key behind the list is missing, Medici cannot tell, so it saves no
+description from the web until the key is back; text the user pastes is kept, and checked at the first refresh after that. A person named only by a first name, a nickname or a role is not recognised.
 
 Research checks the opt-out list before it suggests anyone, so the person is not suggested again
 (`src/medici/research/run.py`, `is_person_suppressed`).

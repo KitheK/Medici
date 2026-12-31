@@ -98,6 +98,11 @@ test("the notice says the opt-out list keeps keyed hashes, never the addresses",
   assert.match(words, /not the name, company or email itself/);
 });
 
+test("the notice says that later job descriptions are checked too", () => {
+  mountPrivacy(root);
+  assert.match(text(root), /Every job description is checked against it when it is saved, and one that names the person is not kept/);
+});
+
 test("the notice links to the opt-out page", () => {
   mountPrivacy(root);
   const links = all(root, (el) => el.tagName === "A").map((a) => a.getAttribute("href"));

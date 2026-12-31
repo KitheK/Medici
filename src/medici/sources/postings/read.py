@@ -22,6 +22,7 @@ from medici.fetch.connect import checked_opener
 from medici.fetch.ratelimit import limiter_for, site_key
 from medici.fetch.robots import REDIRECT_CODES, USER_AGENT, RobotsCache
 from medici.listings.models import RawListing
+from medici.listings.optouts import OptOuts
 from medici.listings.store import list_live
 from medici.sources.postings.page import description_in
 
@@ -60,6 +61,8 @@ def fetch_descriptions(
     Adding them again fills the gap. ``new_reader`` gives each site its own reader.
     """
     conn.execute(_DDL)
+    if not OptOuts.load(conn).can_tell:
+        return []  # a text that cannot be checked is not kept, so nobody is visited for it
     empty = {row[0] for row in conn.execute("SELECT * FROM postings_without_description")}
     # Blank, unlike NULL, means that it named someone who asked to be left out. It stays blank.
     empty |= {row[0] for row in conn.execute("SELECT id FROM listings WHERE description = ''")}

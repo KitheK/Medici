@@ -11,8 +11,10 @@ import pytest
 
 from medici.listings.models import RawListing
 from medici.listings.store import add_listings, init_listings, list_live
+from medici.optout.service import opt_out_person
 from medici.refresh.run import RefreshRunning, needs_refresh, refresh, refresh_if_due
-from medici.store.db import connect
+from medici.store.db import connect, init_schema
+from medici.store.identity import PersonKey
 
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 DAY = timedelta(days=1)
@@ -181,3 +183,16 @@ def test_works_on_an_in_memory_database():
     conn = connect(":memory:")
     assert refresh(conn, {"simplify": lambda: [raw(1)]}, now=NOW).loaded
     conn.close()
+
+
+@pytest.mark.privacy
+def test_a_refresh_checks_the_descriptions_that_are_already_here(conn, monkeypatch):
+    monkeypatch.setenv("MEDICI_SUPPRESSION_KEY", "invented-opt-out-key-of-32-bytes-or-more")
+    refresh(conn, {"simplify": lambda: [raw(1)]}, now=NOW)
+    init_schema(conn)
+    company = list_live(conn, now=NOW)[0].raw.company
+    opt_out_person(conn, PersonKey(name="Wren Tallow", company=company))
+    conn.execute("UPDATE listings SET description = 'Ask Wren Tallow.'")
+    conn.commit()
+    refresh(conn, {"simplify": list}, now=NOW)
+    assert [row[0] for row in conn.execute("SELECT description FROM listings")] == [""]
