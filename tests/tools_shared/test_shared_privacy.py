@@ -468,9 +468,14 @@ def test_a_text_that_was_left_out_is_explained_without_naming_anyone(bench, monk
     added = bench.run("add_job", **job, text="Python. Ask Orla Fenwick.")
     opened = bench.run("open_role", role_id=added["role"]["role_id"])
     assert "asked not to appear" in added["text_note"]
-    assert added["text_note"] in told(opened)
+    assert opened["posting_note"] == added["text_note"]
+    assert opened["role"]["untrusted"]["posting"] is None
     assert "Fenwick" not in told(added) + told(opened)
     other = bench.run(
         "add_job", **(job | {"url": "https://jobs.example.test/kept"}), text="Python."
     )
     assert other["text_note"] is None
+    never = bench.run("add_job", **(job | {"url": "https://jobs.example.test/never"}), text="")
+    assert never["text_note"] is None
+    note = bench.run("open_role", role_id=never["role"]["role_id"])["posting_note"]
+    assert note == "This role was saved without its text."
