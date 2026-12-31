@@ -17,7 +17,7 @@ from medici.tools import NeedsConfirmation, ToolProblem
 from medici.tools.own import Own
 from tests.batch.batch_fixture import COMPANY, HOSTS, NOW
 from tests.drafts.draft_samples import GOOD
-from tests.tools_shared.workbench import ME, MY_FACTS, NAME, Bench, someone, told
+from tests.tools_shared.workbench import KEY, ME, MY_FACTS, NAME, Bench, someone, told
 
 pytestmark = pytest.mark.privacy
 
@@ -459,3 +459,18 @@ def test_now_is_asked_at_each_call(tmp_path):
         tools["open_role"].run({"role_id": role_id})
     times[0] = NOW
     assert tools["open_role"].run({"role_id": role_id})["people"]
+
+
+def test_a_text_that_was_left_out_is_explained_without_naming_anyone(bench, monkeypatch):
+    monkeypatch.setenv("MEDICI_SUPPRESSION_KEY", KEY.decode())
+    bench.opt_out(name="Orla Fenwick", company="Oakmoss")
+    job = {"company": "Oakmoss", "title": "Intern", "url": "https://jobs.example.test/left-out"}
+    added = bench.run("add_job", **job, text="Python. Ask Orla Fenwick.")
+    opened = bench.run("open_role", role_id=added["role"]["role_id"])
+    assert "asked not to appear" in added["text_note"]
+    assert added["text_note"] in told(opened)
+    assert "Fenwick" not in told(added) + told(opened)
+    other = bench.run(
+        "add_job", **(job | {"url": "https://jobs.example.test/kept"}), text="Python."
+    )
+    assert other["text_note"] is None

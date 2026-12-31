@@ -169,8 +169,14 @@ export function fitPanel(fit, { profile, listing }) {
       ? h(
           "div",
           { class: "notice" },
-          h("p", {}, "This role came without a description, so only its title was compared."),
           h(
+            "p",
+            {},
+            listing.description_left_out
+              ? "The description was not kept, so only its title was compared."
+              : "This role came without a description, so only its title was compared.",
+          ),
+          listing.description_left_out ? null : h(
             "p",
             {},
             "To compare all of it, copy the text of the ",

@@ -263,6 +263,22 @@ test("server text is shown as text", async () => {
   assert.ok(text(root).includes(nasty));
 });
 
+test("a job whose text was left out says why, names nobody and links to the posting", async () => {
+  const left = listing({ description: null, description_left_out: true });
+  const { api } = fakeApi({ listing: detail({ listing: left }) });
+  mount(api);
+  await settle();
+  assert.match(text(root), /Medici did not keep this job's description, because it mentions someone who asked not to appear in Medici/);
+  assert.equal(button(root, "original posting").getAttribute("href"), left.url);
+});
+
+test("a job that never had a text is not said to have lost it", async () => {
+  const { api } = fakeApi({ listing: detail({ listing: listing({ description: null, description_left_out: false }) }) });
+  mount(api);
+  await settle();
+  assert.doesNotMatch(text(root), /asked not to appear/);
+});
+
 function memoryMarks() {
   const data = {};
   return createMarks({ getItem: (key) => data[key] ?? null, setItem: (key, value) => (data[key] = value) });

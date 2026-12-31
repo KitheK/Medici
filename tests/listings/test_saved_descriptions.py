@@ -262,3 +262,13 @@ def test_someone_who_opts_out_during_the_check_counts_too(conn, monkeypatch, tmp
     assert save(conn, "Ask Wren de la Tallow.") == ""
     assert save(conn, PLAIN, url="https://jobs.example.test/5") == PLAIN
     other.close()
+
+
+def test_a_listing_says_that_its_description_was_left_out(conn):
+    """So that the app can say why there is none. A listing that never had one says nothing."""
+    opt_out_person(conn, WREN)
+    save(conn, "Ask Wren de la Tallow.")
+    save(conn, None, url="https://jobs.example.test/2")
+    save(conn, PLAIN, url="https://jobs.example.test/3")
+    told = {row.raw.url[-1]: row.description_left_out for row in list_live(conn, now=NOW)}
+    assert told == {"1": True, "2": False, "3": False}

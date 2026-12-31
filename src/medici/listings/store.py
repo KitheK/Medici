@@ -278,6 +278,7 @@ def _to_listing(row: sqlite3.Row) -> Listing:
         raw=raw,
         added_at=datetime.fromisoformat(row["added_at"]),
         expires_at=datetime.fromisoformat(row["expires_at"]),
+        description_left_out=row["description"] == "",  # NULL when there never was one
     )
 
 

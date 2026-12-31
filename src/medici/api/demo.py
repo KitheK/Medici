@@ -65,6 +65,7 @@ class Listing:
     raw: RawListing
     added_at: datetime
     expires_at: datetime
+    description_left_out: bool = False
 
 
 @dataclass(frozen=True, slots=True)

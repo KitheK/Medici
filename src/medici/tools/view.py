@@ -42,6 +42,10 @@ _KEY_LOST = (
     "People have asked to be left out, but the key that remembers them is missing: put the old "
     "key back (see Keys in your Medici profile)."
 )
+LEFT_OUT = (
+    "Medici did not keep this role's text, because it mentions someone who asked not to appear in "
+    "Medici. Adding it again does not help. The user can read it at the original posting."
+)
 # Two or three words with capitals beside each other: enough to look a name up by.
 _NAME_LIKE = re.compile(
     r"(?=(?<!\w)([^\W\d_a-z][\w'\u2019-]*(?:\s{1,2}[^\W\d_a-z][\w.'\u2019-]*){1,2}))"
@@ -102,6 +106,8 @@ class View:
 
     def posting(self, listing: Listing) -> dict[str, Any]:
         """The posting's text, and a note about anything left out of it."""
+        if listing.description_left_out:
+            return {"text": None, "note": LEFT_OUT}
         description = listing.raw.description or ""
         if self._key is None and has_suppressions(self.conn):
             # It could name someone who opted out, and there is no telling.
