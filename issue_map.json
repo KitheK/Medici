@@ -3690,7 +3690,7 @@
         "Research, the agent and the shared tools use one rule in one place",
         "The addresses that are checked are never shown, stored or logged (tested, privacy)"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Found in the reviews of E11-3: the shared tools checked this, but the app's own search compared only the address that it guessed."
     }

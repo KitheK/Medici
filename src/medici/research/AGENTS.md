@@ -10,6 +10,7 @@ Run every people stage for one listing.
 
 - `run.py`: site, search, choose, guess, save. With no web search chosen it reads the site only, and with
   no site either it raises `NoWebSearchError`, whose message is for the user (as is `WebSearchError`'s).
+- `optouts.py`: the one rule for whether a person who was found opted out, by name or by email alone.
 - `website.py`: the company's own website for a job that came without one, saved with the listing.
 
 ## Rules for this area

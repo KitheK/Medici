@@ -30,6 +30,7 @@ from medici.listings.models import ListingPerson, RawListing
 from medici.model import ModelClient, ModelError
 from medici.model.providers import IN_APP, PROVIDERS
 from medici.posting import Posting
+from medici.research.optouts import opted_out
 from medici.research.website import with_website
 from medici.scoring.score import ScoredContact, choose_people
 from medici.store.identity import PersonKey
@@ -156,7 +157,7 @@ def research_listing(
     company = posting.company or ""
 
     def suppressed(contact: Contact) -> bool:
-        return tools.is_suppressed(PersonKey(name=contact.name, company=company))
+        return opted_out(contact, posting, tools.is_suppressed)
 
     pages = _site_pages(posting, tools)
     on_site = [contact for page in pages for contact in extract_contacts(page, tools.client)]
@@ -170,7 +171,7 @@ def research_listing(
     )
     reports = _Reports(posting, search)
     people = [_person(scored, posting, pages, on_site, reports, tools) for scored in chosen]
-    # Checked again with the address: someone may have opted out by email alone.
+    # Checked again with the address that was guessed, whatever its format.
     people = [
         person
         for person in people
