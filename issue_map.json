@@ -3555,6 +3555,47 @@
       "status": "done",
       "passes": true,
       "notes": "Found in the review of E10-5. An opt-out blanked the descriptions that were here, but one read later could name the person again."
+    },
+    {
+      "id": "E3-8",
+      "title": "Say why a job has no text when it named someone who opted out",
+      "epic": "E3",
+      "depends_on": [
+        "E3-7",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:S"
+      ],
+      "files_allowed": [
+        "src/medici/listings/**",
+        "src/medici/api/**",
+        "src/medici/tools/**",
+        "tests/listings/**",
+        "tests/api/**",
+        "tests/tools_shared/**",
+        "docs/**",
+        "web/src/review/**",
+        "web/tests/review/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/listings tests/api tests/tools_shared -q",
+        "$ npm test --prefix web",
+        "The job's page says that its text was left out because it mentions someone who asked not to appear in Medici, and links to the original posting (tested)",
+        "For such a job the page does not advise pasting the text again, which cannot work (tested)",
+        "The shared tools give the same reason in place of the text (tested, privacy)",
+        "The message names nobody, and neither it nor the answer holds any of the text (tested, privacy)",
+        "A job that never had a text is shown as before (tested)"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Found in the review of E3-7."
     }
   ]
 }
