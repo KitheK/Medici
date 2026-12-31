@@ -3649,8 +3649,8 @@
         "robots.txt, one request a second for each site and public addresses only hold as for logos; no LinkedIn (tested, privacy)",
         "The privacy notice and the root guide say it"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Owner, 2026-12-31: find company websites for listed jobs. None of 243 real listings had one, so no address was ever guessed and nobody was confirmed on the company's site."
     },
     {
@@ -3690,8 +3690,8 @@
         "Research, the agent and the shared tools use one rule in one place",
         "The addresses that are checked are never shown, stored or logged (tested, privacy)"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Found in the reviews of E11-3: the shared tools checked this, but the app's own search compared only the address that it guessed."
     }
   ]
