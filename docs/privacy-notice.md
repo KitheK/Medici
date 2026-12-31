@@ -87,6 +87,10 @@ The server listens only on the user's own computer (`src/medici/api/app.py`).
   with `.com` and `.ca`, and goes no further than the home page unless that names the company (`src/medici/logos/domains.py`,
   `src/medici/logos/source.py`). These sites see an ordinary visit from this computer and nothing about a person, a role or
   the user. No logo service is asked. `MEDICI_LOGOS=off` turns this off.
+- **Company sites, to find people.** When people are looked for and the job came without the company's website, Medici looks
+  for it first, and saves it with the job. It reads the company's page on Greenhouse, Lever or Ashby, or takes an address in
+  the posting; unless that has the company's whole name, its home page must name the company. An address made from the
+  company's name alone is never used here (`src/medici/research/website.py`, `src/medici/logos/source.py`, `website`).
 - **Key tests.** Pressing Test asks that key's own service one fixed question with that key. It sends
   nothing about the user and runs no model (`src/medici/settings/keys.py`, `test`).
 - **DNS.** To judge an email guess, Medici asks DNS whether the company's domain takes mail. It

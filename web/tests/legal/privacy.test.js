@@ -103,6 +103,11 @@ test("the notice says that later job descriptions are checked too", () => {
   assert.match(text(root), /Every job description is checked against it when it is saved, and one that names the person is not kept/);
 });
 
+test("the notice says that the company's website may be looked for", () => {
+  mountPrivacy(root);
+  assert.match(text(root), /When you look for people, it may first read the company's page on a job board/);
+});
+
 test("the notice links to the opt-out page", () => {
   mountPrivacy(root);
   const links = all(root, (el) => el.tagName === "A").map((a) => a.getAttribute("href"));

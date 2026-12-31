@@ -282,6 +282,15 @@ def _to_listing(row: sqlite3.Row) -> Listing:
     )
 
 
+def save_website(conn: sqlite3.Connection, listing_id: int, domain: str) -> None:
+    """Add the company's domain to a listing that has none. One that is there stays."""
+    with write(conn):
+        conn.execute(
+            "UPDATE listings SET company_domain = ? WHERE id = ? AND company_domain IS NULL",
+            (domain, listing_id),
+        )
+
+
 def remove_expired(conn: sqlite3.Connection, *, now: datetime) -> int:
     """Delete listings at the end of their 14 days with their people, guesses and drafts."""
     with write(conn):

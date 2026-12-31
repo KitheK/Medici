@@ -33,6 +33,7 @@ from medici.logging.safe import get_logger
 from medici.model.client import ModelError
 from medici.posting import Posting
 from medici.research.run import Tools, posting_for, research_listing, tools_from_env
+from medici.research.website import with_website
 from medici.store.identity import PersonKey
 
 log = get_logger(__name__)
@@ -199,8 +200,9 @@ def _run_one(
     listing = store.get_listing(conn, listing_id, now=now)
     if listing is None:
         return record("failed", error=LookupError.__name__)
-    posting = posting_for(listing.raw)
-    tools = _batch_tools(make_tools(conn, posting), fetchers.for_domain(posting.domain), budget)
+    made = make_tools(conn, posting_for(listing.raw))  # first: a missing key stops all
+    domain = with_website(conn, listing, now=now).raw.company_domain
+    tools = _batch_tools(made, fetchers.for_domain(domain), budget)
     try:
         people = research_listing(conn, listing_id, now=now, tools=tools)
     except BudgetExhausted:

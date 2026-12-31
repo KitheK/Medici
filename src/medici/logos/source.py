@@ -42,6 +42,7 @@ _TIMEOUT = 10
 _BUSY = frozenset({429, 503})
 _DRAWING = 10_000  # an SVG is sharp at any size, so it comes first
 _MAX_TITLE = 500  # characters
+_ONLY_JOBS = (".jobs", ".careers")  # nobody works or gets mail at such a site
 _COPYRIGHT = re.compile(r"©|\(c\)|copyright", re.IGNORECASE)
 _OWNER = re.compile(
     r"(?:(?:©|\(c\)|copyright) ?)*(?:\d{4}(?: ?[-–] ?\d{4})?)?[ ,]*([^<>|©.]{2,80})(?!\.\w)",
@@ -256,6 +257,10 @@ def _host(address: str) -> str:
     return (urlsplit(address).hostname or "").lower()
 
 
+def _named(home: _Home | None, site: Site, company: str) -> bool:
+    return home is not None and any(names(company, site, name) for name in home.names)
+
+
 class Sites:
     """Several threads may search at the same time. Each site is asked by one of them at a time.
 
@@ -313,6 +318,20 @@ class Sites:
         # Most guesses do not exist, which looks like a failure: it counts only when none answered.
         raise Later if own_failed or (failed and not answered) else NoLogo
 
+    def website(self, company: str, sites: Sequence[Site]) -> str | None:
+        """The domain of the company, or None. Stricter than for a logo: a guess never counts."""
+        for site in sites:
+            search = _Search(self)
+            if site.board:
+                own = search.website(site.domain, company)
+                if own or search.failed:  # any other could be another company's
+                    return own
+            elif site.guessed or site.domain.endswith(_ONLY_JOBS):
+                continue
+            elif site.trusted or search.names(site, company):
+                return site.domain
+        return None
+
 
 class _Search:
     """What one thread asks one site, and whether the site answered."""
@@ -329,10 +348,13 @@ class _Search:
             self.failed = True  # it is there, so its answer is worth waiting for
         return website_in(body.decode("utf-8", "replace"), company) if body else None
 
+    def names(self, site: Site, company: str) -> bool:
+        """Whether its home page says that it is the company's."""
+        return _named(self._home(site.domain), site, company)
+
     def logo(self, site: Site, company: str) -> bytes | None:
         home = self._home(site.domain)
-        named = home and any(names(company, site, name) for name in home.names)
-        if not site.trusted and not named:
+        if not site.trusted and not _named(home, site, company):
             return None
         return self._icon(home or _Home(f"https://{site.domain}/"), site, company)
 

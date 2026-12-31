@@ -10,9 +10,12 @@ Run every people stage for one listing.
 
 - `run.py`: site, search, choose, guess, save. With no web search chosen it reads the site only, and with
   no site either it raises `NoWebSearchError`, whose message is for the user (as is `WebSearchError`'s).
+- `website.py`: the company's own website for a job that came without one, saved with the listing.
 
 ## Rules for this area
 
+- An address made from the company's name alone is never its website: it may be a namesake's, and an email guess at it
+  would go to a stranger. Never loosen that to cover more jobs. Look for one only after the keys were checked.
 - Check opt-outs before anything is stored.
 - Runs when the user opens a listing, or for many listings only when the user runs a command that
   says so: `python -m medici.batch`, or `python -m medici.agent` after a yes. Never on its own (no
