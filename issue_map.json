@@ -3552,8 +3552,8 @@
         "When people opted out but the key that recognises them is missing, no description from the web is saved until it is back, and no posting's page is opened for one (tested, privacy)",
         "Nothing about the person is logged or stored; the privacy notice says how it works"
       ],
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Found in the review of E10-5. An opt-out blanked the descriptions that were here, but one read later could name the person again."
     }
   ]
