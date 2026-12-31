@@ -51,7 +51,9 @@ def real(start, stages):
 
 @pytest.fixture
 def services(monkeypatch):
-    """Every provider's clients, replaced. Records which one was asked, and with whose key."""
+    """Every provider's clients, replaced. Records which one was asked, and with whose key.
+    The company's website is not looked for."""
+    monkeypatch.setattr("medici.research.website.find_website", lambda _raw: None)
     asked: list[tuple[str, str]] = []
     state = {"answer": answer(), "search_fails": None}
 

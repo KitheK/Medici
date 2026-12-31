@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from http.client import HTTPException
 
@@ -30,6 +30,7 @@ from medici.listings.models import ListingPerson, RawListing
 from medici.model import ModelClient, ModelError
 from medici.model.providers import IN_APP, PROVIDERS
 from medici.posting import Posting
+from medici.research.website import with_website
 from medici.scoring.score import ScoredContact, choose_people
 from medici.store.identity import PersonKey
 
@@ -133,8 +134,11 @@ def research_listing(
 ) -> list[ListingPerson]:
     """Find, choose and save at most one recruiter and two team members for one live listing.
 
+    With its own tools it first finds the company's website for a listing that has none. Whoever
+    brings ``tools`` does that before, because their fetcher belongs to one site.
+
     Raises ``LookupError`` when the listing is gone, and ``NoWebSearchError`` when there is
-    nowhere to look, both before anything is changed, and ``WebSearchError`` when the search fails.
+    nowhere to look, both before anyone is changed, and ``WebSearchError`` when the search fails.
     People the user confirmed are kept by the
     store. Returns the listing's people as saved.
     """
@@ -142,7 +146,10 @@ def research_listing(
     if listing is None:
         raise LookupError("no live listing with this id")
     posting = posting_for(listing.raw)
-    tools = tools or tools_from_env(conn, posting)
+    if tools is None:
+        tools = tools_from_env(conn, posting)  # first: a missing key stops all, and asks nobody
+        posting = posting_for(with_website(conn, listing, now=now).raw)
+        tools = replace(tools, fetcher=_fetcher_for(posting.domain))
     if tools.search is None and not _has_site(posting.domain):
         raise NoWebSearchError
     search = _Search(tools.search) if tools.search is not None else None

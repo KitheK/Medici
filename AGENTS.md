@@ -71,7 +71,8 @@ comments what was fixed (`docs/github-setup.md`). Protected files are left to a 
 - Fetching: obey robots.txt, use only the allowlist, at most 1 request per second per host. The
   allowlist is the company's own site, the listing sources, and the page each live listing links to,
   which is opened once for its description (owner, 2026-12-30). For a company's logo also its page on a
-  job board, and the image server that its own verified home page names (owner, 2026-12-30). Never LinkedIn.
+  job board, and the image server that its own verified home page names (owner, 2026-12-30). When people are
+  looked for, that page on a job board is also read to find the company's own site (owner, 2026-12-31). Never LinkedIn.
 - Every contact shown carries a source URL and an exact excerpt naming them, from either a fetched
   company page or the text a search result cites, with the page's title above it when only the
   title names them. Never write or paraphrase an excerpt. Search-only people are shown as "not

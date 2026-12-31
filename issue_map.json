@@ -3649,7 +3649,7 @@
         "robots.txt, one request a second for each site and public addresses only hold as for logos; no LinkedIn (tested, privacy)",
         "The privacy notice and the root guide say it"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Owner, 2026-12-31: find company websites for listed jobs. None of 243 real listings had one, so no address was ever guessed and nobody was confirmed on the company's site."
     }

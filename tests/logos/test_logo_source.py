@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from medici.logos.domains import Site
+from medici.logos.domains import Site, sites_for
 from medici.logos.images import MAX_IMAGE, image_size, image_type
 from medici.logos.source import Gone, Later, NoLogo, Sites
 
@@ -837,3 +837,86 @@ def test_only_a_logo_that_is_about_square_is_taken_from_structured_data(logo, ta
     data = {"@type": "Organization", "name": "Oakmoss", "logo": "/l.png"}
     web = with_data(data, l_png=logo, favicon_ico=ico(16))
     assert web.find()[1] == (logo if taken else ico(16))
+
+
+def website(web, company="Oakmoss", *, link=None, text=None):
+    source = Sites(urlopen_fn=web.open, clock=lambda: web.now, sleep=web.sleep)
+    return source.website(company, sites_for(company, link, None, text))
+
+
+OWN_BOARD = "https://jobs.lever.co/oakmoss"
+ON_BOARD = {
+    "https://jobs.lever.co/robots.txt": b"User-agent: *\nAllow: /\n",
+    OWN_BOARD: b'<a href="https://www.oakmoss-labs.example/">Oakmoss Home Page</a>',
+}
+
+
+def test_the_website_is_the_one_the_employer_put_on_its_job_board():
+    web = Web(ON_BOARD)
+    assert website(web, link=f"{OWN_BOARD}/1") == "oakmoss-labs.example"
+    assert OWN_BOARD in web.asked and len(web.asked) == 2  # and nobody else is asked
+
+
+def test_the_website_of_a_large_employer_is_known_and_nobody_is_asked():
+    web = Web({})
+    assert website(web, "Royal Bank of Canada") == "rbc.com"
+    assert web.asked == []
+
+
+def test_an_address_in_the_posting_that_has_the_companys_whole_name_is_its_website():
+    web = Web({})
+    assert website(web, text="See https://oakmoss.example about it.") == "oakmoss.example"
+    assert website(web, link="https://careers.oakmoss.example/1") == "oakmoss.example"
+    assert web.asked == []
+
+
+@pytest.mark.parametrize("ending", ["jobs", "careers"])
+def test_a_site_only_for_jobs_is_not_where_the_people_are(ending):
+    web = Web({})
+    assert website(web, link=f"https://www.oakmoss.{ending}/en/1") is None
+    assert (
+        website(web, link=f"https://oakmoss.{ending}/1", text="https://oakmoss.example")
+        == "oakmoss.example"
+    )
+    assert web.asked == []
+
+
+@pytest.mark.parametrize(("title", "found"), [("Oakmoss", "omoss.example"), ("Fernhill", None)])
+def test_any_other_address_in_the_posting_must_name_the_company(title, found):
+    web = Web(
+        {"https://omoss.example/robots.txt": b"", "https://omoss.example/": page(title=title)}
+    )
+    assert website(web, text="See https://omoss.example for more.") == found
+
+
+@pytest.mark.privacy
+def test_an_address_made_from_the_name_alone_is_never_the_website():
+    """It may be a namesake's, and an email guess at it would go to a stranger."""
+    web = Web({f"https://oakmoss.{end}/": page() for end in ("com", "ca")})
+    assert website(web) is None
+    assert web.asked == []
+
+
+@pytest.mark.parametrize("answer", [URLError("no"), 503, 403, 404, "https://other.example/"])
+def test_when_the_job_board_cannot_be_read_no_other_address_is_tried(answer):
+    web = Web({**ON_BOARD, OWN_BOARD: answer})
+    assert website(web, link=f"{OWN_BOARD}/1", text="https://oakmoss.example") is None
+
+
+def test_a_job_board_that_names_no_website_leaves_the_posting_to_say():
+    web = Web({**ON_BOARD, OWN_BOARD: b"<p>Jobs</p>"})
+    assert website(web, link=f"{OWN_BOARD}/1", text="https://oakmoss.example") == "oakmoss.example"
+
+
+@pytest.mark.privacy
+def test_robots_txt_closes_a_job_board_for_the_website_too():
+    web = Web({**ON_BOARD, "https://jobs.lever.co/robots.txt": b"User-agent: *\nDisallow: /\n"})
+    assert website(web, link=f"{OWN_BOARD}/1", text="https://oakmoss.example") is None
+    assert OWN_BOARD not in web.asked
+
+
+def test_a_site_only_for_jobs_does_not_count_on_a_job_board_either():
+    board = b'<a href="https://oakmoss.careers/">Oakmoss Home Page</a>'
+    web = Web({**ON_BOARD, OWN_BOARD: board})
+    assert website(web, link=f"{OWN_BOARD}/1") is None
+    assert website(web, link=f"{OWN_BOARD}/1", text="https://oakmoss.example") == "oakmoss.example"
