@@ -72,6 +72,13 @@ test("a role with only a title says so, with the posting and a way to paste the 
   assert.doesNotMatch(text(show()), /only its title/);
 });
 
+test("a role whose text was left out does not advise pasting it, which cannot work", () => {
+  const left = listing({ description: null, description_left_out: true });
+  const el = fitPanel({ ...FIT, basis: "title", asked: [] }, { profile: PROFILE, listing: left });
+  assert.match(text(el), /only its title was compared/);
+  assert.doesNotMatch(text(el), /paste the job|came without/);
+});
+
 test("long lists of words are cut short with a count, and text is only ever text", () => {
   const matched = ["<b>a</b>", ..."bcdefgh"];
   const [row] = rows(show({ items: [item({ level: "strong", matched })] }));

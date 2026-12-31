@@ -251,6 +251,15 @@ function stageBar(listing, marks, onMark, savers) {
 }
 
 function descriptionPanel(listing) {
+  if (listing.description_left_out) {
+    return h(
+      "p",
+      { class: "notice description-left-out" },
+      "Medici did not keep this job's description, because it mentions someone who asked not to appear in Medici. You can read it at the ",
+      link(listing.url, "original posting") ?? "original posting",
+      ".",
+    );
+  }
   if (!listing.description) return null;
   const preview = listing.description.split("\n").find((line) => line.trim()) ?? "";
   const clipped = preview.length > 110 ? `${preview.slice(0, 107)}…` : preview;

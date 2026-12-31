@@ -79,7 +79,7 @@ def test_listings_payload(client):
 def test_one_listing_payload(client, researched):
     data = client.get(f"/api/listings/{researched['listing']['id']}").json
     assert set(data) == {"listing", "people", "drafts", "researching"}
-    assert set(data["listing"]) == LISTING_KEYS | {"description"}
+    assert set(data["listing"]) == LISTING_KEYS | {"description", "description_left_out"}
     assert data["drafts"] == {"email": None, "resume": None}
 
 

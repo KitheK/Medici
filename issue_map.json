@@ -3593,7 +3593,7 @@
         "The message names nobody, and neither it nor the answer holds any of the text (tested, privacy)",
         "A job that never had a text is shown as before (tested)"
       ],
-      "status": "todo",
+      "status": "review",
       "passes": false,
       "notes": "Found in the review of E3-7."
     }

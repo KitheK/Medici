@@ -96,6 +96,7 @@ def listing_payload(
     }
     if detail:
         out["description"] = raw.description
+        out["description_left_out"] = listing.description_left_out
     return out
 
 

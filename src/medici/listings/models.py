@@ -31,6 +31,7 @@ class Listing:
     raw: RawListing
     added_at: datetime
     expires_at: datetime  # added_at + 14 days
+    description_left_out: bool = False  # it named someone who opted out, so it was not kept
 
 
 @dataclass(frozen=True, slots=True)

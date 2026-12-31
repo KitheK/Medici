@@ -11,7 +11,7 @@ from medici.model.client import ModelError
 from medici.posting import parse_posting
 from medici.tools.base import ROLE_ID, Call, Tool, ToolProblem, number, schema, text
 from medici.tools.registry import Session, tool
-from medici.tools.view import ABOUT_UNTRUSTED, web_address
+from medici.tools.view import ABOUT_UNTRUSTED, LEFT_OUT, web_address
 
 MAX_ROLES = 20
 _MAX_PLACES = 100
@@ -146,6 +146,7 @@ def add_job(session: Session, call: Call) -> dict[str, Any]:
         return {
             "status": "added" if report.added else "already_there",
             "role": view.role(listing),
+            "text_note": LEFT_OUT if listing.description_left_out else None,
             "about_untrusted": ABOUT_UNTRUSTED,
         }
 
