@@ -1,6 +1,6 @@
 # Shared tools
 
-Issues: E18-1, E18-3, E3-8. Read the issue's `acceptance` list in `issue_map.json` and `docs/providers-plan.md`.
+Issues: E18-1, E18-3, E3-8, E11-3. Read the issue's `acceptance` list in `issue_map.json` and `docs/providers-plan.md`.
 
 ## Purpose
 
