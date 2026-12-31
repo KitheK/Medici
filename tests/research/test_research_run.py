@@ -117,6 +117,15 @@ class FakeSearch:
         return _answer(PEOPLE_TEXT, TAMSIN, ODILE, PERRIN, LIOR, WYNN, ASHA)
 
 
+class NoFormats(FakeSearch):
+    """Finds the people, but no public report of the company's email format."""
+
+    def search(self, prompt: str, *, max_searches: int) -> SearchAnswer:
+        if "email address formats" in prompt:
+            return _answer("Nothing was found.")
+        return super().search(prompt, max_searches=max_searches)
+
+
 class FakeFetcher:
     """Never used directly: the fake crawl below stands in for the site."""
 
@@ -244,8 +253,56 @@ def test_every_stored_person_was_checked_with_their_address(conn, listing_id):
     tools, _ = _tools(conn, checks=checks)
     people = research_listing(conn, listing_id, now=NOW, tools=tools)
     with_email = {(c.name, c.email) for c in checks if c.email}
-    assert with_email == {(p.name, p.email) for p in people}
+    assert people and {(p.name, p.email) for p in people} <= with_email
+    for person in people:  # and with those that they may have opted out by, shown or not
+        first, last = person.name.lower().split()
+        for usual in (f"{first}.{last}", f"{first[0]}{last}", first):
+            assert (person.name, f"{usual}@{DOMAIN}") in with_email
     assert all(c.company == COMPANY for c in checks)
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize("address", ["perrin.hale", "phale", "perrin"])
+def test_who_opted_out_by_email_alone_is_left_out_without_a_guess_too(
+    conn, listing_id, address, caplog
+):
+    opt_out(conn, f"{address}@{DOMAIN}", key=KEY)
+    tools, _ = _tools(conn, search=NoFormats())
+    people = research_listing(conn, listing_id, now=NOW, tools=tools)
+    assert [person.email for person in people] == [None] * 3  # the next one takes the place
+    assert "Perrin Hale" not in {person.name for person in people}
+    held = [tuple(row) for row in conn.execute("SELECT * FROM listing_people")]
+    assert "errin" not in f"{held}{caplog.text}" and f"@{DOMAIN}" not in f"{held}{caplog.text}"
+
+
+@pytest.mark.privacy
+def test_an_address_in_an_unusual_form_counts_when_it_stands_beside_the_name(conn, listing_id):
+    beside = "team77@mail.example.test"
+    line = f"Wren Ashby, Embedded Software Engineer, {beside}"
+    page = Page(markdown=line, url=f"https://{DOMAIN}/team", fetched_at=0.0)
+    found = {"name": "Wren Ashby", "role_text": "Embedded Software Engineer", "excerpt": line}
+
+    def names() -> set[str]:
+        tools, _ = _tools(conn, pages=[page], site_people=[found])
+        return {p.name for p in research_listing(conn, listing_id, now=NOW, tools=tools)}
+
+    assert "Wren Ashby" in names()
+    opt_out(conn, beside, key=KEY)
+    assert "Wren Ashby" not in names()
+
+
+@pytest.mark.privacy
+def test_a_website_that_was_only_just_found_counts_as_well(conn, monkeypatch):
+    opt_out(conn, f"perrin.hale@{DOMAIN}", key=KEY)
+    add_listings(conn, [RawListing(**{**_fields(LISTING), "company_domain": None})], now=NOW)
+    listing_id = list_live(conn, now=NOW)[0].id
+    monkeypatch.setattr("medici.research.website.find_website", lambda _raw: DOMAIN)
+    monkeypatch.setattr(
+        "medici.research.run.tools_from_env",
+        lambda conn, _posting: _tools(conn, search=NoFormats())[0],
+    )
+    people = research_listing(conn, listing_id, now=NOW)
+    assert len(people) == 3 and "Perrin Hale" not in {person.name for person in people}
 
 
 def test_a_failed_opt_out_check_stores_nobody(conn, listing_id):

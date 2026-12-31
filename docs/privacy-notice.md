@@ -213,7 +213,9 @@ it. A description that names someone who opted out is blanked, and stays blank (
 description from the web until the key is back; text the user pastes is kept, and checked at the first refresh after that. A person named only by a first name, a nickname or a role is not recognised.
 
 Research checks the opt-out list before it suggests anyone, so the person is not suggested again
-(`src/medici/research/run.py`, `is_person_suppressed`).
+(`src/medici/research/run.py`, `is_person_suppressed`). Someone who opted out by email alone is known only by its hash, so the
+addresses that the usual formats would give each person are checked as well, and an address beside their name
+(`src/medici/research/optouts.py`). These are never shown or stored. An address in no usual format cannot be linked to a person.
 
 **Keyed hashes, not addresses.** The opt-out list stores HMAC-SHA256 digests made with a secret
 key, `MEDICI_SUPPRESSION_KEY`. The key must be at least 32 bytes, and there is no default. Without

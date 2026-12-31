@@ -14,8 +14,6 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
 
-# The one rule for who counts as opted out, also by an address the usual formats would give.
-from medici.agent.tools import _opted_out
 from medici.contacts import Contact
 from medici.listings import store
 from medici.listings.models import Listing, ListingPerson
@@ -23,6 +21,7 @@ from medici.logging.safe import EMAIL
 from medici.optout.service import is_person_suppressed
 from medici.posting.models import Posting
 from medici.profile.resume_text import MARK
+from medici.research.optouts import opted_out
 from medici.store.identity import PersonKey
 from medici.store.suppression import has_suppressions
 from medici.tools.base import ToolProblem
@@ -182,7 +181,7 @@ class View:
         raw = listing.raw
         found = Contact(person.name, person.role_text, person.source_url, person.excerpt)
         posting = Posting(raw.company, raw.company_domain, raw.title, None, None)
-        return _opted_out(found, posting, self._suppressed) or any(
+        return opted_out(found, posting, self._suppressed) or any(
             self._suppressed(PersonKey(name=person.name, company=raw.company, email=address))
             for address in (person.email, person.email_alternate)
             if address

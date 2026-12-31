@@ -13,9 +13,7 @@ agent and the person approving; they are never logged.
 
 from __future__ import annotations
 
-import re
 import sqlite3
-import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -25,16 +23,13 @@ from medici.agent.pause import Approver, deny_all, guarded
 from medici.batch.budget import Budget, MeteredClient
 from medici.batch.runner import SHARED_POOL, FetcherPool, MakeTools, run_batch
 from medici.contacts import Contact, extract_contacts
-from medici.email.evidence import normalise_domain
-from medici.email.public_format import REPORTED_FORMATS
 from medici.fetch import Page
 from medici.listings import store
-from medici.logging.safe import EMAIL
 from medici.model import ModelClient
 from medici.posting import Posting, parse_posting
+from medici.research.optouts import opted_out
 from medici.research.run import Tools, posting_for, tools_from_env
 from medici.scoring.score import choose_people
-from medici.store.identity import PersonKey
 
 SAVING_TOOLS = frozenset({"research_listing", "research_listings"})
 _ROLE = {"recruiter": "recruiter", "team": "team member"}
@@ -220,60 +215,6 @@ def _fetch(session: _Session) -> Tool:
     )
 
 
-# Letters that are not a plain letter plus an accent, and the longer way some are written.
-_PLAIN = str.maketrans({"ø": "o", "ß": "ss", "æ": "ae", "œ": "oe", "ł": "l", "đ": "d"})
-_WRITTEN_OUT = _PLAIN | str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "å": "aa", "ø": "oe"})
-
-
-def _spellings(name: str) -> set[tuple[str, str]]:
-    """The first and last names an address could be built from, in plain letters: "Jörg" as jorg
-    and joerg, "de Souza" as souza and desouza, hyphens kept and dropped."""
-    found = set()
-    for table in (_PLAIN, _WRITTEN_OUT):
-        text = unicodedata.normalize("NFC", name).lower().translate(table)
-        letters = re.sub(r"[^a-z\s-]", "", unicodedata.normalize("NFKD", text))
-        words = [word for part in letters.split() if (word := part.strip("-"))]
-        if len(words) < 2:
-            continue
-        for last in (words[-1], "".join(words[1:])):
-            found.add((words[0], last))
-            found.add((words[0].replace("-", ""), last.replace("-", "")))
-    return found
-
-
-def _likely_addresses(name: str, domain: str | None) -> set[str]:
-    """Every address the formats Medici knows would give this name. Only for opt-out checks:
-    these are never shown or stored."""
-    host = normalise_domain(domain or "")
-    if host is None:
-        return set()
-    return {
-        f"{form.format(first=first, last=last, f=first[0], l=last[0])}@{at}"
-        for first, last in _spellings(name)
-        for form in REPORTED_FORMATS
-        for at in {host, host.removeprefix("www.")}
-    }
-
-
-def _opted_out(
-    contact: Contact, posting: Posting, is_suppressed: Callable[[PersonKey], bool]
-) -> bool:
-    """Whether this person opted out, by name or by email alone.
-
-    Someone who gave only an address is known here only by its fingerprint, so the addresses
-    beside the name and the ones the usual formats would give it are checked too. That can also
-    leave out a colleague who shares the address's name, which is the safe way to be wrong. An
-    address in no usual format, and not beside the name, cannot be linked to the person.
-    """
-    beside = set(EMAIL.findall(f"{contact.role_text} {contact.excerpt}"))
-    emails = sorted(beside | _likely_addresses(contact.name, posting.domain))
-    company = posting.company or ""
-    return any(
-        is_suppressed(PersonKey(name=contact.name, company=company, email=email))
-        for email in [None, *emails]
-    )
-
-
 def _extract(session: _Session) -> Tool:
     def run(args: dict[str, Any]) -> Result:
         listing_id = args["listing_id"]
@@ -286,7 +227,7 @@ def _extract(session: _Session) -> Tool:
             for page in session.pages[listing_id]
             for contact in extract_contacts(page, tools.client)
             # Opted-out people never reach the agent. A failed check raises and shows nobody.
-            if not _opted_out(contact, posting, tools.is_suppressed)
+            if not opted_out(contact, posting, tools.is_suppressed)
         ]
         session.contacts[listing_id] = found
         # Counts only: the planner never sees everyone a page names. ``score_contacts`` shows the
@@ -311,7 +252,7 @@ def _score(session: _Session) -> Tool:
         check = session.tools_for(listing_id).is_suppressed
 
         def suppressed(contact: Contact) -> bool:
-            return _opted_out(contact, posting, check)
+            return opted_out(contact, posting, check)
 
         chosen = choose_people(posting, session.contacts[listing_id], is_suppressed=suppressed)
         return {
