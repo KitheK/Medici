@@ -3511,6 +3511,50 @@
       "status": "done",
       "passes": true,
       "notes": "Owner, 2026-12-30. Not taken: og:image and twitter:image. Of the real sites looked at, none had a square one."
+    },
+    {
+      "id": "E3-7",
+      "title": "A description saved after an opt-out never names the person",
+      "epic": "E3",
+      "depends_on": [
+        "E3-5",
+        "E10-5",
+        "E0-1",
+        "E1-1",
+        "E1-2",
+        "H0-2",
+        "H0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "safety:privacy",
+        "size:S"
+      ],
+      "files_allowed": [
+        "src/medici/listings/**",
+        "src/medici/refresh/**",
+        "src/medici/sources/postings/**",
+        "tests/listings/**",
+        "tests/refresh/**",
+        "tests/sources/postings/**",
+        "tests/api/**",
+        "docs/**",
+        "web/src/legal/**",
+        "web/tests/legal/**"
+      ],
+      "acceptance": [
+        "$ pytest tests/listings tests/refresh tests/sources/postings -q",
+        "$ npm test --prefix web",
+        "A description that names someone who opted out, with the listing's company, or that holds their email or profile address, is blanked when it is saved, whether it comes from a job board, a posting's own page or the user (tested, privacy)",
+        "The name is recognised as forget_person does: whatever the capitals, accents and punctuation, for names of up to 12 words, where each part of a hyphenated name counts as one; a namesake at another company is not (tested, privacy)",
+        "Each refresh also checks the descriptions that are already here (tested, privacy)",
+        "A blanked description is never read or filled in again (tested, privacy)",
+        "When people opted out but the key that recognises them is missing, no description from the web is saved until it is back, and no posting's page is opened for one (tested, privacy)",
+        "Nothing about the person is logged or stored; the privacy notice says how it works"
+      ],
+      "status": "todo",
+      "passes": false,
+      "notes": "Found in the review of E10-5. An opt-out blanked the descriptions that were here, but one read later could name the person again."
     }
   ]
 }
